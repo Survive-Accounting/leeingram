@@ -251,7 +251,7 @@ async function processOne(supabase: any, campusId: string) {
 
   let result: any;
   try {
-    result = await callAnthropic(campus);
+    result = await callOpenAI(campus);
   } catch (e) {
     await supabase.from("campuses").update({
       ai_enrichment_status: "failed",
