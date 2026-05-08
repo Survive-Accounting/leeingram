@@ -1,0 +1,815 @@
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import {
+  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
+} from "@/components/ui/sheet";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Building2, Globe, Sparkles, ShieldCheck, EyeOff, Radio,
+  AlertTriangle, DollarSign, ExternalLink, Search, RefreshCw, X,
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+// ── Types ─────────────────────────────────────────────────────────────
+type CampusStatus =
+  | "draft_imported"
+  | "hipolabs_found"
+  | "ai_enriched"
+  | "needs_review"
+  | "approved"
+  | "live"
+  | "hidden"
+  | "rejected";
+
+interface Campus {
+  id: string;
+  name: string;
+  auto_name: string | null;
+  slug: string;
+  domains: string[];
+  email_domain: string | null;
+  mascot: string | null;
+  cheer: string | null;
+  mascot_cheer: string | null;
+  color_primary: string | null;
+  color_secondary: string | null;
+  color_tertiary: string | null;
+  course_codes_json: any;
+  status: string;
+  is_active: boolean;
+  confidence_score: number | null;
+  enriched_at: string | null;
+  semester_start: string | null;
+  semester_end: string | null;
+  updated_at: string;
+  created_at: string;
+}
+
+interface CampusCourseRow {
+  id: string;
+  campus_id: string;
+  course_id: string;
+  local_course_code: string | null;
+  local_course_name: string | null;
+  is_active: boolean;
+}
+
+interface PricingRow {
+  id: string;
+  campus_id: string | null;
+  product_type: string;
+  price_cents: number;
+  label: string | null;
+  is_active: boolean;
+  valid_from: string | null;
+  valid_until: string | null;
+  discount_percent: number | null;
+  discount_label: string | null;
+}
+
+interface CourseRow { id: string; code: string; course_name: string }
+
+const STATUS_LABEL: Record<string, string> = {
+  draft_imported: "Draft (imported)",
+  hipolabs_found: "HIPOLABS found",
+  ai_enriched: "AI enriched",
+  needs_review: "Needs review",
+  approved: "Approved",
+  live: "Live",
+  hidden: "Hidden",
+  rejected: "Rejected",
+  active: "Live", // legacy
+};
+
+const STATUS_TONE: Record<string, string> = {
+  draft_imported: "bg-slate-100 text-slate-700 border-slate-200",
+  hipolabs_found: "bg-blue-50 text-blue-700 border-blue-200",
+  ai_enriched: "bg-violet-50 text-violet-700 border-violet-200",
+  needs_review: "bg-amber-50 text-amber-800 border-amber-200",
+  approved: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  live: "bg-emerald-600 text-white border-emerald-600",
+  hidden: "bg-slate-200 text-slate-700 border-slate-300",
+  rejected: "bg-rose-50 text-rose-700 border-rose-200",
+  active: "bg-emerald-600 text-white border-emerald-600",
+};
+
+function StatusBadge({ status }: { status: string }) {
+  const label = STATUS_LABEL[status] || status;
+  const tone = STATUS_TONE[status] || "bg-slate-100 text-slate-700 border-slate-200";
+  return (
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${tone}`}>
+      {label}
+    </span>
+  );
+}
+
+function ColorSwatches({ c }: { c: Campus }) {
+  const colors = [c.color_primary, c.color_secondary, c.color_tertiary].filter(Boolean) as string[];
+  if (!colors.length) return <span className="text-xs text-muted-foreground">—</span>;
+  return (
+    <div className="flex gap-1">
+      {colors.map((col, i) => (
+        <span
+          key={i}
+          className="w-5 h-5 rounded-sm border border-slate-200 shadow-sm"
+          style={{ background: col }}
+          title={col}
+        />
+      ))}
+    </div>
+  );
+}
+
+// ── Data Hooks ────────────────────────────────────────────────────────
+function useCampusData() {
+  const campusesQ = useQuery({
+    queryKey: ["v2-campus-marketing-campuses"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("campuses")
+        .select("*")
+        .order("updated_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Campus[];
+    },
+  });
+
+  const coursesQ = useQuery({
+    queryKey: ["v2-campus-marketing-courses"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("courses").select("id, code, course_name");
+      if (error) throw error;
+      return (data ?? []) as CourseRow[];
+    },
+  });
+
+  const campusCoursesQ = useQuery({
+    queryKey: ["v2-campus-marketing-campus-courses"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("campus_courses")
+        .select("*");
+      if (error) throw error;
+      return (data ?? []) as CampusCourseRow[];
+    },
+  });
+
+  const pricingQ = useQuery({
+    queryKey: ["v2-campus-marketing-pricing"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("campus_pricing")
+        .select("*");
+      if (error) throw error;
+      return (data ?? []) as PricingRow[];
+    },
+  });
+
+  return { campusesQ, coursesQ, campusCoursesQ, pricingQ };
+}
+
+// ── Overview Cards ────────────────────────────────────────────────────
+function OverviewCards({
+  campuses, campusCourses, pricing,
+}: {
+  campuses: Campus[];
+  campusCourses: CampusCourseRow[];
+  pricing: PricingRow[];
+}) {
+  const stats = useMemo(() => {
+    const ccByCampus = new Map<string, CampusCourseRow[]>();
+    campusCourses.forEach(cc => {
+      const arr = ccByCampus.get(cc.campus_id) || [];
+      arr.push(cc); ccByCampus.set(cc.campus_id, arr);
+    });
+    const priceByCampus = new Map<string, PricingRow[]>();
+    pricing.forEach(p => {
+      if (!p.campus_id) return;
+      const arr = priceByCampus.get(p.campus_id) || [];
+      arr.push(p); priceByCampus.set(p.campus_id, arr);
+    });
+
+    const total = campuses.length;
+    const needsHipolabs = campuses.filter(c =>
+      !c.domains?.length && !c.email_domain && c.status !== "rejected"
+    ).length;
+    const needsEnrichment = campuses.filter(c =>
+      !c.enriched_at && c.status !== "rejected"
+    ).length;
+    const needsReview = campuses.filter(c => c.status === "needs_review").length;
+    const approvedHidden = campuses.filter(c =>
+      c.status === "approved" && !c.is_active
+    ).length;
+    const live = campuses.filter(c =>
+      c.status === "live" || (c.status === "active" && c.is_active)
+    ).length;
+    const missingCourses = campuses.filter(c => {
+      const list = ccByCampus.get(c.id) || [];
+      return list.length === 0 || list.some(x => !x.local_course_code);
+    }).length;
+    const missingPricing = campuses.filter(c => {
+      const list = priceByCampus.get(c.id) || [];
+      return list.filter(x => x.is_active).length === 0;
+    }).length;
+
+    return [
+      { label: "Total campuses", value: total, icon: Building2, tone: "text-slate-700" },
+      { label: "Needs HIPOLABS lookup", value: needsHipolabs, icon: Globe, tone: "text-blue-600" },
+      { label: "Needs AI enrichment", value: needsEnrichment, icon: Sparkles, tone: "text-violet-600" },
+      { label: "Needs review", value: needsReview, icon: AlertTriangle, tone: "text-amber-600" },
+      { label: "Approved but hidden", value: approvedHidden, icon: EyeOff, tone: "text-slate-600" },
+      { label: "Live campuses", value: live, icon: Radio, tone: "text-emerald-600" },
+      { label: "Missing course codes", value: missingCourses, icon: ShieldCheck, tone: "text-rose-600" },
+      { label: "Missing pricing", value: missingPricing, icon: DollarSign, tone: "text-rose-600" },
+    ];
+  }, [campuses, campusCourses, pricing]);
+
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {stats.map(s => (
+        <Card key={s.label} className="border-slate-200">
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
+                <p className="text-2xl font-semibold mt-1">{s.value}</p>
+              </div>
+              <s.icon className={`w-4 h-4 ${s.tone}`} />
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+// ── Filters ────────────────────────────────────────────────────────────
+interface Filters {
+  search: string;
+  status: string;
+  enrichment: string;
+  pricingTier: string;
+  missing: string;
+  approved: string;
+  visibility: string;
+  courseCode: string;
+}
+
+const DEFAULT_FILTERS: Filters = {
+  search: "", status: "all", enrichment: "all", pricingTier: "all",
+  missing: "all", approved: "all", visibility: "all", courseCode: "all",
+};
+
+function FiltersBar({
+  filters, setFilters, courseCodes,
+}: {
+  filters: Filters;
+  setFilters: (f: Filters) => void;
+  courseCodes: string[];
+}) {
+  const update = (key: keyof Filters, value: string) =>
+    setFilters({ ...filters, [key]: value });
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-3">
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by name, slug, domain, mascot…"
+            className="pl-8 h-9"
+            value={filters.search}
+            onChange={(e) => update("search", e.target.value)}
+          />
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => setFilters(DEFAULT_FILTERS)}>
+          <X className="w-3.5 h-3.5 mr-1" /> Reset
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
+        <FilterSelect label="Status" value={filters.status} onChange={(v) => update("status", v)}
+          options={[
+            { value: "all", label: "All statuses" },
+            ...Object.entries(STATUS_LABEL).filter(([k]) => k !== "active")
+              .map(([k, l]) => ({ value: k, label: l })),
+          ]} />
+        <FilterSelect label="Enrichment" value={filters.enrichment} onChange={(v) => update("enrichment", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "enriched", label: "Enriched" },
+            { value: "not_enriched", label: "Not enriched" },
+          ]} />
+        <FilterSelect label="Pricing tier" value={filters.pricingTier} onChange={(v) => update("pricingTier", v)}
+          options={[
+            { value: "all", label: "Any tier" },
+            { value: "beta", label: "Beta" },
+            { value: "fall", label: "Fall" },
+            { value: "spring", label: "Spring" },
+            { value: "summer", label: "Summer" },
+            { value: "none", label: "No pricing" },
+          ]} />
+        <FilterSelect label="Course code" value={filters.courseCode} onChange={(v) => update("courseCode", v)}
+          options={[
+            { value: "all", label: "Any course" },
+            ...courseCodes.map(c => ({ value: c, label: c })),
+          ]} />
+        <FilterSelect label="Missing data" value={filters.missing} onChange={(v) => update("missing", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "missing_courses", label: "Missing course codes" },
+            { value: "missing_pricing", label: "Missing pricing" },
+            { value: "missing_brand", label: "Missing brand" },
+            { value: "missing_domain", label: "Missing domain" },
+          ]} />
+        <FilterSelect label="Approval" value={filters.approved} onChange={(v) => update("approved", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "approved", label: "Approved" },
+            { value: "not_approved", label: "Not approved" },
+          ]} />
+        <FilterSelect label="Visibility" value={filters.visibility} onChange={(v) => update("visibility", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "live", label: "Live" },
+            { value: "hidden", label: "Hidden" },
+          ]} />
+      </div>
+    </div>
+  );
+}
+
+function FilterSelect({
+  label, value, onChange, options,
+}: {
+  label: string; value: string; onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <div>
+      <label className="text-[10px] uppercase tracking-wider text-muted-foreground block mb-1">{label}</label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className="h-8 text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+// ── Detail Drawer ─────────────────────────────────────────────────────
+function CampusDetailDrawer({
+  campus, courses, campusCourses, pricing, onClose, onChanged,
+}: {
+  campus: Campus | null;
+  courses: CourseRow[];
+  campusCourses: CampusCourseRow[];
+  pricing: PricingRow[];
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const { toast } = useToast();
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  if (!campus) return null;
+
+  const courseRows = campusCourses.filter(cc => cc.campus_id === campus.id);
+  const priceRows = pricing.filter(p => p.campus_id === campus.id);
+  const courseById = new Map(courses.map(c => [c.id, c]));
+
+  const previewUrl = `${window.location.origin}/${campus.slug}`;
+
+  const setStatus = async (status: CampusStatus, extra: Partial<Campus> = {}) => {
+    setSaving(true);
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ status, ...extra })
+      .eq("id", campus.id);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Update failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    if (notes.trim()) {
+      await (supabase as any).from("admin_notes").insert({
+        entity_type: "campus", entity_id: campus.id, note: notes.trim(),
+      });
+      setNotes("");
+    }
+    toast({ title: "Updated", description: `Status set to ${STATUS_LABEL[status] || status}` });
+    onChanged();
+  };
+
+  return (
+    <Sheet open={!!campus} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
+        <SheetHeader className="space-y-2">
+          <div className="flex items-center gap-2">
+            <SheetTitle className="text-lg">{campus.name}</SheetTitle>
+            <StatusBadge status={campus.status} />
+          </div>
+          <SheetDescription className="text-xs">
+            {campus.auto_name ? `aka "${campus.auto_name}" · ` : ""}slug: {campus.slug}
+          </SheetDescription>
+        </SheetHeader>
+
+        <Tabs defaultValue="identity" className="mt-5">
+          <TabsList className="grid grid-cols-4 w-full">
+            <TabsTrigger value="identity">Identity</TabsTrigger>
+            <TabsTrigger value="courses">Courses</TabsTrigger>
+            <TabsTrigger value="pricing">Pricing</TabsTrigger>
+            <TabsTrigger value="approval">Approval</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="identity" className="space-y-4 mt-4">
+            <DetailField label="Email domain" value={campus.email_domain} />
+            <DetailField label="Domains" value={campus.domains?.join(", ") || null} />
+            <DetailField label="Mascot" value={campus.mascot} />
+            <DetailField label="Cheer" value={campus.cheer || campus.mascot_cheer} />
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Brand colors</p>
+              <ColorSwatches c={campus} />
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Theme preview</p>
+              <div className="rounded-lg overflow-hidden border border-slate-200">
+                <div className="p-4 text-white" style={{ background: campus.color_primary || "#14213D" }}>
+                  <div className="text-xs opacity-80">{campus.auto_name || campus.name}</div>
+                  <div className="text-lg font-semibold">Survive Accounting</div>
+                </div>
+                <div className="p-3 flex items-center gap-2" style={{ background: campus.color_secondary || "#fff" }}>
+                  <button className="px-3 py-1.5 text-xs font-semibold rounded text-white"
+                    style={{ background: campus.color_primary || "#14213D" }}>
+                    Get the pass
+                  </button>
+                  <span className="text-xs"
+                    style={{ color: campus.color_tertiary || campus.color_primary || "#14213D" }}>
+                    Go {campus.mascot || "Team"}!
+                  </span>
+                </div>
+              </div>
+            </div>
+            <DetailField label="Confidence score"
+              value={campus.confidence_score != null ? `${campus.confidence_score}/100` : null} />
+            <DetailField label="Enriched at"
+              value={campus.enriched_at ? new Date(campus.enriched_at).toLocaleString() : null} />
+          </TabsContent>
+
+          <TabsContent value="courses" className="space-y-3 mt-4">
+            {courseRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No course mappings yet.</p>
+            ) : (
+              <div className="border border-slate-200 rounded">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Course</TableHead>
+                      <TableHead>Local code</TableHead>
+                      <TableHead>Local name</TableHead>
+                      <TableHead>Active</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {courseRows.map(cc => {
+                      const c = courseById.get(cc.course_id);
+                      return (
+                        <TableRow key={cc.id}>
+                          <TableCell className="text-xs">{c?.code || "—"}</TableCell>
+                          <TableCell className="text-xs">{cc.local_course_code || <span className="text-rose-600">missing</span>}</TableCell>
+                          <TableCell className="text-xs">{cc.local_course_name || "—"}</TableCell>
+                          <TableCell className="text-xs">{cc.is_active ? "Yes" : "No"}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+            {campus.course_codes_json && (
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">AI-suggested codes</p>
+                <pre className="bg-slate-50 border border-slate-200 rounded p-2 text-[11px] overflow-auto">
+                  {JSON.stringify(campus.course_codes_json, null, 2)}
+                </pre>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="pricing" className="space-y-3 mt-4">
+            {priceRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No campus-specific pricing — falls back to global.</p>
+            ) : (
+              <div className="border border-slate-200 rounded">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Product</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead>Label</TableHead>
+                      <TableHead>Active</TableHead>
+                      <TableHead>Window</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {priceRows.map(p => (
+                      <TableRow key={p.id}>
+                        <TableCell className="text-xs">{p.product_type}</TableCell>
+                        <TableCell className="text-xs">${(p.price_cents / 100).toFixed(2)}</TableCell>
+                        <TableCell className="text-xs">{p.label || "—"}</TableCell>
+                        <TableCell className="text-xs">{p.is_active ? "Yes" : "No"}</TableCell>
+                        <TableCell className="text-[11px] text-muted-foreground">
+                          {p.valid_from ? new Date(p.valid_from).toLocaleDateString() : "—"} →{" "}
+                          {p.valid_until ? new Date(p.valid_until).toLocaleDateString() : "—"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="approval" className="space-y-4 mt-4">
+            <div className="flex items-center gap-2">
+              <a href={previewUrl} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+                <ExternalLink className="w-3 h-3" /> Preview landing page
+              </a>
+            </div>
+
+            <div>
+              <label className="text-[11px] uppercase tracking-wide text-muted-foreground block mb-1">
+                Admin note (saved with status change)
+              </label>
+              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)}
+                placeholder="Why are you approving / hiding / rejecting?" rows={3} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" size="sm" disabled={saving}
+                onClick={() => setStatus("needs_review")}>Mark needs review</Button>
+              <Button variant="outline" size="sm" disabled={saving}
+                onClick={() => setStatus("ai_enriched")}>Mark AI enriched</Button>
+              <Button size="sm" disabled={saving}
+                onClick={() => setStatus("approved", { is_active: false })}
+                className="bg-emerald-600 hover:bg-emerald-700">Approve (hidden)</Button>
+              <Button size="sm" disabled={saving}
+                onClick={() => setStatus("live", { is_active: true })}
+                className="bg-emerald-700 hover:bg-emerald-800">Approve & go live</Button>
+              <Button variant="outline" size="sm" disabled={saving}
+                onClick={() => setStatus("hidden", { is_active: false })}>Hide</Button>
+              <Button variant="outline" size="sm" disabled={saving}
+                onClick={() => setStatus("rejected", { is_active: false })}
+                className="text-rose-600 border-rose-200 hover:bg-rose-50">Reject</Button>
+            </div>
+          </TabsContent>
+        </Tabs>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function DetailField({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <div>
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-sm mt-0.5">{value || <span className="text-muted-foreground">—</span>}</p>
+    </div>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────
+export default function CampusMarketingDashboard() {
+  const qc = useQueryClient();
+  const { campusesQ, coursesQ, campusCoursesQ, pricingQ } = useCampusData();
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [selected, setSelected] = useState<Campus | null>(null);
+
+  const campuses = campusesQ.data ?? [];
+  const courses = coursesQ.data ?? [];
+  const campusCourses = campusCoursesQ.data ?? [];
+  const pricing = pricingQ.data ?? [];
+
+  const courseCodes = useMemo(
+    () => Array.from(new Set(courses.map(c => c.code).filter(Boolean))).sort(),
+    [courses]
+  );
+
+  const ccByCampus = useMemo(() => {
+    const m = new Map<string, CampusCourseRow[]>();
+    campusCourses.forEach(cc => {
+      const arr = m.get(cc.campus_id) || [];
+      arr.push(cc); m.set(cc.campus_id, arr);
+    });
+    return m;
+  }, [campusCourses]);
+
+  const priceByCampus = useMemo(() => {
+    const m = new Map<string, PricingRow[]>();
+    pricing.forEach(p => {
+      if (!p.campus_id) return;
+      const arr = m.get(p.campus_id) || [];
+      arr.push(p); m.set(p.campus_id, arr);
+    });
+    return m;
+  }, [pricing]);
+
+  const filtered = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return campuses.filter(c => {
+      if (q) {
+        const hay = [
+          c.name, c.auto_name, c.slug, c.email_domain,
+          c.mascot, ...(c.domains || []),
+        ].filter(Boolean).join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (filters.status !== "all" && c.status !== filters.status) return false;
+      if (filters.enrichment === "enriched" && !c.enriched_at) return false;
+      if (filters.enrichment === "not_enriched" && c.enriched_at) return false;
+      if (filters.approved === "approved" &&
+        !(c.status === "approved" || c.status === "live")) return false;
+      if (filters.approved === "not_approved" &&
+        (c.status === "approved" || c.status === "live")) return false;
+      if (filters.visibility === "live" &&
+        !(c.status === "live" || (c.status === "active" && c.is_active))) return false;
+      if (filters.visibility === "hidden" &&
+        !(c.status === "hidden" || !c.is_active)) return false;
+
+      const ccList = ccByCampus.get(c.id) || [];
+      const priceList = priceByCampus.get(c.id) || [];
+
+      if (filters.courseCode !== "all") {
+        const has = ccList.some(cc => {
+          const course = courses.find(co => co.id === cc.course_id);
+          return course?.code === filters.courseCode;
+        });
+        if (!has) return false;
+      }
+
+      if (filters.pricingTier !== "all") {
+        if (filters.pricingTier === "none" && priceList.length > 0) return false;
+        if (filters.pricingTier !== "none") {
+          const has = priceList.some(p =>
+            (p.label || "").toLowerCase().includes(filters.pricingTier) ||
+            p.product_type.toLowerCase().includes(filters.pricingTier)
+          );
+          if (!has) return false;
+        }
+      }
+
+      if (filters.missing === "missing_courses") {
+        if (ccList.length > 0 && ccList.every(x => x.local_course_code)) return false;
+      }
+      if (filters.missing === "missing_pricing") {
+        if (priceList.filter(x => x.is_active).length > 0) return false;
+      }
+      if (filters.missing === "missing_brand") {
+        if (c.color_primary && c.mascot) return false;
+      }
+      if (filters.missing === "missing_domain") {
+        if (c.email_domain || (c.domains && c.domains.length > 0)) return false;
+      }
+
+      return true;
+    });
+  }, [campuses, filters, ccByCampus, priceByCampus, courses]);
+
+  const refetchAll = () => {
+    qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+    qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
+    qc.invalidateQueries({ queryKey: ["v2-campus-marketing-pricing"] });
+  };
+
+  const loading = campusesQ.isLoading || coursesQ.isLoading;
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <div className="max-w-[1500px] mx-auto p-6 space-y-5">
+        <header className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">Campus Marketing</h1>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Preseed universities, enrich with AI, preview landings, manage seasonal pricing.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={refetchAll}>
+            <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh
+          </Button>
+        </header>
+
+        <OverviewCards campuses={campuses} campusCourses={campusCourses} pricing={pricing} />
+
+        <FiltersBar filters={filters} setFilters={setFilters} courseCodes={courseCodes} />
+
+        <Card className="border-slate-200">
+          <CardContent className="p-0">
+            {loading ? (
+              <p className="p-6 text-sm text-muted-foreground">Loading campuses…</p>
+            ) : filtered.length === 0 ? (
+              <p className="p-6 text-sm text-muted-foreground">No campuses match these filters.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50">
+                      <TableHead>University</TableHead>
+                      <TableHead>Short / auto</TableHead>
+                      <TableHead>Domain</TableHead>
+                      <TableHead>Mascot</TableHead>
+                      <TableHead>Colors</TableHead>
+                      <TableHead className="text-center">Courses</TableHead>
+                      <TableHead>Pricing</TableHead>
+                      <TableHead>Landing</TableHead>
+                      <TableHead>Enrichment</TableHead>
+                      <TableHead className="text-center">Conf</TableHead>
+                      <TableHead>Updated</TableHead>
+                      <TableHead></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map(c => {
+                      const ccList = ccByCampus.get(c.id) || [];
+                      const priceList = (priceByCampus.get(c.id) || []).filter(p => p.is_active);
+                      const tier = priceList.find(p => p.label)?.label
+                        || (priceList[0]?.product_type ?? "—");
+                      return (
+                        <TableRow key={c.id} className="hover:bg-slate-50 cursor-pointer"
+                          onClick={() => setSelected(c)}>
+                          <TableCell className="font-medium">{c.name}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {c.auto_name || c.slug}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            {c.email_domain || c.domains?.[0] || <span className="text-rose-600">—</span>}
+                          </TableCell>
+                          <TableCell className="text-xs">{c.mascot || "—"}</TableCell>
+                          <TableCell><ColorSwatches c={c} /></TableCell>
+                          <TableCell className="text-center text-xs">
+                            {ccList.length > 0 ? (
+                              <Badge variant="outline" className="text-[10px]">{ccList.length}</Badge>
+                            ) : <span className="text-rose-600">0</span>}
+                          </TableCell>
+                          <TableCell className="text-xs">{tier}</TableCell>
+                          <TableCell><StatusBadge status={c.status} /></TableCell>
+                          <TableCell className="text-xs">
+                            {c.enriched_at ? (
+                              <span className="text-emerald-700">Enriched</span>
+                            ) : (
+                              <span className="text-muted-foreground">Not yet</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-center text-xs">
+                            {c.confidence_score ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-[11px] text-muted-foreground">
+                            {new Date(c.updated_at).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell>
+                            <Button variant="ghost" size="sm" className="h-7 px-2"
+                              onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
+                              Open
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <p className="text-[11px] text-muted-foreground text-center pt-2">
+          {filtered.length} of {campuses.length} campuses shown · V2 dashboard
+        </p>
+      </div>
+
+      <CampusDetailDrawer
+        campus={selected}
+        courses={courses}
+        campusCourses={campusCourses}
+        pricing={pricing}
+        onClose={() => setSelected(null)}
+        onChanged={refetchAll}
+      />
+    </div>
+  );
+}
