@@ -1060,6 +1060,7 @@ export default function CampusMarketingDashboard() {
     }
   };
 
+  const campuses = campusesQ.data ?? [];
   const courses = coursesQ.data ?? [];
   const campusCourses = campusCoursesQ.data ?? [];
   const pricing = pricingQ.data ?? [];
