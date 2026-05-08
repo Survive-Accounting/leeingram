@@ -959,12 +959,13 @@ function PublishingPanel({
 
 // ── Detail Drawer ─────────────────────────────────────────────────────
 function CampusDetailDrawer({
-  campus, courses, campusCourses, pricing, onClose, onChanged,
+  campus, courses, campusCourses, pricing, accessPeriods, onClose, onChanged,
 }: {
   campus: Campus | null;
   courses: CourseRow[];
   campusCourses: CampusCourseRow[];
   pricing: PricingRow[];
+  accessPeriods: AccessPeriod[];
   onClose: () => void;
   onChanged: () => void;
 }) {
