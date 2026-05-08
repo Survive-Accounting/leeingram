@@ -810,6 +810,55 @@ export default function CampusMarketingDashboard() {
   const { campusesQ, coursesQ, campusCoursesQ, pricingQ } = useCampusData();
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<Campus | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [batchRunning, setBatchRunning] = useState(false);
+  const [rowRunning, setRowRunning] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const runRowLookup = async (id: string) => {
+    setRowRunning(id);
+    try {
+      await invokeHipolabs({ campus_id: id });
+      toast({ title: "HIPOLABS lookup complete" });
+    } catch (e: any) {
+      toast({ title: "Lookup failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRowRunning(null);
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+    }
+  };
+
+  const runBatchLookup = async () => {
+    if (!selectedIds.size) return;
+    setBatchRunning(true);
+    try {
+      const res: any = await invokeHipolabs({ campus_ids: Array.from(selectedIds) });
+      const results = res?.results || [];
+      const ok = results.filter((r: any) => r.status === "found_single_match").length;
+      const manual = results.filter((r: any) => r.status === "needs_manual_match").length;
+      const none = results.filter((r: any) => r.status === "no_match").length;
+      const errs = results.filter((r: any) => r.status === "error").length;
+      toast({
+        title: `Batch complete: ${results.length} processed`,
+        description: `${ok} matched · ${manual} need manual · ${none} no match · ${errs} errors`,
+      });
+      setSelectedIds(new Set());
+    } catch (e: any) {
+      toast({ title: "Batch failed", description: e.message, variant: "destructive" });
+    } finally {
+      setBatchRunning(false);
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+    }
+  };
+
 
   const campuses = campusesQ.data ?? [];
   const courses = coursesQ.data ?? [];
