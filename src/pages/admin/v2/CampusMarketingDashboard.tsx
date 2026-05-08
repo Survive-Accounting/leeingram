@@ -2661,3 +2661,261 @@ function Metric({ label, value }: { label: string; value: string | number }) {
     </div>
   );
 }
+
+// ── Campus Intelligence Section (foundational graph layer) ───────────
+interface CampusIntelligence {
+  id: string;
+  campus_id: string;
+  institution_name: string | null;
+  campus_name: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  country_code: string | null;
+  region: string | null;
+  market_region: string | null;
+  institution_type: string | null;
+  international: boolean | null;
+  adoption_tracks: any;
+  adoption_sources: any;
+  adoption_count_total: number | null;
+  adoption_count_intro: number | null;
+  adoption_count_intermediate: number | null;
+  priority_score: number | null;
+  priority_tier: string | null;
+  market_priority: string | null;
+  reddit_mentions: number | null;
+  reddit_accounting_mentions: number | null;
+  existing_signup_count: number | null;
+  existing_paid_signup_count: number | null;
+  greek_presence_score: number | null;
+  bap_presence_score: number | null;
+  outreach_readiness_score: number | null;
+  professor_signal_score: number | null;
+  outreach_status: string | null;
+  is_high_value_market: boolean | null;
+  is_target_market: boolean | null;
+  ai_summary: string | null;
+  ai_opportunity_notes: string | null;
+}
+
+const MARKET_TONE: Record<string, string> = {
+  strategic: "bg-violet-600 text-white border-violet-600",
+  high: "bg-rose-100 text-rose-800 border-rose-200",
+  medium: "bg-amber-100 text-amber-800 border-amber-200",
+  low: "bg-slate-100 text-slate-600 border-slate-200",
+};
+
+function CampusIntelligenceSection({ campuses }: { campuses: Campus[] }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const intelQ = useQuery({
+    queryKey: ["v2-campus-intelligence"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("campus_intelligence")
+        .select("*")
+        .order("priority_score", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as CampusIntelligence[];
+    },
+  });
+
+  const [filters, setFilters] = useState({
+    tier: "all",
+    country: "all",
+    track: "all",
+    institutionType: "all",
+    outreach: "all",
+    intl: "all",
+  });
+  const [sortBy, setSortBy] = useState<"score" | "adoption" | "name">("score");
+  const [recomputing, setRecomputing] = useState(false);
+
+  const intel = intelQ.data ?? [];
+  const campusById = useMemo(() => {
+    const m = new Map<string, Campus>();
+    campuses.forEach(c => m.set(c.id, c));
+    return m;
+  }, [campuses]);
+
+  const countries = useMemo(() => {
+    const s = new Set<string>();
+    intel.forEach(i => { if (i.country_code) s.add(i.country_code); });
+    return Array.from(s).sort();
+  }, [intel]);
+
+  const filtered = useMemo(() => {
+    const list = intel.filter(i => {
+      if (filters.tier !== "all" && (i.priority_tier || "tier_4") !== filters.tier) return false;
+      if (filters.country !== "all" && (i.country_code || "") !== filters.country) return false;
+      if (filters.institutionType !== "all" && (i.institution_type || "unknown") !== filters.institutionType) return false;
+      if (filters.outreach !== "all" && (i.outreach_status || "not_started") !== filters.outreach) return false;
+      if (filters.intl === "us" && i.international) return false;
+      if (filters.intl === "international" && !i.international) return false;
+      if (filters.track !== "all") {
+        const intro = (i.adoption_count_intro || 0) > 0;
+        const inter = (i.adoption_count_intermediate || 0) > 0;
+        if (filters.track === "intro" && !intro) return false;
+        if (filters.track === "intermediate" && !inter) return false;
+        if (filters.track === "both" && !(intro && inter)) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === "score") list.sort((a, b) => (b.priority_score || 0) - (a.priority_score || 0));
+    else if (sortBy === "adoption") list.sort((a, b) => (b.adoption_count_total || 0) - (a.adoption_count_total || 0));
+    else list.sort((a, b) => (a.institution_name || "").localeCompare(b.institution_name || ""));
+    return list;
+  }, [intel, filters, sortBy]);
+
+  const recomputeAll = async () => {
+    if (intel.length === 0) return;
+    setRecomputing(true);
+    try {
+      for (const row of intel) {
+        await (supabase as any).rpc("recompute_campus_intelligence_score", { p_id: row.id });
+      }
+      qc.invalidateQueries({ queryKey: ["v2-campus-intelligence"] });
+      toast({ title: `Recomputed ${intel.length} rows` });
+    } catch (e: any) {
+      toast({ title: "Recompute failed", description: e?.message, variant: "destructive" });
+    } finally {
+      setRecomputing(false);
+    }
+  };
+
+  return (
+    <Card className="border-slate-200 mt-4">
+      <CardContent className="p-4 space-y-4">
+        <div className="flex items-start justify-between flex-wrap gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Campus Intelligence</h3>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Strategic graph layer · {intel.length} rows · combines adoption, signals, outreach, AI notes.
+            </p>
+          </div>
+          <Button size="sm" variant="outline" onClick={recomputeAll} disabled={recomputing || intel.length === 0}>
+            {recomputing ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
+            Recompute all
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
+          <FilterSelect label="Tier" value={filters.tier} onChange={(v) => setFilters(f => ({ ...f, tier: v }))}
+            options={[{ value: "all", label: "All tiers" },
+              { value: "tier_1", label: "Tier 1" }, { value: "tier_2", label: "Tier 2" },
+              { value: "tier_3", label: "Tier 3" }, { value: "tier_4", label: "Tier 4" }]} />
+          <FilterSelect label="Country" value={filters.country} onChange={(v) => setFilters(f => ({ ...f, country: v }))}
+            options={[{ value: "all", label: "All countries" }, ...countries.map(c => ({ value: c, label: c }))]} />
+          <FilterSelect label="Track" value={filters.track} onChange={(v) => setFilters(f => ({ ...f, track: v }))}
+            options={[{ value: "all", label: "All tracks" },
+              { value: "intro", label: "Intro" }, { value: "intermediate", label: "Intermediate" },
+              { value: "both", label: "Both" }]} />
+          <FilterSelect label="Institution" value={filters.institutionType} onChange={(v) => setFilters(f => ({ ...f, institutionType: v }))}
+            options={[{ value: "all", label: "All types" }, ...INSTITUTION_TYPES.map(t => ({ value: t, label: t.replace(/_/g, " ") }))]} />
+          <FilterSelect label="Outreach" value={filters.outreach} onChange={(v) => setFilters(f => ({ ...f, outreach: v }))}
+            options={[{ value: "all", label: "All outreach" }, ...OUTREACH_STATUSES.map(s => ({ value: s, label: OUTREACH_LABEL[s] }))]} />
+          <FilterSelect label="Region" value={filters.intl} onChange={(v) => setFilters(f => ({ ...f, intl: v }))}
+            options={[{ value: "all", label: "All regions" }, { value: "us", label: "US only" }, { value: "international", label: "International" }]} />
+          <FilterSelect label="Sort by" value={sortBy} onChange={(v) => setSortBy(v as any)}
+            options={[{ value: "score", label: "Priority score" }, { value: "adoption", label: "Adoption total" }, { value: "name", label: "Name" }]} />
+        </div>
+
+        {intelQ.isLoading ? (
+          <p className="text-xs text-muted-foreground">Loading intelligence…</p>
+        ) : filtered.length === 0 ? (
+          <p className="text-xs text-muted-foreground italic">
+            No campus intelligence rows match. (Seed via the campus drawer or future enrichment jobs.)
+          </p>
+        ) : (
+          <div className="border border-slate-200 rounded-md overflow-hidden">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-600">
+                <tr>
+                  <th className="text-left px-3 py-2">Institution</th>
+                  <th className="text-left px-3 py-2">Location</th>
+                  <th className="text-left px-3 py-2">Badges</th>
+                  <th className="text-right px-3 py-2">Adoption</th>
+                  <th className="text-center px-3 py-2">Tier</th>
+                  <th className="text-center px-3 py-2">Market</th>
+                  <th className="text-right px-3 py-2">Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.slice(0, 200).map(i => {
+                  const c = campusById.get(i.campus_id);
+                  return (
+                    <tr key={i.id} className="border-t border-slate-100 hover:bg-slate-50">
+                      <td className="px-3 py-2">
+                        <div className="font-medium text-slate-900">
+                          {i.institution_name || c?.university_name || "—"}
+                        </div>
+                        {i.campus_name && (
+                          <div className="text-[10px] text-muted-foreground">{i.campus_name}</div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-slate-600">
+                        {[i.city, i.state, i.country_code].filter(Boolean).join(", ") || "—"}
+                      </td>
+                      <td className="px-3 py-2">
+                        <IntelRowBadges i={i} />
+                      </td>
+                      <td className="px-3 py-2 text-right text-slate-700">
+                        {i.adoption_count_total ?? 0}
+                        <span className="text-[10px] text-muted-foreground ml-1">
+                          ({i.adoption_count_intro ?? 0}/{i.adoption_count_intermediate ?? 0})
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        <Badge variant="outline" className={`text-[10px] ${TIER_TONE[i.priority_tier || "tier_4"]}`}>
+                          {(i.priority_tier || "tier_4").replace("tier_", "T")}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        <Badge variant="outline" className={`text-[10px] ${MARKET_TONE[i.market_priority || "low"]}`}>
+                          {i.market_priority || "low"}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-900">
+                        {i.priority_score ?? 0}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {filtered.length > 200 && (
+              <p className="text-[10px] text-muted-foreground text-center py-2">
+                Showing first 200 of {filtered.length}.
+              </p>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function IntelRowBadges({ i }: { i: CampusIntelligence }) {
+  const intro = (i.adoption_count_intro || 0) > 0;
+  const inter = (i.adoption_count_intermediate || 0) > 0;
+  const badges: Array<{ label: string; tone: string }> = [];
+  if (intro && inter) badges.push({ label: "Both Tracks", tone: "bg-violet-100 text-violet-800 border-violet-200" });
+  else if (intro) badges.push({ label: "Intro Heavy", tone: "bg-sky-100 text-sky-800 border-sky-200" });
+  else if (inter) badges.push({ label: "Intermediate Heavy", tone: "bg-indigo-100 text-indigo-800 border-indigo-200" });
+  if (i.international) badges.push({ label: "International", tone: "bg-amber-50 text-amber-800 border-amber-200" });
+  if (i.institution_type === "community_college") badges.push({ label: "Community College", tone: "bg-teal-50 text-teal-800 border-teal-200" });
+  if ((i.priority_tier || "") === "tier_1") badges.push({ label: "High Priority", tone: "bg-rose-600 text-white border-rose-600" });
+  if (i.is_high_value_market || (i.market_priority || "") === "strategic") {
+    badges.push({ label: "Strategic Market", tone: "bg-violet-600 text-white border-violet-600" });
+  }
+  if (badges.length === 0) return <span className="text-[10px] text-muted-foreground">—</span>;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {badges.map(b => (
+        <Badge key={b.label} variant="outline" className={`text-[10px] ${b.tone}`}>{b.label}</Badge>
+      ))}
+    </div>
+  );
+}
