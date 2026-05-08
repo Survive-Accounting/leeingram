@@ -179,6 +179,7 @@ export default function CampusLandingPageV2({ adminPreview = false }: Props) {
       {adminPreview && (
         <div className="bg-amber-500 text-amber-950 text-center text-xs font-semibold py-1.5">
           ADMIN PREVIEW · landing_page_status: {campus.landing_page_status} · is_active: {String(campus.is_active)}
+          {previewPeriodKey ? ` · previewing period: ${previewPeriodKey}` : " · live pricing window"}
         </div>
       )}
 
