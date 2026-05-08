@@ -3375,6 +3375,8 @@ const RMP_STATUS_TONE: Record<string, string> = {
   needs_manual_match: "bg-amber-100 text-amber-800 border-amber-300",
   unavailable: "bg-rose-50 text-rose-700 border-rose-200",
   failed: "bg-rose-100 text-rose-800 border-rose-200",
+  no_match: "bg-slate-100 text-slate-600 border-slate-200",
+  error: "bg-rose-100 text-rose-800 border-rose-200",
 };
 
 interface RmpCandidate {
