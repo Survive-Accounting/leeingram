@@ -24,7 +24,7 @@ import {
   Building2, Globe, Sparkles, ShieldCheck, EyeOff, Radio,
   AlertTriangle, DollarSign, ExternalLink, Search, RefreshCw, X,
   Loader2, CheckCircle2, AlertCircle, Zap, Monitor, Smartphone, Copy,
-  Download, Calculator, Eye, ChevronDown, Rocket, ListChecks, Circle,
+  Download, Calculator, Eye, ChevronDown, Rocket, ListChecks, Circle, Upload,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
