@@ -172,13 +172,15 @@ export default function RedditOpportunityEngine() {
           </div>
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <Stat label="Active sources" value={sources.filter(s => s.is_active).length} />
-          <Stat label="Posts ingested" value={posts.length} />
-          <Stat label="New opps" value={opps.filter(o => o.status === "new").length} />
-          <Stat label="Saved" value={opps.filter(o => o.status === "saved").length} />
-          <Stat label="Make content" value={opps.filter(o => o.status === "make_content").length} />
+        {/* Review summary */}
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+          <Stat label="New" value={opps.filter(o => o.status === "new").length} />
+          <Stat label="CEQ candidates" value={opps.filter(o => o.opportunity_type === "ceq_candidate" && o.status !== "archived").length} />
+          <Stat label="Free explainers" value={opps.filter(o => o.opportunity_type === "free_explainer_candidate" && o.status !== "archived").length} />
+          <Stat label="Reply candidates" value={opps.filter(o => o.opportunity_type === "reddit_reply_candidate" && o.status !== "archived").length} />
+          <Stat label="Campus signals" value={opps.filter(o => o.opportunity_type === "campus_signal" && o.status !== "archived").length} />
+          <Stat label="High score (60+)" value={opps.filter(o => (o.opportunity_score || 0) >= 60 && o.status !== "archived").length} />
+          <Stat label="Reviewed today" value={opps.filter(o => o.reviewed_at && new Date(o.reviewed_at).toDateString() === new Date().toDateString()).length} />
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
