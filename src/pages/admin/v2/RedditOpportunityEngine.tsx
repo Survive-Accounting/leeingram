@@ -1144,7 +1144,7 @@ export function RedditDataSourcesCard() {
   useEffect(() => {
     (async () => {
       const { data } = await (supabase as any)
-        .from("reddit_search_jobs")
+        .from("reddit_scan_jobs")
         .select("provider, created_at")
         .order("created_at", { ascending: false })
         .limit(50);
