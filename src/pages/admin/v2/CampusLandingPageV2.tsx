@@ -90,6 +90,8 @@ interface Props { adminPreview?: boolean }
 
 export default function CampusLandingPageV2({ adminPreview = false }: Props) {
   const { campusSlug } = useParams<{ campusSlug: string }>();
+  const [searchParams] = useSearchParams();
+  const previewPeriodKey = adminPreview ? searchParams.get("period") : null;
   const [campus, setCampus] = useState<CampusRow | null>(null);
   const [pricing, setPricing] = useState<PricingRow[]>([]);
   const [loading, setLoading] = useState(true);
