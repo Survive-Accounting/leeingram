@@ -147,6 +147,7 @@ const StudentsPage = lazy(() => import("./pages/campus-ops/StudentsPage"));
 const PurchasesPage = lazy(() => import("./pages/campus-ops/PurchasesPage"));
 const ProfessorsPage = lazy(() => import("./pages/campus-ops/ProfessorsPage"));
 const CampusAnalyticsPage = lazy(() => import("./pages/campus-ops/AnalyticsPage"));
+const CampusMarketingDashboard = lazy(() => import("./pages/admin/v2/CampusMarketingDashboard"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const LeesStory = lazy(() => import("./pages/LeesStory"));
@@ -327,6 +328,7 @@ const AppRoutes = () => {
         <Route path="/admin/analytics/launch" element={<ProtectedRoute><LaunchAnalytics /></ProtectedRoute>} />
         <Route path="/admin/analytics/content" element={<ProtectedRoute><ContentAnalytics /></ProtectedRoute>} />
         <Route path="/admin/landing-pages" element={<ProtectedRoute><AdminLandingPages /></ProtectedRoute>} />
+        <Route path="/admin/v2/campus-marketing" element={<ProtectedRoute><CampusMarketingDashboard /></ProtectedRoute>} />
         <Route path="/admin/auth" element={<ProtectedRoute><AdminAuth /></ProtectedRoute>} />
         <Route path="/admin/greek" element={<ProtectedRoute><AdminGreek /></ProtectedRoute>} />
         <Route path="/admin/legacy-links" element={<ProtectedRoute><LegacyLinks /></ProtectedRoute>} />
