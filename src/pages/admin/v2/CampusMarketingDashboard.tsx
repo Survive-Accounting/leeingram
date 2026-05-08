@@ -3208,11 +3208,21 @@ function IntelligenceCard({
                 ))}
               </div>
             )}
+            {Array.isArray(campus.adoption_sources) && campus.adoption_sources.length > 0 && (
+              <div className="mt-2">
+                <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Adoption sources</p>
+                <div className="flex flex-wrap gap-1">
+                  {(campus.adoption_sources as any[]).map((s, i) => (
+                    <Badge key={i} variant="outline" className="text-[10px] bg-slate-50">{String(s)}</Badge>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div>
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
-              Active signals ({signalsByType.size})
+              Source signals ({signalsByType.size})
             </p>
             {signalsByType.size === 0 ? (
               <p className="text-xs text-muted-foreground italic">No signals recorded yet.</p>
@@ -3240,7 +3250,45 @@ function IntelligenceCard({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
+              Enrichment placeholders
+            </p>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <PlaceholderTile
+                label="Reddit"
+                value={signalsByType.get("reddit_mentions")?.signal_value ?? null}
+                hint="Run Reddit history scan"
+              />
+              <PlaceholderTile
+                label="RateMyProfessor"
+                value={signalsByType.get("rmp_rating")?.signal_value ?? null}
+                hint="Add professor/RMP signal"
+              />
+              <PlaceholderTile
+                label="BAP chapter"
+                value={signalsByType.get("bap_presence")?.signal_value ?? null}
+                hint="Confirm BAP chapter"
+              />
+              <PlaceholderTile
+                label="Greek presence"
+                value={signalsByType.get("greek_presence")?.signal_value ?? null}
+                hint="Research Greek presence"
+              />
+              <PlaceholderTile
+                label="Existing signups"
+                value={signalsByType.get("existing_signups")?.signal_value ?? null}
+                hint="Pull existing signup data"
+              />
+              <PlaceholderTile
+                label="Outreach"
+                value={null}
+                hint={OUTREACH_LABEL[campus.outreach_status || "not_started"]}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="rounded-md border border-slate-200 p-3">
               <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Outreach readiness</p>
               <p className="text-sm font-medium mt-1">
@@ -3250,13 +3298,17 @@ function IntelligenceCard({
                 <p className="text-[11px] text-muted-foreground mt-1">Next: {campus.next_action}</p>
               )}
             </div>
-            <div className="rounded-md border border-slate-200 p-3">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Future opportunities</p>
-              <ul className="text-[11px] text-slate-700 mt-1 space-y-0.5 list-disc list-inside">
-                {!tracks.includes("intro") && <li>Add Intro track adoption</li>}
-                {!tracks.includes("intermediate") && <li>Add Intermediate track adoption</li>}
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
+              <p className="text-[10px] uppercase tracking-wide text-amber-900">Future opportunities</p>
+              <ul className="text-[11px] text-amber-900 mt-1 space-y-0.5 list-disc list-inside">
                 {!signalsByType.has("greek_presence") && <li>Research Greek presence</li>}
                 {!signalsByType.has("bap_presence") && <li>Confirm BAP chapter</li>}
+                {!signalsByType.has("reddit_mentions") && <li>Run Reddit history scan</li>}
+                {!signalsByType.has("rmp_rating") && <li>Add professor/RMP signal</li>}
+                {(campus.adoption_count_total || 0) === 0 && <li>Add course codes / adoption data</li>}
+                {!signalsByType.has("existing_signups") && <li>Add pricing &amp; signup baseline</li>}
+                {!tracks.includes("intro") && <li>Add Intro track adoption</li>}
+                {!tracks.includes("intermediate") && <li>Add Intermediate track adoption</li>}
               </ul>
             </div>
           </div>
