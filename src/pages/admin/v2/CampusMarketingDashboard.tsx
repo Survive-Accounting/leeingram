@@ -24,8 +24,11 @@ import {
   Building2, Globe, Sparkles, ShieldCheck, EyeOff, Radio,
   AlertTriangle, DollarSign, ExternalLink, Search, RefreshCw, X,
   Loader2, CheckCircle2, AlertCircle, Zap, Monitor, Smartphone, Copy,
-  Download, Calculator, Eye,
+  Download, Calculator, Eye, ChevronDown, Rocket, ListChecks, Circle,
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 
 // ── Types ─────────────────────────────────────────────────────────────
@@ -1508,162 +1511,497 @@ function CampusDetailDrawer({
     onChanged();
   };
 
+  // ── Quick action runners (used by Launch Summary + action rail) ─────
+  const [quickRunning, setQuickRunning] = useState<string | null>(null);
+  const runHipolabs = async () => {
+    setQuickRunning("hipo");
+    try { await invokeHipolabs({ campus_id: campus.id }); toast({ title: "HIPOLABS complete" }); onChanged(); }
+    catch (e: any) { toast({ title: "HIPOLABS failed", description: e.message, variant: "destructive" }); }
+    finally { setQuickRunning(null); }
+  };
+  const runAI = async () => {
+    setQuickRunning("ai");
+    try { await invokeAIEnrich({ campus_id: campus.id }); toast({ title: "AI enrichment complete" }); onChanged(); }
+    catch (e: any) { toast({ title: "AI failed", description: e.message, variant: "destructive" }); }
+    finally { setQuickRunning(null); }
+  };
+  const runRecompute = async () => {
+    setQuickRunning("score");
+    const { error } = await (supabase as any).rpc("recompute_campus_priority", { p_campus_id: campus.id });
+    setQuickRunning(null);
+    if (error) toast({ title: "Recompute failed", description: error.message, variant: "destructive" });
+    else { toast({ title: "Score recomputed" }); onChanged(); }
+  };
+
+  // ── Launch checklist computation ────────────────────────────────────
+  const courseRowsForCheck = campusCourses.filter(cc => cc.campus_id === campus.id);
+  const priceRowsForCheck = pricing.filter(p => p.campus_id === campus.id && p.is_active);
+  const checklist = [
+    {
+      key: "domain", label: "Domain found",
+      state: (campus.email_domain || (campus.domains?.length ?? 0) > 0)
+        ? (isSuspiciousDomain(campus.email_domain) || isMissingEdu(campus) ? "warning" : "complete")
+        : "missing",
+      hint: campus.email_domain || campus.domains?.[0] || "No domain on file",
+    },
+    {
+      key: "hipolabs", label: "HIPOLABS complete",
+      state: campus.hipolabs_status === "found_single_match" ? "complete"
+        : campus.hipolabs_status === "needs_manual_match" ? "warning" : "missing",
+      hint: HIPOLABS_LABEL[campus.hipolabs_status || "not_started"] || "Not started",
+    },
+    {
+      key: "ai", label: "AI enrichment complete",
+      state: campus.ai_enrichment_status === "enriched" ? "complete"
+        : campus.ai_enrichment_status === "needs_review" ? "warning"
+        : campus.enriched_at ? "complete" : "missing",
+      hint: AI_LABEL[campus.ai_enrichment_status || "not_started"] || "Not started",
+    },
+    {
+      key: "courses", label: "Course codes mapped",
+      state: courseRowsForCheck.length === 0 ? "missing"
+        : courseRowsForCheck.some(cc => !cc.local_course_code) ? "warning" : "complete",
+      hint: `${courseRowsForCheck.length} mapping(s)`,
+    },
+    {
+      key: "pricing", label: "Pricing active",
+      state: priceRowsForCheck.length > 0 ? "complete" : "missing",
+      hint: priceRowsForCheck.length > 0 ? `${priceRowsForCheck.length} active tier(s)` : "No active pricing",
+    },
+    {
+      key: "landing_preview", label: "Landing preview generated",
+      state: (campus.color_primary || campus.mascot) ? "complete" : "missing",
+      hint: campus.color_primary ? "Theme ready" : "Needs branding",
+    },
+    {
+      key: "landing_approved", label: "Landing approved",
+      state: campus.status === "approved" || campus.status === "live" ? "complete"
+        : campus.status === "needs_review" ? "warning" : "missing",
+      hint: STATUS_LABEL[campus.status] || campus.status,
+    },
+    {
+      key: "outreach", label: "Outreach notes started",
+      state: (campus.outreach_notes || campus.outreach_status && campus.outreach_status !== "not_started")
+        ? "complete" : "missing",
+      hint: campus.outreach_status ? campus.outreach_status.replace(/_/g, " ") : "Not started",
+    },
+  ] as const;
+
+  const nextAction = (() => {
+    const m = checklist.find(c => c.state === "missing");
+    if (!m) return { label: "Publish campus", action: "publish" };
+    switch (m.key) {
+      case "domain":
+      case "hipolabs": return { label: "Run HIPOLABS lookup", action: "hipo" };
+      case "ai": return { label: "Run AI enrichment", action: "ai" };
+      case "courses": return { label: "Review course codes", action: "courses" };
+      case "pricing": return { label: "Add pricing", action: "pricing" };
+      case "landing_preview": return { label: "Preview landing page", action: "preview" };
+      case "landing_approved": return { label: "Approve landing page", action: "approve" };
+      case "outreach": return { label: "Start outreach notes", action: "outreach" };
+      default: return { label: "Publish campus", action: "publish" };
+    }
+  })();
+
+  const missingFields: string[] = [];
+  if (!campus.institution_name && !campus.name) missingFields.push("institution_name");
+  if (!campus.short_name) missingFields.push("short_name");
+  if (!campus.country_code) missingFields.push("country_code");
+  if (!campus.city) missingFields.push("city");
+  if (!campus.state) missingFields.push("state");
+  if (!campus.email_domain) missingFields.push("email_domain");
+  if (!campus.color_primary) missingFields.push("color_primary");
+  if (!campus.mascot) missingFields.push("mascot");
+  if (!campus.priority_score) missingFields.push("priority_score");
+  if (!campus.institution_type) missingFields.push("institution_type");
+
+  const [activeTab, setActiveTab] = useState("summary");
+
+  // Action rail items
+  const railActions: Array<{ key: string; label: string; icon: any; tone: string; onClick: () => void; running?: boolean; disabled?: boolean }> = [
+    { key: "hipo", label: "HIPOLABS", icon: Zap, tone: "text-emerald-600", onClick: runHipolabs, running: quickRunning === "hipo" },
+    { key: "ai", label: "AI Enrich", icon: Sparkles, tone: "text-violet-600", onClick: runAI, running: quickRunning === "ai" },
+    { key: "score", label: "Recompute", icon: Calculator, tone: "text-sky-600", onClick: runRecompute, running: quickRunning === "score" },
+    { key: "preview", label: "Preview", icon: Eye, tone: "text-slate-700", onClick: () => window.open(previewUrl, "_blank") },
+    { key: "approve", label: "Approve", icon: ShieldCheck, tone: "text-indigo-600", onClick: () => setLandingStatus("approved"), disabled: saving || campus.status === "approved" || campus.status === "live" },
+    { key: "publish", label: "Publish", icon: Rocket, tone: "text-rose-600", onClick: () => setLandingStatus("live"), disabled: saving || campus.status === "live" },
+  ];
+
   return (
     <Sheet open={!!campus} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
-        <SheetHeader className="space-y-2">
-          <div className="flex items-center gap-2">
-            <SheetTitle className="text-lg">{campus.name}</SheetTitle>
-            <StatusBadge status={campus.status} />
-          </div>
-          <SheetDescription className="text-xs">
-            {campus.auto_name ? `aka "${campus.auto_name}" · ` : ""}slug: {campus.slug}
-          </SheetDescription>
-        </SheetHeader>
+      <SheetContent side="right" className="w-full sm:max-w-4xl overflow-y-auto p-0">
+        <div className="flex flex-col md:flex-row min-h-full">
+          {/* Main content */}
+          <div className="flex-1 p-6 min-w-0">
+            <SheetHeader className="space-y-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <SheetTitle className="text-lg">{campus.institution_name || campus.name}</SheetTitle>
+                <StatusBadge status={campus.status} />
+                <Badge variant="outline" className={`text-[10px] ${TIER_TONE[campus.priority_tier || "tier_4"]}`}>
+                  {(campus.priority_tier || "tier_4").replace("tier_", "T")}
+                </Badge>
 
-        <Tabs defaultValue="identity" className="mt-5">
-          <TabsList className="grid grid-cols-8 w-full">
-            <TabsTrigger value="identity">Identity</TabsTrigger>
-            <TabsTrigger value="hipolabs">HIPOLABS</TabsTrigger>
-            <TabsTrigger value="ai">AI Enrich</TabsTrigger>
-            <TabsTrigger value="courses">Courses</TabsTrigger>
-            <TabsTrigger value="pricing">Pricing</TabsTrigger>
-            <TabsTrigger value="intel">Intel</TabsTrigger>
-            <TabsTrigger value="outreach">Outreach</TabsTrigger>
-            <TabsTrigger value="approval">Approval</TabsTrigger>
-          </TabsList>
-
-          <HipolabsTab campus={campus} onChanged={onChanged} />
-          <AIEnrichmentTab campus={campus} onChanged={onChanged} />
-
-
-          <TabsContent value="identity" className="space-y-4 mt-4">
-            <DetailField label="Email domain" value={campus.email_domain} />
-            <DetailField label="Domains" value={campus.domains?.join(", ") || null} />
-            <DetailField label="Mascot" value={campus.mascot} />
-            <DetailField label="Cheer" value={campus.cheer || campus.mascot_cheer} />
-            <div>
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Brand colors</p>
-              <ColorSwatches c={campus} />
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Theme preview</p>
-              <div className="rounded-lg overflow-hidden border border-slate-200">
-                <div className="p-4 text-white" style={{ background: campus.color_primary || "#14213D" }}>
-                  <div className="text-xs opacity-80">{campus.auto_name || campus.name}</div>
-                  <div className="text-lg font-semibold">Survive Accounting</div>
-                </div>
-                <div className="p-3 flex items-center gap-2" style={{ background: campus.color_secondary || "#fff" }}>
-                  <button className="px-3 py-1.5 text-xs font-semibold rounded text-white"
-                    style={{ background: campus.color_primary || "#14213D" }}>
-                    Get the pass
-                  </button>
-                  <span className="text-xs"
-                    style={{ color: campus.color_tertiary || campus.color_primary || "#14213D" }}>
-                    Go {campus.mascot || "Team"}!
-                  </span>
+                {/* Mobile action dropdown */}
+                <div className="md:hidden ml-auto">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="sm" variant="outline" className="h-8">
+                        Actions <ChevronDown className="w-3.5 h-3.5 ml-1" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {railActions.map(a => (
+                        <DropdownMenuItem key={a.key} onClick={a.onClick} disabled={a.disabled || a.running}>
+                          <a.icon className={`w-3.5 h-3.5 mr-2 ${a.tone}`} />{a.label}
+                          {a.running && <Loader2 className="w-3 h-3 ml-2 animate-spin" />}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
-            </div>
-            <DetailField label="Confidence score"
-              value={campus.confidence_score != null ? `${campus.confidence_score}/100` : null} />
-            <DetailField label="Enriched at"
-              value={campus.enriched_at ? new Date(campus.enriched_at).toLocaleString() : null} />
-          </TabsContent>
+              <SheetDescription className="text-xs">
+                {campus.short_name ? `${campus.short_name} · ` : ""}slug: {campus.slug}
+                {campus.country_code ? ` · ${campus.country_code}` : ""}
+              </SheetDescription>
+            </SheetHeader>
 
-          <TabsContent value="courses" className="space-y-3 mt-4">
-            {courseRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No course mappings yet.</p>
-            ) : (
-              <div className="border border-slate-200 rounded">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Course</TableHead>
-                      <TableHead>Local code</TableHead>
-                      <TableHead>Local name</TableHead>
-                      <TableHead>Active</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {courseRows.map(cc => {
-                      const c = courseById.get(cc.course_id);
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-5">
+              <TabsList className="grid grid-cols-3 md:grid-cols-9 w-full h-auto">
+                <TabsTrigger value="summary" className="text-xs">
+                  <Rocket className="w-3 h-3 mr-1" />Launch
+                </TabsTrigger>
+                <TabsTrigger value="identity" className="text-xs">Identity</TabsTrigger>
+                <TabsTrigger value="hipolabs" className="text-xs">HIPOLABS</TabsTrigger>
+                <TabsTrigger value="ai" className="text-xs">AI Enrich</TabsTrigger>
+                <TabsTrigger value="courses" className="text-xs">Courses</TabsTrigger>
+                <TabsTrigger value="pricing" className="text-xs">Pricing</TabsTrigger>
+                <TabsTrigger value="intel" className="text-xs">Intel</TabsTrigger>
+                <TabsTrigger value="outreach" className="text-xs">Outreach</TabsTrigger>
+                <TabsTrigger value="approval" className="text-xs">Approval</TabsTrigger>
+              </TabsList>
+
+              <HipolabsTab campus={campus} onChanged={onChanged} />
+              <AIEnrichmentTab campus={campus} onChanged={onChanged} />
+
+              {/* Launch Summary */}
+              <TabsContent value="summary" className="space-y-4 mt-4">
+                {/* Identity card */}
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 text-sm">
+                    <div>
+                      <div className="text-[10px] uppercase text-muted-foreground">Institution</div>
+                      <div className="font-medium">{campus.institution_name || campus.name}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase text-muted-foreground">Short name</div>
+                      <div>{campus.short_name || <span className="text-rose-600">—</span>}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase text-muted-foreground">Slug</div>
+                      <div className="font-mono text-xs">{campus.slug}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase text-muted-foreground">Country</div>
+                      <div>{campus.country_code || <span className="text-rose-600">—</span>}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase text-muted-foreground">Priority tier</div>
+                      <Badge variant="outline" className={`text-[10px] ${TIER_TONE[campus.priority_tier || "tier_4"]}`}>
+                        {(campus.priority_tier || "tier_4").replace("tier_", "Tier ")}
+                      </Badge>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase text-muted-foreground">Priority score</div>
+                      <div className="font-semibold">{campus.priority_score ?? 0}</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Next action banner */}
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 flex items-start gap-3">
+                  <Rocket className="w-5 h-5 text-amber-700 mt-0.5 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[10px] uppercase tracking-wide text-amber-700">Next recommended action</div>
+                    <div className="text-sm font-semibold text-slate-900">{nextAction.label}</div>
+                  </div>
+                  <Button size="sm" variant="default" className="bg-amber-600 hover:bg-amber-700"
+                    onClick={() => {
+                      switch (nextAction.action) {
+                        case "hipo": runHipolabs(); break;
+                        case "ai": runAI(); break;
+                        case "courses": setActiveTab("courses"); break;
+                        case "pricing": setActiveTab("pricing"); break;
+                        case "preview": window.open(previewUrl, "_blank"); break;
+                        case "approve": setLandingStatus("approved"); break;
+                        case "publish": setLandingStatus("live"); break;
+                        case "outreach": setActiveTab("outreach"); break;
+                      }
+                    }}
+                  >
+                    Do it
+                  </Button>
+                </div>
+
+                {/* Launch checklist */}
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <ListChecks className="w-4 h-4 text-slate-700" />
+                    <h3 className="text-sm font-semibold">Launch checklist</h3>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 divide-y divide-slate-100">
+                    {checklist.map(item => {
+                      const tone =
+                        item.state === "complete" ? "text-emerald-600" :
+                        item.state === "warning" ? "text-amber-600" : "text-slate-300";
+                      const Icon =
+                        item.state === "complete" ? CheckCircle2 :
+                        item.state === "warning" ? AlertCircle : Circle;
                       return (
-                        <TableRow key={cc.id}>
-                          <TableCell className="text-xs">{c?.code || "—"}</TableCell>
-                          <TableCell className="text-xs">{cc.local_course_code || <span className="text-rose-600">missing</span>}</TableCell>
-                          <TableCell className="text-xs">{cc.local_course_name || "—"}</TableCell>
-                          <TableCell className="text-xs">{cc.is_active ? "Yes" : "No"}</TableCell>
-                        </TableRow>
+                        <div key={item.key} className="flex items-center gap-3 px-3 py-2">
+                          <Icon className={`w-4 h-4 shrink-0 ${tone}`} />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm text-slate-900">{item.label}</div>
+                            <div className="text-[11px] text-muted-foreground">{item.hint}</div>
+                          </div>
+                          <Badge variant="outline" className={`text-[10px] ${
+                            item.state === "complete" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+                            item.state === "warning" ? "bg-amber-50 text-amber-800 border-amber-200" :
+                            "bg-slate-50 text-slate-500"
+                          }`}>
+                            {item.state}
+                          </Badge>
+                        </div>
                       );
                     })}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-            {campus.course_codes_json && (
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">AI-suggested codes</p>
-                <pre className="bg-slate-50 border border-slate-200 rounded p-2 text-[11px] overflow-auto">
-                  {JSON.stringify(campus.course_codes_json, null, 2)}
-                </pre>
-              </div>
-            )}
-          </TabsContent>
+                  </div>
+                </div>
 
-          <TabsContent value="pricing" className="space-y-3 mt-4">
-            <PricingEditor
-              campusId={campus.id}
-              priceRows={priceRows}
-              accessPeriods={accessPeriods}
-              onChanged={onChanged}
-            />
-          </TabsContent>
+                {/* Quick actions */}
+                <div>
+                  <h3 className="text-sm font-semibold mb-2">Quick actions</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    <Button variant="outline" size="sm" onClick={runHipolabs} disabled={quickRunning === "hipo"}>
+                      {quickRunning === "hipo" ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Zap className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />}
+                      Run HIPOLABS
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={runAI} disabled={quickRunning === "ai"}>
+                      {quickRunning === "ai" ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1.5 text-violet-600" />}
+                      Run AI Enrichment
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={runRecompute} disabled={quickRunning === "score"}>
+                      {quickRunning === "score" ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Calculator className="w-3.5 h-3.5 mr-1.5 text-sky-600" />}
+                      Recompute Score
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setActiveTab("pricing")}>
+                      <DollarSign className="w-3.5 h-3.5 mr-1.5 text-amber-600" />Add Pricing
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => window.open(previewUrl, "_blank")}>
+                      <Eye className="w-3.5 h-3.5 mr-1.5" />Preview Landing
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={saving || campus.status === "approved" || campus.status === "live"}
+                      onClick={() => setLandingStatus("approved")}>
+                      <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />Approve Landing
+                    </Button>
+                    <Button variant="default" size="sm" className="col-span-2 md:col-span-3 bg-rose-600 hover:bg-rose-700"
+                      disabled={saving || campus.status === "live"} onClick={() => setLandingStatus("live")}>
+                      <Rocket className="w-3.5 h-3.5 mr-1.5" />Publish Campus
+                    </Button>
+                  </div>
+                </div>
 
-          <TabsContent value="intel" className="mt-4 space-y-4">
-            <IntelligenceCard campus={campus} signals={signals.filter(s => s.campus_id === campus.id)} onChanged={onChanged} />
-            <RmpSignalPanel campus={campus} onChanged={onChanged} />
-          </TabsContent>
+                {/* Missing data */}
+                {missingFields.length > 0 && (
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      <AlertTriangle className="w-4 h-4 text-rose-600" />
+                      <h3 className="text-sm font-semibold text-rose-900">Missing data ({missingFields.length})</h3>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {missingFields.map(f => (
+                        <Badge key={f} variant="outline" className="text-[10px] bg-white text-rose-700 border-rose-200">
+                          {f}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
 
-          <TabsContent value="outreach" className="mt-4">
-            <OutreachPanel campus={campus} onChanged={onChanged} />
-          </TabsContent>
+              <TabsContent value="identity" className="space-y-4 mt-4">
+                <p className="text-xs text-muted-foreground bg-slate-50 border border-slate-200 rounded p-2">
+                  Stable identity and branding. Used on the campus landing page and in student-facing copy.
+                </p>
+                <DetailField label="Email domain" value={campus.email_domain} />
+                <DetailField label="Domains" value={campus.domains?.join(", ") || null} />
+                <DetailField label="Mascot" value={campus.mascot} />
+                <DetailField label="Cheer" value={campus.cheer || campus.mascot_cheer} />
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Brand colors</p>
+                  <ColorSwatches c={campus} />
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Theme preview</p>
+                  <div className="rounded-lg overflow-hidden border border-slate-200">
+                    <div className="p-4 text-white" style={{ background: campus.color_primary || "#14213D" }}>
+                      <div className="text-xs opacity-80">{campus.auto_name || campus.name}</div>
+                      <div className="text-lg font-semibold">Survive Accounting</div>
+                    </div>
+                    <div className="p-3 flex items-center gap-2" style={{ background: campus.color_secondary || "#fff" }}>
+                      <button className="px-3 py-1.5 text-xs font-semibold rounded text-white"
+                        style={{ background: campus.color_primary || "#14213D" }}>
+                        Get the pass
+                      </button>
+                      <span className="text-xs"
+                        style={{ color: campus.color_tertiary || campus.color_primary || "#14213D" }}>
+                        Go {campus.mascot || "Team"}!
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <DetailField label="Confidence score"
+                  value={campus.confidence_score != null ? `${campus.confidence_score}/100` : null} />
+                <DetailField label="Enriched at"
+                  value={campus.enriched_at ? new Date(campus.enriched_at).toLocaleString() : null} />
+              </TabsContent>
 
-          <TabsContent value="approval" className="space-y-5 mt-4">
-            <PublishingPanel
-              campus={campus}
-              priceRows={priceRows}
-              courseRows={courseRows}
-              previewUrl={previewUrl}
-              publicUrl={publicUrl}
-              onSetLandingStatus={setLandingStatus}
-              saving={saving}
-            />
+              <TabsContent value="courses" className="space-y-3 mt-4">
+                <p className="text-xs text-muted-foreground bg-slate-50 border border-slate-200 rounded p-2">
+                  Map this campus's local course codes (e.g. ACCY 201) to Survive Accounting's courses. Required before students can be routed.
+                </p>
+                {courseRows.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No course mappings yet. Run AI Enrichment to suggest mappings.</p>
+                ) : (
+                  <div className="border border-slate-200 rounded">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Course</TableHead>
+                          <TableHead>Local code</TableHead>
+                          <TableHead>Local name</TableHead>
+                          <TableHead>Active</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {courseRows.map(cc => {
+                          const c = courseById.get(cc.course_id);
+                          return (
+                            <TableRow key={cc.id}>
+                              <TableCell className="text-xs">{c?.code || "—"}</TableCell>
+                              <TableCell className="text-xs">{cc.local_course_code || <span className="text-rose-600">missing</span>}</TableCell>
+                              <TableCell className="text-xs">{cc.local_course_name || "—"}</TableCell>
+                              <TableCell className="text-xs">{cc.is_active ? "Yes" : "No"}</TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+                {campus.course_codes_json && (
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">AI-suggested codes</p>
+                    <pre className="bg-slate-50 border border-slate-200 rounded p-2 text-[11px] overflow-auto">
+                      {JSON.stringify(campus.course_codes_json, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </TabsContent>
 
-            <div>
-              <label className="text-[11px] uppercase tracking-wide text-muted-foreground block mb-1">
-                Admin note (saved with status change)
-              </label>
-              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)}
-                placeholder="Why are you approving / hiding / rejecting?" rows={3} />
+              <TabsContent value="pricing" className="space-y-3 mt-4">
+                <p className="text-xs text-muted-foreground bg-slate-50 border border-slate-200 rounded p-2">
+                  Set semester or term-specific pricing for this campus. At least one active tier is required before publishing.
+                </p>
+                <PricingEditor
+                  campusId={campus.id}
+                  priceRows={priceRows}
+                  accessPeriods={accessPeriods}
+                  onChanged={onChanged}
+                />
+              </TabsContent>
+
+              <TabsContent value="intel" className="mt-4 space-y-4">
+                <p className="text-xs text-muted-foreground bg-slate-50 border border-slate-200 rounded p-2">
+                  Adoption signals, social signals, and computed priority. Use these to decide where to focus outreach effort.
+                </p>
+                <IntelligenceCard campus={campus} signals={signals.filter(s => s.campus_id === campus.id)} onChanged={onChanged} />
+                <RmpSignalPanel campus={campus} onChanged={onChanged} />
+              </TabsContent>
+
+              <TabsContent value="outreach" className="mt-4 space-y-3">
+                <p className="text-xs text-muted-foreground bg-slate-50 border border-slate-200 rounded p-2">
+                  Track outreach progress to professors, BAP chapters, and Greek organizations on this campus.
+                </p>
+                <OutreachPanel campus={campus} onChanged={onChanged} />
+              </TabsContent>
+
+              <TabsContent value="approval" className="space-y-5 mt-4">
+                <p className="text-xs text-muted-foreground bg-slate-50 border border-slate-200 rounded p-2">
+                  Final review and publish controls. Approve makes the landing internally signed-off; Publish makes it live.
+                </p>
+                <PublishingPanel
+                  campus={campus}
+                  priceRows={priceRows}
+                  courseRows={courseRows}
+                  previewUrl={previewUrl}
+                  publicUrl={publicUrl}
+                  onSetLandingStatus={setLandingStatus}
+                  saving={saving}
+                />
+
+                <div>
+                  <label className="text-[11px] uppercase tracking-wide text-muted-foreground block mb-1">
+                    Admin note (saved with status change)
+                  </label>
+                  <Textarea value={notes} onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Why are you approving / hiding / rejecting?" rows={3} />
+                </div>
+
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">
+                    Pipeline status (separate from landing publish state)
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button variant="outline" size="sm" disabled={saving}
+                      onClick={() => setStatus("needs_review")}>Needs review</Button>
+                    <Button variant="outline" size="sm" disabled={saving}
+                      onClick={() => setStatus("ai_enriched")}>AI enriched</Button>
+                    <Button variant="outline" size="sm" disabled={saving}
+                      onClick={() => setStatus("rejected", { is_active: false })}
+                      className="text-rose-600 border-rose-200 hover:bg-rose-50">Reject</Button>
+                  </div>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          {/* Desktop action rail */}
+          <div className="hidden md:flex flex-col w-44 border-l border-slate-200 bg-slate-50 p-3 gap-1.5 shrink-0">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground px-1 mb-1">Quick actions</div>
+            {railActions.map(a => (
+              <Button
+                key={a.key}
+                variant="outline"
+                size="sm"
+                className="justify-start h-8 bg-white"
+                onClick={a.onClick}
+                disabled={a.disabled || a.running}
+              >
+                {a.running
+                  ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
+                  : <a.icon className={`w-3.5 h-3.5 mr-2 ${a.tone}`} />}
+                {a.label}
+              </Button>
+            ))}
+            <div className="mt-3 pt-3 border-t border-slate-200 space-y-1">
+              <div className="text-[10px] uppercase tracking-wide text-muted-foreground px-1">Links</div>
+              <Button variant="ghost" size="sm" className="justify-start h-7 text-xs w-full"
+                onClick={() => window.open(publicUrl, "_blank")}>
+                <ExternalLink className="w-3 h-3 mr-1.5" />Public URL
+              </Button>
             </div>
-
-            <div>
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">
-                Pipeline status (separate from landing publish state)
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                <Button variant="outline" size="sm" disabled={saving}
-                  onClick={() => setStatus("needs_review")}>Needs review</Button>
-                <Button variant="outline" size="sm" disabled={saving}
-                  onClick={() => setStatus("ai_enriched")}>AI enriched</Button>
-                <Button variant="outline" size="sm" disabled={saving}
-                  onClick={() => setStatus("rejected", { is_active: false })}
-                  className="text-rose-600 border-rose-200 hover:bg-rose-50">Reject</Button>
-              </div>
-            </div>
-          </TabsContent>
-        </Tabs>
+          </div>
+        </div>
       </SheetContent>
     </Sheet>
   );
