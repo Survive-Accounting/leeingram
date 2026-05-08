@@ -82,9 +82,37 @@ interface Campus {
   landing_page_approved_at: string | null;
   semester_start: string | null;
   semester_end: string | null;
+  outreach_status?: string | null;
+  best_contact_type?: string | null;
+  warm_connection_notes?: string | null;
+  outreach_notes?: string | null;
+  last_outreach_at?: string | null;
+  next_action?: string | null;
+  priority?: string | null;
   updated_at: string;
   created_at: string;
 }
+
+const OUTREACH_STATUSES = [
+  "not_started", "research_needed", "professor_lead_found", "bap_lead_found",
+  "greek_leads_needed", "ready_for_manual_outreach", "in_campaign", "paused",
+] as const;
+
+const OUTREACH_LABEL: Record<string, string> = {
+  not_started: "Not started",
+  research_needed: "Research needed",
+  professor_lead_found: "Professor lead found",
+  bap_lead_found: "BAP lead found",
+  greek_leads_needed: "Greek leads needed",
+  ready_for_manual_outreach: "Ready for outreach",
+  in_campaign: "In campaign",
+  paused: "Paused",
+};
+
+const CONTACT_TYPES = [
+  "BAP advisor", "accounting professor", "department chair",
+  "Greek org", "student ambassador", "unknown",
+] as const;
 
 interface CampusCourseRow {
   id: string;
@@ -404,11 +432,13 @@ interface Filters {
   approved: string;
   visibility: string;
   courseCode: string;
+  outreach: string;
 }
 
 const DEFAULT_FILTERS: Filters = {
   search: "", status: "all", enrichment: "all", pricingTier: "all",
   missing: "all", approved: "all", visibility: "all", courseCode: "all",
+  outreach: "all",
 };
 
 function FiltersBar({
@@ -484,6 +514,18 @@ function FiltersBar({
             { value: "all", label: "Any" },
             { value: "live", label: "Live" },
             { value: "hidden", label: "Hidden" },
+          ]} />
+        <FilterSelect label="Outreach" value={filters.outreach} onChange={(v) => update("outreach", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "ready_for_manual_outreach", label: "Ready for outreach" },
+            { value: "needs_professor_lead", label: "Needs professor lead" },
+            { value: "needs_bap_lead", label: "Needs BAP lead" },
+            { value: "greek_leads_needed", label: "Needs Greek research" },
+            { value: "high_priority", label: "High priority" },
+            { value: "in_campaign", label: "In campaign" },
+            { value: "paused", label: "Paused" },
+            { value: "not_started", label: "Not started" },
           ]} />
       </div>
     </div>
@@ -1262,12 +1304,13 @@ function CampusDetailDrawer({
         </SheetHeader>
 
         <Tabs defaultValue="identity" className="mt-5">
-          <TabsList className="grid grid-cols-6 w-full">
+          <TabsList className="grid grid-cols-7 w-full">
             <TabsTrigger value="identity">Identity</TabsTrigger>
             <TabsTrigger value="hipolabs">HIPOLABS</TabsTrigger>
             <TabsTrigger value="ai">AI Enrich</TabsTrigger>
             <TabsTrigger value="courses">Courses</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
+            <TabsTrigger value="outreach">Outreach</TabsTrigger>
             <TabsTrigger value="approval">Approval</TabsTrigger>
           </TabsList>
 
@@ -1356,6 +1399,10 @@ function CampusDetailDrawer({
               accessPeriods={accessPeriods}
               onChanged={onChanged}
             />
+          </TabsContent>
+
+          <TabsContent value="outreach" className="mt-4">
+            <OutreachPanel campus={campus} onChanged={onChanged} />
           </TabsContent>
 
           <TabsContent value="approval" className="space-y-5 mt-4">
@@ -1590,6 +1637,19 @@ export default function CampusMarketingDashboard() {
       }
       if (filters.missing === "missing_domain") {
         if (c.email_domain || (c.domains && c.domains.length > 0)) return false;
+      }
+
+      if (filters.outreach !== "all") {
+        const o = c.outreach_status || "not_started";
+        if (filters.outreach === "needs_professor_lead") {
+          if (o !== "research_needed" && o !== "not_started") return false;
+        } else if (filters.outreach === "needs_bap_lead") {
+          if (o !== "research_needed" && o !== "not_started") return false;
+        } else if (filters.outreach === "high_priority") {
+          if ((c.priority || "").toLowerCase() !== "high") return false;
+        } else if (o !== filters.outreach) {
+          return false;
+        }
       }
 
       return true;
@@ -1939,5 +1999,131 @@ function BatchPricingDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ── Outreach Panel ───────────────────────────────────────────────────
+function OutreachPanel({ campus, onChanged }: { campus: Campus; onChanged: () => void }) {
+  const { toast } = useToast();
+  const [draft, setDraft] = useState({
+    outreach_status: campus.outreach_status || "not_started",
+    best_contact_type: campus.best_contact_type || "unknown",
+    warm_connection_notes: campus.warm_connection_notes || "",
+    outreach_notes: campus.outreach_notes || "",
+    next_action: campus.next_action || "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [logging, setLogging] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    const { error } = await (supabase as any).from("campuses").update({
+      outreach_status: draft.outreach_status,
+      best_contact_type: draft.best_contact_type,
+      warm_connection_notes: draft.warm_connection_notes || null,
+      outreach_notes: draft.outreach_notes || null,
+      next_action: draft.next_action || null,
+    }).eq("id", campus.id);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    onChanged();
+    toast({ title: "Outreach saved" });
+  };
+
+  const logOutreach = async () => {
+    setLogging(true);
+    const { error } = await (supabase as any).from("campuses")
+      .update({ last_outreach_at: new Date().toISOString() })
+      .eq("id", campus.id);
+    setLogging(false);
+    if (error) {
+      toast({ title: "Failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    onChanged();
+    toast({ title: "Logged outreach as today" });
+  };
+
+  return (
+    <Card className="border-slate-200">
+      <CardContent className="p-4 space-y-4">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Outreach Readiness</h3>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Tracking only — full outreach automation lives elsewhere.
+            </p>
+          </div>
+          <div className="text-right text-[11px] text-muted-foreground">
+            <div>Last outreach</div>
+            <div className="text-slate-700 font-medium">
+              {campus.last_outreach_at
+                ? new Date(campus.last_outreach_at).toLocaleDateString()
+                : "Never"}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label className="text-[11px]">Outreach status</Label>
+            <Select value={draft.outreach_status}
+              onValueChange={(v) => setDraft(d => ({ ...d, outreach_status: v }))}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {OUTREACH_STATUSES.map(s => (
+                  <SelectItem key={s} value={s}>{OUTREACH_LABEL[s]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-[11px]">Best contact type</Label>
+            <Select value={draft.best_contact_type}
+              onValueChange={(v) => setDraft(d => ({ ...d, best_contact_type: v }))}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {CONTACT_TYPES.map(s => (<SelectItem key={s} value={s}>{s}</SelectItem>))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div>
+          <Label className="text-[11px]">Warm connection notes</Label>
+          <Textarea rows={2} value={draft.warm_connection_notes}
+            placeholder="Who do we know on campus? Mutuals, referrals, prior students…"
+            onChange={(e) => setDraft(d => ({ ...d, warm_connection_notes: e.target.value }))} />
+        </div>
+
+        <div>
+          <Label className="text-[11px]">Outreach notes</Label>
+          <Textarea rows={3} value={draft.outreach_notes}
+            placeholder="What's been tried, what worked, what didn't…"
+            onChange={(e) => setDraft(d => ({ ...d, outreach_notes: e.target.value }))} />
+        </div>
+
+        <div>
+          <Label className="text-[11px]">Next action</Label>
+          <Input className="h-9 text-xs" value={draft.next_action}
+            placeholder="e.g. Email Prof Smith re: ACCY 303 syllabus"
+            onChange={(e) => setDraft(d => ({ ...d, next_action: e.target.value }))} />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={save} disabled={saving}>
+            {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
+            Save outreach
+          </Button>
+          <Button size="sm" variant="outline" onClick={logOutreach} disabled={logging}>
+            {logging ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
+            Log outreach today
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

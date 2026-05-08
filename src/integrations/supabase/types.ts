@@ -1395,6 +1395,7 @@ export type Database = {
           ai_enrichment_raw_json: Json | null
           ai_enrichment_status: string | null
           auto_name: string | null
+          best_contact_type: string | null
           business_school_name: string | null
           cheer: string | null
           city: string | null
@@ -1419,10 +1420,13 @@ export type Database = {
           landing_page_approved_by: string | null
           landing_page_notes: string | null
           landing_page_status: string | null
+          last_outreach_at: string | null
           marketing_notes: string | null
           mascot: string | null
           mascot_cheer: string | null
           name: string
+          next_action: string | null
+          outreach_notes: string | null
           outreach_status: string | null
           school_type: string | null
           semester_end: string | null
@@ -1435,6 +1439,7 @@ export type Database = {
           textbook_track: string | null
           timezone: string
           updated_at: string
+          warm_connection_notes: string | null
           website_url: string | null
         }
         Insert: {
@@ -1444,6 +1449,7 @@ export type Database = {
           ai_enrichment_raw_json?: Json | null
           ai_enrichment_status?: string | null
           auto_name?: string | null
+          best_contact_type?: string | null
           business_school_name?: string | null
           cheer?: string | null
           city?: string | null
@@ -1468,10 +1474,13 @@ export type Database = {
           landing_page_approved_by?: string | null
           landing_page_notes?: string | null
           landing_page_status?: string | null
+          last_outreach_at?: string | null
           marketing_notes?: string | null
           mascot?: string | null
           mascot_cheer?: string | null
           name: string
+          next_action?: string | null
+          outreach_notes?: string | null
           outreach_status?: string | null
           school_type?: string | null
           semester_end?: string | null
@@ -1484,6 +1493,7 @@ export type Database = {
           textbook_track?: string | null
           timezone?: string
           updated_at?: string
+          warm_connection_notes?: string | null
           website_url?: string | null
         }
         Update: {
@@ -1493,6 +1503,7 @@ export type Database = {
           ai_enrichment_raw_json?: Json | null
           ai_enrichment_status?: string | null
           auto_name?: string | null
+          best_contact_type?: string | null
           business_school_name?: string | null
           cheer?: string | null
           city?: string | null
@@ -1517,10 +1528,13 @@ export type Database = {
           landing_page_approved_by?: string | null
           landing_page_notes?: string | null
           landing_page_status?: string | null
+          last_outreach_at?: string | null
           marketing_notes?: string | null
           mascot?: string | null
           mascot_cheer?: string | null
           name?: string
+          next_action?: string | null
+          outreach_notes?: string | null
           outreach_status?: string | null
           school_type?: string | null
           semester_end?: string | null
@@ -1533,6 +1547,7 @@ export type Database = {
           textbook_track?: string | null
           timezone?: string
           updated_at?: string
+          warm_connection_notes?: string | null
           website_url?: string | null
         }
         Relationships: []
