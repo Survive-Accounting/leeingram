@@ -1904,27 +1904,26 @@ function LiveListenerPanel({ sources, onChanged }: { sources: RedditSource[]; on
 
 
 // ─────────────────────────────────────────────────────────────────────
-// Historical Scan Jobs Panel — list of reddit_scan_jobs
+// Historical Scan Jobs Panel — list of reddit_search_jobs
 // ─────────────────────────────────────────────────────────────────────
 type ScanJob = {
   id: string;
-  provider: "manual_csv" | "arctic_shift" | "apify" | "reddit_api" | "va_research";
+  provider: string;
   search_query: string | null;
   subreddit: string | null;
   date_start: string | null;
   date_end: string | null;
   max_results: number;
-  status: "draft" | "queued" | "running" | "completed" | "failed" | "canceled";
+  status: string;
   results_count: number;
   imported_count: number;
   duplicate_count: number;
   error_message: string | null;
-  notes: string | null;
   created_at: string;
   completed_at: string | null;
 };
 
-const PROVIDER_LABEL: Record<ScanJob["provider"], string> = {
+const PROVIDER_LABEL: Record<string, string> = {
   manual_csv: "Manual CSV",
   arctic_shift: "Arctic Shift",
   apify: "Apify",
@@ -1932,24 +1931,30 @@ const PROVIDER_LABEL: Record<ScanJob["provider"], string> = {
   va_research: "VA Research",
 };
 
-const STATUS_CLS: Record<ScanJob["status"], string> = {
-  draft:     "border-slate-300 text-slate-600",
-  queued:    "border-blue-400 text-blue-700",
-  running:   "border-amber-400 text-amber-700",
-  completed: "border-emerald-500 text-emerald-700",
-  failed:    "border-red-500 text-red-700",
-  canceled:  "border-slate-300 text-slate-500",
+const STATUS_CLS: Record<string, string> = {
+  draft:           "border-slate-300 text-slate-600",
+  planned:         "border-slate-300 text-slate-600",
+  queued:          "border-blue-400 text-blue-700",
+  running:         "border-amber-400 text-amber-700",
+  completed:       "border-emerald-500 text-emerald-700",
+  failed:          "border-red-500 text-red-700",
+  canceled:        "border-slate-300 text-slate-500",
+  paused:          "border-slate-400 text-slate-600",
+  skipped:         "border-slate-300 text-slate-500",
+  manual_required: "border-purple-400 text-purple-700",
 };
 
 function HistoricalScanJobsPanel() {
+  const { toast } = useToast();
   const [jobs, setJobs] = useState<ScanJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [providerFilter, setProviderFilter] = useState<string>("all");
+  const [runningId, setRunningId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
     let q: any = (supabase as any)
-      .from("reddit_scan_jobs")
+      .from("reddit_search_jobs")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(100);
@@ -1959,7 +1964,29 @@ function HistoricalScanJobsPanel() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [providerFilter]);
+  useEffect(() => {
+    load();
+    const handler = () => load();
+    window.addEventListener("reddit-jobs-changed", handler);
+    return () => window.removeEventListener("reddit-jobs-changed", handler);
+    /* eslint-disable-next-line */
+  }, [providerFilter]);
+
+  const runJob = async (id: string) => {
+    setRunningId(id);
+    try {
+      const { data, error } = await supabase.functions.invoke("reddit-search-runner", {
+        body: { jobIds: [id], triggerTriage: true },
+      });
+      if (error) throw new Error(error.message);
+      toast({ title: "Job ran", description: `Imported ${data?.imported ?? 0} post(s).` });
+      await load();
+    } catch (e: any) {
+      toast({ title: "Run failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRunningId(null);
+    }
+  };
 
   return (
     <Card className="border-slate-200">
