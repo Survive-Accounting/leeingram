@@ -2027,14 +2027,15 @@ function HistoricalScanJobsPanel() {
                 <TableHead className="text-right">Imported</TableHead>
                 <TableHead className="text-right">Dupes</TableHead>
                 <TableHead>Created</TableHead>
+                <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {jobs.map(j => (
                 <TableRow key={j.id}>
-                  <TableCell className="text-xs">{PROVIDER_LABEL[j.provider]}</TableCell>
+                  <TableCell className="text-xs">{PROVIDER_LABEL[j.provider] || j.provider}</TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={STATUS_CLS[j.status]}>{j.status}</Badge>
+                    <Badge variant="outline" className={STATUS_CLS[j.status] || "border-slate-300"}>{j.status}</Badge>
                   </TableCell>
                   <TableCell className="text-xs max-w-[240px] truncate" title={j.search_query || ""}>
                     {j.search_query || <span className="text-muted-foreground">—</span>}
@@ -2048,6 +2049,17 @@ function HistoricalScanJobsPanel() {
                   <TableCell className="text-xs text-right">{j.duplicate_count}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {new Date(j.created_at).toLocaleString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {(j.status === "queued" || j.status === "failed" || j.status === "planned") && (
+                      <Button size="sm" variant="outline" disabled={runningId === j.id}
+                        onClick={() => runJob(j.id)}>
+                        {runningId === j.id ? <Loader2 className="w-3 h-3 animate-spin" /> : "Run now"}
+                      </Button>
+                    )}
+                    {j.error_message && (
+                      <p className="text-[10px] text-red-600 mt-1 max-w-[200px] truncate" title={j.error_message}>{j.error_message}</p>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
