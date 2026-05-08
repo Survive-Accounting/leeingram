@@ -979,25 +979,26 @@ function HistoricalScanPanel({
   const [subreddit, setSubreddit] = useState("");
   const [campusId, setCampusId] = useState("none");
   const [maxResults, setMaxResults] = useState(500);
-  const [provider, setProvider] = useState("reddit_official");
+  const [provider, setProvider] = useState("arctic_shift");
   const [notes, setNotes] = useState("");
 
   const queue = () => {
     if (!query.trim()) {
       toast({ title: "Search query required", variant: "destructive" }); return;
     }
-    // Persists as an inactive source row tagged as historical until a worker picks it up.
-    (supabase as any).from("reddit_sources").insert({
-      source_type: "search_query",
+    (supabase as any).from("reddit_search_jobs").insert({
+      provider,
       search_query: query.trim(),
-      subreddit_name: subreddit.trim() || null,
+      subreddit: subreddit.trim() || null,
       campus_id: campusId === "none" ? null : campusId,
-      is_active: false,
-      scan_frequency_minutes: 0,
-      notes: `[historical scan] ${from || "—"} → ${to || "—"} | max=${maxResults} | provider=${provider}${notes ? ` | ${notes}` : ""}`,
+      date_from: from || null,
+      date_to: to || null,
+      max_results: maxResults,
+      status: "queued",
+      notes: notes || null,
     }).then(({ error }: any) => {
       if (error) toast({ title: "Failed", description: error.message, variant: "destructive" });
-      else toast({ title: "Historical scan queued", description: "A worker will pick this up once Reddit ingestion is wired." });
+      else toast({ title: "Search job queued", description: `Provider: ${provider}. Worker will pick this up when the adapter is available.` });
     });
   };
 
@@ -1058,9 +1059,10 @@ function HistoricalScanPanel({
             <Select value={provider} onValueChange={setProvider}>
               <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="reddit_official">Reddit Official API</SelectItem>
-                <SelectItem value="pushshift">Pushshift archive</SelectItem>
-                <SelectItem value="manual_export">Manual CSV import</SelectItem>
+                <SelectItem value="manual_csv">Manual CSV import</SelectItem>
+                <SelectItem value="arctic_shift">Arctic Shift (historical)</SelectItem>
+                <SelectItem value="apify">Apify scraper</SelectItem>
+                <SelectItem value="reddit_api">Reddit API (live)</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -1111,72 +1113,151 @@ export function useProviderStatus() {
   return { status, loading };
 }
 
-function ProviderRow({
-  name, description, enabled, badge,
-}: { name: string; description: string; enabled: boolean; badge: string }) {
-  return (
-    <div className="flex items-start justify-between gap-3 py-2 border-b last:border-b-0">
-      <div className="min-w-0">
-        <div className="text-sm font-medium">{name}</div>
-        <div className="text-xs text-muted-foreground">{description}</div>
-      </div>
-      <Badge
-        variant="outline"
-        className={
-          enabled
-            ? "border-emerald-500 text-emerald-700 shrink-0"
-            : "border-slate-300 text-slate-500 shrink-0"
-        }
-      >
-        {badge}
-      </Badge>
-    </div>
-  );
+type ProviderKey = "manual_csv" | "arctic_shift" | "apify" | "reddit_api";
+
+interface ProviderCardSpec {
+  key: ProviderKey;
+  name: string;
+  status: "enabled" | "configured" | "coming_soon" | "needs_credentials";
+  configNote: string;
+  notes: string;
+  primaryAction: { label: string; href?: string; disabled?: boolean; title?: string };
+}
+
+function statusBadge(s: ProviderCardSpec["status"]) {
+  const map = {
+    enabled:           { cls: "border-emerald-500 text-emerald-700", label: "Enabled" },
+    configured:        { cls: "border-emerald-500 text-emerald-700", label: "Configured" },
+    coming_soon:       { cls: "border-slate-300 text-slate-500",     label: "Coming soon" },
+    needs_credentials: { cls: "border-amber-500 text-amber-700",     label: "Needs credentials" },
+  } as const;
+  const v = map[s];
+  return <Badge variant="outline" className={v.cls}>{v.label}</Badge>;
 }
 
 export function RedditDataSourcesCard() {
   const { status, loading } = useProviderStatus();
+  const [lastRuns, setLastRuns] = useState<Record<ProviderKey, string | null>>({
+    manual_csv: null, arctic_shift: null, apify: null, reddit_api: null,
+  });
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await (supabase as any)
+        .from("reddit_search_jobs")
+        .select("provider, created_at")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (!data) return;
+      const next: Record<ProviderKey, string | null> = {
+        manual_csv: null, arctic_shift: null, apify: null, reddit_api: null,
+      };
+      for (const r of data as any[]) {
+        const k = r.provider as ProviderKey;
+        if (k in next && !next[k]) next[k] = r.created_at;
+      }
+      setLastRuns(next);
+    })();
+  }, []);
+
+  const cards: ProviderCardSpec[] = [
+    {
+      key: "manual_csv",
+      name: "Manual CSV Import",
+      status: "enabled",
+      configNote: "No setup required.",
+      notes: "Paste or upload historical Reddit search results from any source. Best for VA research and quick testing.",
+      primaryAction: { label: "Open CSV importer", href: "/admin/v2/campus-marketing/reddit/import" },
+    },
+    {
+      key: "arctic_shift",
+      name: "Arctic Shift Historical Search",
+      status: status?.arctic_shift ? "configured" : "coming_soon",
+      configNote: status?.arctic_shift
+        ? "ARCTIC_SHIFT_API_KEY configured."
+        : "Add ARCTIC_SHIFT_API_KEY to enable direct integration. CSV exports work today via Manual CSV Import.",
+      notes: "Recommended for going back up to 5 years of Reddit history. Search query, subreddit, date range, and max results.",
+      primaryAction: { label: "Queue search job", href: "#historical" },
+    },
+    {
+      key: "apify",
+      name: "Apify Reddit Scraper",
+      status: status?.apify ? "configured" : "coming_soon",
+      configNote: status?.apify
+        ? "APIFY_API_TOKEN configured."
+        : "Optional paid/no-code provider. Add APIFY_API_TOKEN and an actor ID to enable.",
+      notes: "Useful for keyword/subreddit scraping. CSV/JSON exports can also be ingested via Manual CSV Import.",
+      primaryAction: { label: "Queue search job", href: "#historical" },
+    },
+    {
+      key: "reddit_api",
+      name: "Reddit API Live Listener",
+      status: status?.reddit_api ? "configured" : "needs_credentials",
+      configNote: status?.reddit_api
+        ? "REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, REDDIT_USER_AGENT configured."
+        : "Optional. Requires REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, REDDIT_USER_AGENT. Historical workflows do not depend on this.",
+      notes: "Live polling of subreddits and search queries. Never auto-posts or scrapes raw HTML.",
+      primaryAction: {
+        label: "Run live listener",
+        disabled: !status?.reddit_api,
+        title: !status?.reddit_api ? "Reddit API credentials required" : undefined,
+      },
+    },
+  ];
+
   return (
     <Card className="border-slate-200">
       <CardHeader>
-        <CardTitle className="text-base">Reddit Data Sources</CardTitle>
+        <CardTitle className="text-base">Reddit Data Providers</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-1">
-        <ProviderRow
-          name="Manual CSV import"
-          description="Paste or upload CSV from Reddit search, Google site search, or VA research."
-          enabled
-          badge="Enabled"
-        />
-        <ProviderRow
-          name="AI Search Planner"
-          description="Generate prioritized Reddit/Google search queries for VA research."
-          enabled
-          badge="Enabled"
-        />
-        <ProviderRow
-          name="Arctic Shift provider"
-          description="Historical Reddit archive search. Configure ARCTIC_SHIFT_API_KEY to enable."
-          enabled={!!status?.arctic_shift}
-          badge={loading ? "…" : status?.arctic_shift ? "Configured" : "Coming soon"}
-        />
-        <ProviderRow
-          name="Apify provider"
-          description="Reddit scraper actors. Configure APIFY_API_TOKEN to enable."
-          enabled={!!status?.apify}
-          badge={loading ? "…" : status?.apify ? "Configured" : "Coming soon"}
-        />
-        <ProviderRow
-          name="Reddit API live listener"
-          description="Live polling via Reddit OAuth. Requires REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, REDDIT_USER_AGENT."
-          enabled={!!status?.reddit_api}
-          badge={loading ? "…" : status?.reddit_api ? "Configured" : "Requires credentials"}
-        />
-        {!loading && !status?.reddit_api && (
-          <p className="text-xs text-muted-foreground pt-3">
-            Reddit API credentials not configured. Historical imports and provider-based imports are still available.
-          </p>
+      <CardContent className="space-y-3">
+        {loading ? (
+          <p className="text-xs text-muted-foreground">Loading provider status…</p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {cards.map((c) => (
+              <div key={c.key} className="rounded-md border border-slate-200 p-3 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-sm font-semibold">{c.name}</div>
+                  {statusBadge(c.status)}
+                </div>
+                <div className="text-xs text-muted-foreground">{c.notes}</div>
+                <div className="text-[11px] text-slate-500">{c.configNote}</div>
+                <div className="text-[11px] text-slate-500">
+                  Last run: {lastRuns[c.key] ? new Date(lastRuns[c.key]!).toLocaleString() : "Never"}
+                </div>
+                <div className="pt-1">
+                  {c.primaryAction.href ? (
+                    <Button
+                      asChild={!c.primaryAction.disabled}
+                      size="sm"
+                      variant="outline"
+                      disabled={c.primaryAction.disabled}
+                      title={c.primaryAction.title}
+                    >
+                      {c.primaryAction.disabled
+                        ? <span>{c.primaryAction.label}</span>
+                        : <a href={c.primaryAction.href}>{c.primaryAction.label}</a>}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={c.primaryAction.disabled}
+                      title={c.primaryAction.title}
+                    >
+                      {c.primaryAction.label}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         )}
+        <p className="text-[11px] text-muted-foreground pt-1">
+          Reddit API credentials are optional. Manual CSV, Arctic Shift, and Apify workflows remain fully usable without them.
+          No raw HTML scraping. No auto-posting to Reddit.
+        </p>
       </CardContent>
     </Card>
   );

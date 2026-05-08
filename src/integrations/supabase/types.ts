@@ -6232,6 +6232,93 @@ export type Database = {
           },
         ]
       }
+      reddit_search_jobs: {
+        Row: {
+          campus_id: string | null
+          course_id: string | null
+          created_at: string
+          date_from: string | null
+          date_to: string | null
+          details: Json | null
+          duplicates_skipped: number
+          error: string | null
+          finished_at: string | null
+          id: string
+          max_results: number
+          notes: string | null
+          opportunities_created: number
+          posts_found: number
+          posts_imported: number
+          provider: string
+          search_query: string | null
+          started_at: string | null
+          status: string
+          subreddit: string | null
+          updated_at: string
+        }
+        Insert: {
+          campus_id?: string | null
+          course_id?: string | null
+          created_at?: string
+          date_from?: string | null
+          date_to?: string | null
+          details?: Json | null
+          duplicates_skipped?: number
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          max_results?: number
+          notes?: string | null
+          opportunities_created?: number
+          posts_found?: number
+          posts_imported?: number
+          provider: string
+          search_query?: string | null
+          started_at?: string | null
+          status?: string
+          subreddit?: string | null
+          updated_at?: string
+        }
+        Update: {
+          campus_id?: string | null
+          course_id?: string | null
+          created_at?: string
+          date_from?: string | null
+          date_to?: string | null
+          details?: Json | null
+          duplicates_skipped?: number
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          max_results?: number
+          notes?: string | null
+          opportunities_created?: number
+          posts_found?: number
+          posts_imported?: number
+          provider?: string
+          search_query?: string | null
+          started_at?: string | null
+          status?: string
+          subreddit?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reddit_search_jobs_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reddit_search_jobs_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reddit_sources: {
         Row: {
           campus_id: string | null
