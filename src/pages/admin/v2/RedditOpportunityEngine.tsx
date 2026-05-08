@@ -857,9 +857,11 @@ function OppDetailDialog({
             </Field>
           )}
 
-          <Field label={
-            <div className="flex items-center gap-2">
-              <span>Suggested reply draft (human review only)</span>
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+                Suggested reply draft (human review only)
+              </span>
               <Badge className={`text-[10px] border ${REPLY_STATUS_TONE[replyStatus]}`}>
                 {REPLY_STATUS_LABEL[replyStatus]}
               </Badge>
@@ -869,7 +871,6 @@ function OppDetailDialog({
                 </span>
               )}
             </div>
-          }>
             <Textarea rows={5} className="text-xs" placeholder="No draft yet — click Draft reply (AI) to generate one."
               value={draft} onChange={e => setDraft(e.target.value)} />
             <div className="flex flex-wrap gap-2 mt-1">
