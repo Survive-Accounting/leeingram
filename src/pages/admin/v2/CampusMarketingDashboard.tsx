@@ -120,6 +120,57 @@ const STATUS_TONE: Record<string, string> = {
   active: "bg-emerald-600 text-white border-emerald-600",
 };
 
+// ── HIPOLABS helpers ──────────────────────────────────────────────────
+const HIPOLABS_LABEL: Record<string, string> = {
+  not_started: "Not started",
+  found_single_match: "Single match",
+  needs_manual_match: "Needs manual match",
+  no_match: "No match",
+  error: "Error",
+};
+const HIPOLABS_TONE: Record<string, string> = {
+  not_started: "bg-slate-100 text-slate-600",
+  found_single_match: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+  needs_manual_match: "bg-amber-50 text-amber-800 border border-amber-200",
+  no_match: "bg-rose-50 text-rose-700 border border-rose-200",
+  error: "bg-rose-100 text-rose-800 border border-rose-300",
+};
+
+function HipolabsBadge({ status }: { status: string | null | undefined }) {
+  const s = status || "not_started";
+  return (
+    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${HIPOLABS_TONE[s] || HIPOLABS_TONE.not_started}`}>
+      {HIPOLABS_LABEL[s] || s}
+    </span>
+  );
+}
+
+function isSuspiciousDomain(domain: string | null | undefined): boolean {
+  if (!domain) return false;
+  const d = domain.toLowerCase();
+  if (!d.includes(".")) return true;
+  if (/(bit\.ly|tinyurl|goo\.gl)/.test(d)) return true;
+  return false;
+}
+
+function isMissingEdu(c: Campus): boolean {
+  if (!c.email_domain && !(c.domains?.length)) return false;
+  const all = [c.email_domain, ...(c.domains || [])].filter(Boolean) as string[];
+  return !all.some(d => d.toLowerCase().endsWith(".edu"));
+}
+
+async function invokeHipolabs(payload: {
+  campus_id?: string;
+  campus_ids?: string[];
+  selected_match?: HipolabsMatch;
+}) {
+  const { data, error } = await supabase.functions.invoke("hipolabs-lookup", {
+    body: payload,
+  });
+  if (error) throw error;
+  return data;
+}
+
 function StatusBadge({ status }: { status: string }) {
   const label = STATUS_LABEL[status] || status;
   const tone = STATUS_TONE[status] || "bg-slate-100 text-slate-700 border-slate-200";
