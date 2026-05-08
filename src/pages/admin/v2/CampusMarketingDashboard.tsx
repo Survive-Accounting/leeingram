@@ -496,12 +496,16 @@ function CampusDetailDrawer({
         </SheetHeader>
 
         <Tabs defaultValue="identity" className="mt-5">
-          <TabsList className="grid grid-cols-4 w-full">
+          <TabsList className="grid grid-cols-5 w-full">
             <TabsTrigger value="identity">Identity</TabsTrigger>
+            <TabsTrigger value="hipolabs">HIPOLABS</TabsTrigger>
             <TabsTrigger value="courses">Courses</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
             <TabsTrigger value="approval">Approval</TabsTrigger>
           </TabsList>
+
+          <HipolabsTab campus={campus} onChanged={onChanged} />
+
 
           <TabsContent value="identity" className="space-y-4 mt-4">
             <DetailField label="Email domain" value={campus.email_domain} />
