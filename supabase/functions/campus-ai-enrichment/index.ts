@@ -289,6 +289,8 @@ async function processOne(supabase: any, campusId: string) {
     school_type: id.school_type || null,
     business_school_name: id.business_school_name || null,
     accounting_department_name: id.accounting_department_name || null,
+    subreddit: (id.subreddit && String(id.subreddit).trim()) ? String(id.subreddit).trim().replace(/^r\//i, "") : null,
+    subreddit_confidence: typeof id.subreddit_confidence === "number" ? id.subreddit_confidence : null,
     color_primary: br.color_primary || null,
     color_secondary: br.color_secondary || null,
     color_tertiary: br.color_tertiary || null,
