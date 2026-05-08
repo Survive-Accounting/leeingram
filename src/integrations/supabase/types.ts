@@ -1281,6 +1281,185 @@ export type Database = {
         }
         Relationships: []
       }
+      campus_intelligence: {
+        Row: {
+          adoption_count_intermediate: number
+          adoption_count_intro: number
+          adoption_count_total: number
+          adoption_rank_intermediate: number | null
+          adoption_rank_intro: number | null
+          adoption_sources: Json
+          adoption_tracks: Json
+          ai_opportunity_notes: string | null
+          ai_risk_notes: string | null
+          ai_summary: string | null
+          bap_presence_score: number
+          best_contact_type: string | null
+          campus_id: string
+          campus_name: string | null
+          city: string | null
+          content_priority_score: number
+          conversion_signal_score: number
+          country: string | null
+          country_code: string | null
+          created_at: string
+          existing_paid_signup_count: number
+          existing_signup_count: number
+          greek_presence_score: number
+          id: string
+          institution_name: string | null
+          institution_type: string | null
+          international: boolean
+          is_high_value_market: boolean
+          is_international_experimental: boolean
+          is_target_market: boolean
+          landing_page_priority_score: number
+          market_priority: string
+          market_region: string | null
+          metadata: Json
+          outreach_notes: string | null
+          outreach_readiness_score: number
+          outreach_status: string
+          priority_score: number
+          priority_tier: string
+          professor_signal_score: number
+          raw_source_json: Json
+          reddit_accounting_mentions: number
+          reddit_confidence: number
+          reddit_mentions: number
+          region: string | null
+          seo_priority_score: number
+          social_signal_score: number
+          source_raw_count: number | null
+          source_raw_location: string | null
+          source_raw_name: string | null
+          source_raw_rank: number | null
+          state: string | null
+          updated_at: string
+          warm_connection_notes: string | null
+        }
+        Insert: {
+          adoption_count_intermediate?: number
+          adoption_count_intro?: number
+          adoption_count_total?: number
+          adoption_rank_intermediate?: number | null
+          adoption_rank_intro?: number | null
+          adoption_sources?: Json
+          adoption_tracks?: Json
+          ai_opportunity_notes?: string | null
+          ai_risk_notes?: string | null
+          ai_summary?: string | null
+          bap_presence_score?: number
+          best_contact_type?: string | null
+          campus_id: string
+          campus_name?: string | null
+          city?: string | null
+          content_priority_score?: number
+          conversion_signal_score?: number
+          country?: string | null
+          country_code?: string | null
+          created_at?: string
+          existing_paid_signup_count?: number
+          existing_signup_count?: number
+          greek_presence_score?: number
+          id?: string
+          institution_name?: string | null
+          institution_type?: string | null
+          international?: boolean
+          is_high_value_market?: boolean
+          is_international_experimental?: boolean
+          is_target_market?: boolean
+          landing_page_priority_score?: number
+          market_priority?: string
+          market_region?: string | null
+          metadata?: Json
+          outreach_notes?: string | null
+          outreach_readiness_score?: number
+          outreach_status?: string
+          priority_score?: number
+          priority_tier?: string
+          professor_signal_score?: number
+          raw_source_json?: Json
+          reddit_accounting_mentions?: number
+          reddit_confidence?: number
+          reddit_mentions?: number
+          region?: string | null
+          seo_priority_score?: number
+          social_signal_score?: number
+          source_raw_count?: number | null
+          source_raw_location?: string | null
+          source_raw_name?: string | null
+          source_raw_rank?: number | null
+          state?: string | null
+          updated_at?: string
+          warm_connection_notes?: string | null
+        }
+        Update: {
+          adoption_count_intermediate?: number
+          adoption_count_intro?: number
+          adoption_count_total?: number
+          adoption_rank_intermediate?: number | null
+          adoption_rank_intro?: number | null
+          adoption_sources?: Json
+          adoption_tracks?: Json
+          ai_opportunity_notes?: string | null
+          ai_risk_notes?: string | null
+          ai_summary?: string | null
+          bap_presence_score?: number
+          best_contact_type?: string | null
+          campus_id?: string
+          campus_name?: string | null
+          city?: string | null
+          content_priority_score?: number
+          conversion_signal_score?: number
+          country?: string | null
+          country_code?: string | null
+          created_at?: string
+          existing_paid_signup_count?: number
+          existing_signup_count?: number
+          greek_presence_score?: number
+          id?: string
+          institution_name?: string | null
+          institution_type?: string | null
+          international?: boolean
+          is_high_value_market?: boolean
+          is_international_experimental?: boolean
+          is_target_market?: boolean
+          landing_page_priority_score?: number
+          market_priority?: string
+          market_region?: string | null
+          metadata?: Json
+          outreach_notes?: string | null
+          outreach_readiness_score?: number
+          outreach_status?: string
+          priority_score?: number
+          priority_tier?: string
+          professor_signal_score?: number
+          raw_source_json?: Json
+          reddit_accounting_mentions?: number
+          reddit_confidence?: number
+          reddit_mentions?: number
+          region?: string | null
+          seo_priority_score?: number
+          social_signal_score?: number
+          source_raw_count?: number | null
+          source_raw_location?: string | null
+          source_raw_name?: string | null
+          source_raw_rank?: number | null
+          state?: string | null
+          updated_at?: string
+          warm_connection_notes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campus_intelligence_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campus_pricing: {
         Row: {
           access_period_key: string | null
@@ -8884,6 +9063,14 @@ export type Database = {
       increment_survive_helpful: {
         Args: { p_asset_id: string; p_prompt_type: string }
         Returns: undefined
+      }
+      recompute_campus_intelligence_score: {
+        Args: { p_id: string }
+        Returns: {
+          market: string
+          score: number
+          tier: string
+        }[]
       }
       recompute_campus_priority: {
         Args: { p_campus_id: string }
