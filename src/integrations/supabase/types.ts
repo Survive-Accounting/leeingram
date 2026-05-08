@@ -6083,6 +6083,7 @@ export type Database = {
           created_at: string
           created_utc: string | null
           id: string
+          import_source: string | null
           matched_campus_id: string | null
           matched_chapter_id: string | null
           matched_course_id: string | null
@@ -6090,7 +6091,7 @@ export type Database = {
           matched_topic: string | null
           permalink: string | null
           raw_json: Json
-          reddit_post_id: string
+          reddit_post_id: string | null
           score: number
           source_id: string | null
           source_type: string | null
@@ -6106,6 +6107,7 @@ export type Database = {
           created_at?: string
           created_utc?: string | null
           id?: string
+          import_source?: string | null
           matched_campus_id?: string | null
           matched_chapter_id?: string | null
           matched_course_id?: string | null
@@ -6113,7 +6115,7 @@ export type Database = {
           matched_topic?: string | null
           permalink?: string | null
           raw_json?: Json
-          reddit_post_id: string
+          reddit_post_id?: string | null
           score?: number
           source_id?: string | null
           source_type?: string | null
@@ -6129,6 +6131,7 @@ export type Database = {
           created_at?: string
           created_utc?: string | null
           id?: string
+          import_source?: string | null
           matched_campus_id?: string | null
           matched_chapter_id?: string | null
           matched_course_id?: string | null
@@ -6136,7 +6139,7 @@ export type Database = {
           matched_topic?: string | null
           permalink?: string | null
           raw_json?: Json
-          reddit_post_id?: string
+          reddit_post_id?: string | null
           score?: number
           source_id?: string | null
           source_type?: string | null
