@@ -474,6 +474,127 @@ function FilterSelect({
   );
 }
 
+// ── AI Enrichment Tab ────────────────────────────────────────────────
+function AIEnrichmentTab({ campus, onChanged }: { campus: Campus; onChanged: () => void }) {
+  const { toast } = useToast();
+  const [running, setRunning] = useState(false);
+  const status = campus.ai_enrichment_status || "not_started";
+  const raw = (campus.ai_enrichment_raw_json || {}) as {
+    raw?: any;
+    theme_validation?: { ok: boolean; warnings: string[] };
+    generated_at?: string;
+  };
+  const theme = (campus.generated_theme_json || {}) as any;
+  const warnings = raw.theme_validation?.warnings || [];
+
+  const run = async () => {
+    setRunning(true);
+    try {
+      const res: any = await invokeAIEnrich({ campus_id: campus.id });
+      const r = res?.results?.[0];
+      if (r?.status === "failed") {
+        toast({ title: "Enrichment failed", description: r.error, variant: "destructive" });
+      } else {
+        toast({
+          title: "AI enrichment complete",
+          description: `${r?.course_count ?? 0} course mappings · ${r?.theme_warnings?.length ? "needs review" : "clean theme"}`,
+        });
+      }
+      onChanged();
+    } catch (e: any) {
+      toast({ title: "Enrichment failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <TabsContent value="ai" className="space-y-4 mt-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Status</p>
+          <AIBadge status={status} />
+          {raw.generated_at && (
+            <p className="text-[10px] text-muted-foreground mt-1">
+              Last run: {new Date(raw.generated_at).toLocaleString()}
+            </p>
+          )}
+        </div>
+        <Button size="sm" onClick={run} disabled={running}>
+          {running ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1.5" />}
+          {status === "not_started" ? "Run AI Enrichment" : "Re-run AI Enrichment"}
+        </Button>
+      </div>
+
+      {warnings.length > 0 && (
+        <div className="p-3 rounded border border-amber-200 bg-amber-50 text-xs text-amber-900">
+          <div className="flex items-center gap-1.5 font-semibold mb-1">
+            <AlertTriangle className="w-3.5 h-3.5" /> Theme review needed
+          </div>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {campus.enrichment_confidence_notes && (
+        <div className="p-3 rounded border border-slate-200 bg-slate-50 text-xs text-slate-700">
+          <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">AI confidence notes</div>
+          {campus.enrichment_confidence_notes}
+        </div>
+      )}
+
+      {theme?.ui && (
+        <div>
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Generated theme preview</p>
+          <div className="rounded-lg overflow-hidden border border-slate-200">
+            <div className="p-5" style={{ background: theme.ui.background, color: theme.ui.text_primary }}>
+              <div className="text-[10px] opacity-70 uppercase tracking-wider">{campus.short_name || campus.name}</div>
+              <div className="text-xl font-semibold mt-1">Survive Accounting</div>
+              <div className="text-xs mt-1" style={{ color: theme.ui.text_secondary }}>
+                Pass the exam. Keep your sanity.
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  className="px-3 py-1.5 text-xs font-semibold rounded"
+                  style={{ background: theme.ui.cta, color: theme.ui.cta_text }}
+                >
+                  Get the pass
+                </button>
+                <span
+                  className="px-2 py-1 text-[10px] rounded border"
+                  style={{ borderColor: theme.ui.border, background: theme.ui.surface, color: theme.ui.text_primary }}
+                >
+                  Go {campus.mascot || "Team"}!
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 p-3 bg-white">
+              {(["primary", "secondary", "tertiary"] as const).map((k) => (
+                <div key={k} className="text-[10px]">
+                  <div className="h-7 rounded border border-slate-200" style={{ background: theme.brand?.[k] }} />
+                  <div className="mt-1 text-muted-foreground">{k}: {theme.brand?.[k] || "—"}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mt-2 text-[10px] text-muted-foreground">
+            mode: <strong>{theme.theme_mode}</strong> · safe_to_use: <strong>{String(theme.safe_to_use)}</strong>
+            {theme.contrast_notes && <> · {theme.contrast_notes}</>}
+          </div>
+        </div>
+      )}
+
+      {raw.raw && (
+        <details className="border border-slate-200 rounded">
+          <summary className="px-3 py-2 text-xs cursor-pointer bg-slate-50">Raw AI response</summary>
+          <pre className="p-3 text-[10px] overflow-auto max-h-80">{JSON.stringify(raw.raw, null, 2)}</pre>
+        </details>
+      )}
+    </TabsContent>
+  );
+}
+
 // ── HIPOLABS Tab ─────────────────────────────────────────────────────
 function HipolabsTab({ campus, onChanged }: { campus: Campus; onChanged: () => void }) {
   const { toast } = useToast();
