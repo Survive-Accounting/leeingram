@@ -1387,6 +1387,10 @@ function CampusDetailDrawer({
             />
           </TabsContent>
 
+          <TabsContent value="outreach" className="mt-4">
+            <OutreachPanel campus={campus} onChanged={onChanged} />
+          </TabsContent>
+
           <TabsContent value="approval" className="space-y-5 mt-4">
             <PublishingPanel
               campus={campus}
