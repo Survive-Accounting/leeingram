@@ -151,6 +151,7 @@ const CampusMarketingDashboard = lazy(() => import("./pages/admin/v2/CampusMarke
 const RedditOpportunityEngine = lazy(() => import("./pages/admin/v2/RedditOpportunityEngine"));
 const RedditHistoricalImport = lazy(() => import("./pages/admin/v2/RedditHistoricalImport"));
 const RedditSearchPlanner = lazy(() => import("./pages/admin/v2/RedditSearchPlanner"));
+const RedditSearchRunner = lazy(() => import("./pages/admin/v2/RedditSearchRunner"));
 const CampusLandingPageV2 = lazy(() => import("./pages/admin/v2/CampusLandingPageV2"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
