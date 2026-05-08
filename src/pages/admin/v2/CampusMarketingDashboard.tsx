@@ -2511,7 +2511,15 @@ export default function CampusMarketingDashboard() {
                   })}>
                   <Calculator className="w-3.5 h-3.5 mr-1" /> Recompute
                 </Button>
-                <Button size="sm" disabled={batchRunning} className="bg-amber-600 hover:bg-amber-700 h-8"
+                <Button size="sm" disabled={batchRunning} className="bg-rose-600 hover:bg-rose-700 h-8"
+                  onClick={() => confirm({
+                    title: "Find RMP School IDs",
+                    description: `Look up ${selectedIds.size} campus(es) on Rate My Professor and store candidate matches. Internal-only.`,
+                    confirmLabel: "Find RMP IDs",
+                    onConfirm: () => runBatchRmpResolve(),
+                  })}>
+                  <Search className="w-3.5 h-3.5 mr-1" /> Find RMP IDs
+                </Button>
                   onClick={() => setBatchPriceOpen(true)}>
                   <DollarSign className="w-3.5 h-3.5 mr-1" /> Apply Pricing
                 </Button>
