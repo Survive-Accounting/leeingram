@@ -1058,9 +1058,10 @@ function HistoricalScanPanel({
             <Select value={provider} onValueChange={setProvider}>
               <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="reddit_official">Reddit Official API</SelectItem>
-                <SelectItem value="pushshift">Pushshift archive</SelectItem>
-                <SelectItem value="manual_export">Manual CSV import</SelectItem>
+                <SelectItem value="manual_csv">Manual CSV import</SelectItem>
+                <SelectItem value="arctic_shift">Arctic Shift (historical)</SelectItem>
+                <SelectItem value="apify">Apify scraper</SelectItem>
+                <SelectItem value="reddit_api">Reddit API (live)</SelectItem>
               </SelectContent>
             </Select>
           </div>
