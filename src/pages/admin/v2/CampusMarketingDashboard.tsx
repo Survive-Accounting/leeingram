@@ -1192,6 +1192,13 @@ export default function CampusMarketingDashboard() {
                   : <Zap className="w-3.5 h-3.5 mr-1.5" />}
                 Run HIPOLABS for selected
               </Button>
+              <Button size="sm" onClick={runBatchAI} disabled={batchRunning}
+                className="bg-violet-600 hover:bg-violet-700">
+                {batchRunning
+                  ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                  : <Sparkles className="w-3.5 h-3.5 mr-1.5" />}
+                Run AI Enrichment for selected
+              </Button>
             </div>
           </div>
         )}
