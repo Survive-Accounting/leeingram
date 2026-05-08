@@ -1335,8 +1335,18 @@ function SourcesPanel({
                       <Switch checked={s.is_active} onCheckedChange={(v) => toggleActive(s.id, v)} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button size="sm" variant="ghost" className="h-7 text-xs text-rose-600"
-                        onClick={() => remove(s.id)}>Delete</Button>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button size="sm" variant="ghost" className="h-7 text-xs"
+                          disabled={scanningId === s.id || !s.is_active}
+                          onClick={() => runScan([s.id])}>
+                          {scanningId === s.id
+                            ? <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                            : <Zap className="w-3 h-3 mr-1" />}
+                          Scan
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-7 text-xs text-rose-600"
+                          onClick={() => remove(s.id)}>Delete</Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
