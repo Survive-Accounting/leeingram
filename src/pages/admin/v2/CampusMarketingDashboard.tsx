@@ -1765,8 +1765,17 @@ export default function CampusMarketingDashboard() {
         courses={courses}
         campusCourses={campusCourses}
         pricing={pricing}
+        accessPeriods={accessPeriods}
         onClose={() => setSelected(null)}
         onChanged={refetchAll}
+      />
+
+      <BatchPricingDialog
+        open={batchPriceOpen}
+        onOpenChange={setBatchPriceOpen}
+        campusIds={Array.from(selectedIds)}
+        accessPeriods={accessPeriods}
+        onApplied={() => { setBatchPriceOpen(false); refetchAll(); }}
       />
     </div>
   );
