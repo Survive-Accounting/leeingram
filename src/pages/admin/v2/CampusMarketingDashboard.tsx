@@ -408,13 +408,15 @@ function useCampusData() {
 
 // ── Overview Cards ────────────────────────────────────────────────────
 function OverviewCards({
-  campuses, campusCourses, pricing,
+  campuses, campusCourses, pricing, onPick,
 }: {
   campuses: Campus[];
   campusCourses: CampusCourseRow[];
   pricing: PricingRow[];
+  onPick?: (view: string) => void;
 }) {
-  const stats = useMemo(() => {
+  const [showMore, setShowMore] = useState(false);
+  const { primary, more } = useMemo(() => {
     const ccByCampus = new Map<string, CampusCourseRow[]>();
     campusCourses.forEach(cc => {
       const arr = ccByCampus.get(cc.campus_id) || [];
@@ -450,33 +452,148 @@ function OverviewCards({
       return list.filter(x => x.is_active).length === 0;
     }).length;
 
-    return [
-      { label: "Total campuses", value: total, icon: Building2, tone: "text-slate-700" },
-      { label: "Needs HIPOLABS lookup", value: needsHipolabs, icon: Globe, tone: "text-blue-600" },
-      { label: "Needs AI enrichment", value: needsEnrichment, icon: Sparkles, tone: "text-violet-600" },
-      { label: "Needs review", value: needsReview, icon: AlertTriangle, tone: "text-amber-600" },
-      { label: "Approved but hidden", value: approvedHidden, icon: EyeOff, tone: "text-slate-600" },
-      { label: "Live campuses", value: live, icon: Radio, tone: "text-emerald-600" },
-      { label: "Missing course codes", value: missingCourses, icon: ShieldCheck, tone: "text-rose-600" },
-      { label: "Missing pricing", value: missingPricing, icon: DollarSign, tone: "text-rose-600" },
-    ];
+    return {
+      primary: [
+        { key: "all", label: "Total campuses", value: total, icon: Building2, tone: "text-slate-700" },
+        { key: "needs_hipolabs", label: "Needs HIPOLABS", value: needsHipolabs, icon: Globe, tone: "text-blue-600" },
+        { key: "needs_ai", label: "Needs AI", value: needsEnrichment, icon: Sparkles, tone: "text-violet-600" },
+        { key: "missing_courses", label: "Missing courses", value: missingCourses, icon: ShieldCheck, tone: "text-rose-600" },
+        { key: "missing_pricing", label: "Missing pricing", value: missingPricing, icon: DollarSign, tone: "text-rose-600" },
+        { key: "approved_hidden", label: "Ready to publish", value: approvedHidden, icon: EyeOff, tone: "text-emerald-600" },
+      ],
+      more: [
+        { key: "ready_for_review", label: "Needs review", value: needsReview, icon: AlertTriangle, tone: "text-amber-600" },
+        { key: "live", label: "Live campuses", value: live, icon: Radio, tone: "text-emerald-600" },
+      ],
+    };
   }, [campuses, campusCourses, pricing]);
 
+  const renderCard = (s: { key: string; label: string; value: number; icon: any; tone: string }) => (
+    <button
+      key={s.key}
+      onClick={() => onPick?.(s.key)}
+      className="text-left bg-white border border-slate-200 rounded-lg p-4 hover:border-slate-400 hover:shadow-sm transition-all"
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
+          <p className="text-2xl font-semibold mt-1">{s.value}</p>
+        </div>
+        <s.icon className={`w-4 h-4 ${s.tone}`} />
+      </div>
+    </button>
+  );
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-      {stats.map(s => (
-        <Card key={s.label} className="border-slate-200">
-          <CardContent className="p-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
-                <p className="text-2xl font-semibold mt-1">{s.value}</p>
-              </div>
-              <s.icon className={`w-4 h-4 ${s.tone}`} />
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {primary.map(renderCard)}
+      </div>
+      <div>
+        <button
+          onClick={() => setShowMore(v => !v)}
+          className="text-xs text-muted-foreground hover:text-slate-900 transition-colors"
+        >
+          {showMore ? "− Hide more metrics" : "+ More metrics"}
+        </button>
+        {showMore && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-2">
+            {more.map(renderCard)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Saved view pills ──────────────────────────────────────────────────
+const SAVED_VIEWS: Array<{ key: string; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "needs_hipolabs", label: "Needs HIPOLABS" },
+  { key: "needs_ai", label: "Needs AI" },
+  { key: "missing_courses", label: "Missing Courses" },
+  { key: "missing_pricing", label: "Missing Pricing" },
+  { key: "ready_for_review", label: "Ready for Review" },
+  { key: "approved_hidden", label: "Approved Hidden" },
+  { key: "live", label: "Live" },
+  { key: "tier_1", label: "Tier 1" },
+  { key: "international", label: "International" },
+];
+
+function applySavedView(view: string): Filters {
+  const base = { ...DEFAULT_FILTERS };
+  switch (view) {
+    case "needs_hipolabs": base.missing = "missing_domain"; break;
+    case "needs_ai": base.enrichment = "not_enriched"; break;
+    case "missing_courses": base.missing = "missing_courses"; break;
+    case "missing_pricing": base.missing = "missing_pricing"; break;
+    case "ready_for_review": base.status = "needs_review"; break;
+    case "approved_hidden": base.approved = "approved"; base.visibility = "hidden"; break;
+    case "live": base.visibility = "live"; break;
+    case "tier_1": base.priorityTier = "tier_1"; break;
+    case "international": base.intl = "international"; break;
+  }
+  return base;
+}
+
+function detectActiveView(f: Filters): string {
+  // Only treat as a saved view if it matches that preset exactly (ignoring search/sort).
+  for (const v of SAVED_VIEWS) {
+    const preset = applySavedView(v.key);
+    const keys: (keyof Filters)[] = [
+      "status", "enrichment", "pricingTier", "missing", "approved", "visibility",
+      "courseCode", "outreach", "priorityTier", "adoptionTrack", "intl", "institutionType",
+    ];
+    if (keys.every(k => preset[k] === f[k])) return v.key;
+  }
+  return "";
+}
+
+function SavedViewPills({
+  filters, setFilters, onAdvancedToggle, advancedOpen, resultCount,
+}: {
+  filters: Filters;
+  setFilters: (f: Filters) => void;
+  onAdvancedToggle: () => void;
+  advancedOpen: boolean;
+  resultCount: number;
+}) {
+  const active = detectActiveView(filters);
+  return (
+    <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by name, slug, domain, mascot…"
+            className="pl-8 h-9"
+            value={filters.search}
+            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+          />
+        </div>
+        <span className="text-xs text-muted-foreground tabular-nums">{resultCount} results</span>
+        <Button variant="outline" size="sm" onClick={onAdvancedToggle}>
+          {advancedOpen ? "Hide" : "Advanced"} filters
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {SAVED_VIEWS.map(v => {
+          const isActive = active === v.key || (v.key === "all" && !active && !filters.search);
+          return (
+            <button
+              key={v.key}
+              onClick={() => setFilters({ ...applySavedView(v.key), search: filters.search, sortBy: filters.sortBy })}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                isActive
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
+              }`}
+            >
+              {v.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -1566,6 +1683,7 @@ export default function CampusMarketingDashboard() {
   const { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ, signalsQ } = useCampusData();
   const [batchPriceOpen, setBatchPriceOpen] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selected, setSelected] = useState<Campus | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchRunning, setBatchRunning] = useState(false);
@@ -1828,9 +1946,24 @@ export default function CampusMarketingDashboard() {
           </Button>
         </header>
 
-        <OverviewCards campuses={campuses} campusCourses={campusCourses} pricing={pricing} />
+        <OverviewCards
+          campuses={campuses}
+          campusCourses={campusCourses}
+          pricing={pricing}
+          onPick={(view) => setFilters({ ...applySavedView(view), search: filters.search, sortBy: filters.sortBy })}
+        />
 
-        <FiltersBar filters={filters} setFilters={setFilters} courseCodes={courseCodes} />
+        <SavedViewPills
+          filters={filters}
+          setFilters={setFilters}
+          onAdvancedToggle={() => setAdvancedOpen(v => !v)}
+          advancedOpen={advancedOpen}
+          resultCount={filtered.length}
+        />
+
+        {advancedOpen && (
+          <FiltersBar filters={filters} setFilters={setFilters} courseCodes={courseCodes} />
+        )}
 
         {selectedIds.size > 0 && (
           <div className="bg-slate-900 text-white rounded-lg p-3 flex items-center justify-between">
@@ -1875,22 +2008,14 @@ export default function CampusMarketingDashboard() {
                   <TableHeader>
                     <TableRow className="bg-slate-50">
                       <TableHead className="w-8"></TableHead>
-                      <TableHead>University</TableHead>
-                      <TableHead className="text-center">Tier</TableHead>
-                      <TableHead className="text-center">Score</TableHead>
+                      <TableHead>Campus</TableHead>
+                      <TableHead>Market</TableHead>
                       <TableHead>Signals</TableHead>
-                      <TableHead>Short / auto</TableHead>
-                      <TableHead>Domain</TableHead>
-                      <TableHead>HIPOLABS</TableHead>
-                      <TableHead>AI</TableHead>
-                      <TableHead>Mascot</TableHead>
-                      <TableHead>Colors</TableHead>
+                      <TableHead>Progress</TableHead>
                       <TableHead className="text-center">Courses</TableHead>
                       <TableHead>Pricing</TableHead>
                       <TableHead>Landing</TableHead>
-                      <TableHead className="text-center">Conf</TableHead>
-                      <TableHead>Updated</TableHead>
-                      <TableHead></TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1903,62 +2028,150 @@ export default function CampusMarketingDashboard() {
                       const suspicious = isSuspiciousDomain(c.email_domain);
                       const noEdu = isMissingEdu(c);
                       const isChecked = selectedIds.has(c.id);
+                      const sigList = signalsByCampus.get(c.id) || [];
+                      const sigSources = Array.from(new Set(sigList.map(s => s.signal_source).filter(Boolean))) as string[];
+                      const introCount = c.adoption_count_intro ?? 0;
+                      const interCount = c.adoption_count_intermediate ?? 0;
+                      const totalAdoption = c.adoption_count_total ?? (introCount + interCount);
+                      const tracks = (c.adoption_tracks || []) as string[];
+                      const open = () => setSelected(c);
                       return (
-                        <TableRow key={c.id} className="hover:bg-slate-50">
-                          <TableCell onClick={(e) => e.stopPropagation()}>
+                        <TableRow key={c.id} className="hover:bg-slate-50 align-top">
+                          <TableCell onClick={(e) => e.stopPropagation()} className="pt-3">
                             <Checkbox checked={isChecked} onCheckedChange={() => toggleSelect(c.id)} />
                           </TableCell>
-                          <TableCell className="font-medium cursor-pointer" onClick={() => setSelected(c)}>
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {c.name}
-                              {suspicious && <AlertTriangle className="w-3.5 h-3.5 text-rose-600" aria-label="Suspicious domain" />}
-                              {noEdu && !suspicious && <AlertCircle className="w-3.5 h-3.5 text-amber-600" aria-label="No .edu domain" />}
-                              <IntelligenceBadges c={c} />
+
+                          {/* Campus */}
+                          <TableCell className="cursor-pointer min-w-[220px]" onClick={open}>
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-medium text-slate-900">{c.institution_name || c.name}</span>
+                                {suspicious && <AlertTriangle className="w-3.5 h-3.5 text-rose-600" aria-label="Suspicious domain" />}
+                                {noEdu && !suspicious && <AlertCircle className="w-3.5 h-3.5 text-amber-600" aria-label="No .edu domain" />}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground">
+                                {c.short_name || c.canonical_name || c.auto_name || c.slug}
+                              </div>
+                              <div className="flex items-center gap-1 flex-wrap">
+                                <Badge variant="outline" className={`text-[10px] ${TIER_TONE[c.priority_tier || "tier_4"]}`}>
+                                  {(c.priority_tier || "tier_4").replace("tier_", "T")}
+                                </Badge>
+                                {c.country_code && (
+                                  <Badge variant="outline" className="text-[10px] bg-slate-50">
+                                    {c.country_code}
+                                  </Badge>
+                                )}
+                                {c.international && (
+                                  <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-800 border-amber-200">
+                                    Intl
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
                           </TableCell>
-                          <TableCell className="text-center cursor-pointer" onClick={() => setSelected(c)}>
-                            <Badge variant="outline" className={`text-[10px] ${TIER_TONE[c.priority_tier || "tier_4"]}`}>
-                              {(c.priority_tier || "tier_4").replace("tier_", "T")}
-                            </Badge>
+
+                          {/* Market */}
+                          <TableCell className="cursor-pointer text-xs min-w-[150px]" onClick={open}>
+                            <div className="space-y-1">
+                              <div className="text-slate-700">
+                                {[c.city, c.state, c.country_code].filter(Boolean).join(", ") || <span className="text-muted-foreground">—</span>}
+                              </div>
+                              {tracks.length > 0 && (
+                                <div className="flex gap-1 flex-wrap">
+                                  {tracks.map(t => (
+                                    <Badge key={t} variant="outline" className="text-[10px] bg-sky-50 text-sky-700 border-sky-200">
+                                      {t}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+                              {c.market_priority && (
+                                <div className="text-[10px] text-muted-foreground uppercase tracking-wide">
+                                  {c.market_priority.replace(/_/g, " ")}
+                                </div>
+                              )}
+                            </div>
                           </TableCell>
-                          <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
-                            {c.priority_score ?? 0}
+
+                          {/* Signals */}
+                          <TableCell className="cursor-pointer text-xs min-w-[160px]" onClick={open}>
+                            <div className="space-y-1">
+                              <div className="font-medium text-slate-900">
+                                {totalAdoption} adoption{totalAdoption === 1 ? "" : "s"}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground">
+                                Intro {introCount} · Inter {interCount}
+                              </div>
+                              {sigSources.length > 0 && (
+                                <div className="flex gap-1 flex-wrap">
+                                  {sigSources.slice(0, 3).map(s => (
+                                    <Badge key={s} variant="outline" className="text-[10px] bg-slate-50">
+                                      {s}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+                              <div className="text-[10px] text-muted-foreground">
+                                Score {c.priority_score ?? 0}
+                              </div>
+                            </div>
                           </TableCell>
-                          <TableCell className="text-[11px] text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
-                            {(signalCountByCampus.get(c.id) || 0)} signals
+
+                          {/* Progress */}
+                          <TableCell className="cursor-pointer min-w-[180px]" onClick={open}>
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] text-muted-foreground w-10">HIPO</span>
+                                <HipolabsBadge status={c.hipolabs_status} />
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] text-muted-foreground w-10">AI</span>
+                                <AIBadge status={c.ai_enrichment_status} />
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] text-muted-foreground w-10">Intel</span>
+                                <Badge variant="outline" className="text-[10px]">
+                                  {c.enriched_at ? "ready" : "pending"}
+                                </Badge>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] text-muted-foreground w-10">Reach</span>
+                                <Badge variant="outline" className="text-[10px]">
+                                  {(c.outreach_status || "not_started").replace(/_/g, " ")}
+                                </Badge>
+                              </div>
+                            </div>
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
-                            {c.short_name || c.auto_name || c.slug}
-                          </TableCell>
-                          <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>
-                            {c.email_domain || c.domains?.[0] || <span className="text-rose-600">—</span>}
-                          </TableCell>
-                          <TableCell><HipolabsBadge status={c.hipolabs_status} /></TableCell>
-                          <TableCell><AIBadge status={c.ai_enrichment_status} /></TableCell>
-                          <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>{c.mascot || "—"}</TableCell>
-                          <TableCell className="cursor-pointer" onClick={() => setSelected(c)}><ColorSwatches c={c} /></TableCell>
-                          <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
+
+                          {/* Courses */}
+                          <TableCell className="text-center cursor-pointer" onClick={open}>
                             {ccList.length > 0 ? (
                               <Badge variant="outline" className="text-[10px]">{ccList.length}</Badge>
-                            ) : <span className="text-rose-600">0</span>}
+                            ) : <span className="text-rose-600 text-xs">0</span>}
                           </TableCell>
-                          <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>{tier}</TableCell>
-                          <TableCell className="cursor-pointer" onClick={() => setSelected(c)}><StatusBadge status={c.status} /></TableCell>
-                          <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
-                            {c.confidence_score ?? "—"}
+
+                          {/* Pricing */}
+                          <TableCell className="cursor-pointer text-xs" onClick={open}>
+                            {priceList.length > 0
+                              ? <span className="text-slate-700">{tier}</span>
+                              : <span className="text-rose-600">none</span>}
                           </TableCell>
-                          <TableCell className="text-[11px] text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
-                            {new Date(c.updated_at).toLocaleDateString()}
+
+                          {/* Landing */}
+                          <TableCell className="cursor-pointer" onClick={open}>
+                            <StatusBadge status={c.status} />
                           </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-1">
+
+                          {/* Actions */}
+                          <TableCell className="text-right">
+                            <div className="flex items-center gap-1 justify-end">
                               {noDomain && (
                                 <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]"
                                   disabled={rowRunning === c.id}
                                   onClick={(e) => { e.stopPropagation(); runRowLookup(c.id); }}>
                                   {rowRunning === c.id
                                     ? <Loader2 className="w-3 h-3 animate-spin" />
-                                    : <><Zap className="w-3 h-3 mr-1" />HIPOLABS</>}
+                                    : <><Zap className="w-3 h-3 mr-1" />HIPO</>}
                                 </Button>
                               )}
                               <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]"
@@ -1969,7 +2182,7 @@ export default function CampusMarketingDashboard() {
                                   : <><Sparkles className="w-3 h-3 mr-1" />AI</>}
                               </Button>
                               <Button variant="ghost" size="sm" className="h-7 px-2"
-                                onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
+                                onClick={(e) => { e.stopPropagation(); open(); }}>
                                 Open
                               </Button>
                             </div>
