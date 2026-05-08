@@ -1499,8 +1499,9 @@ function CampusDetailDrawer({
             />
           </TabsContent>
 
-          <TabsContent value="intel" className="mt-4">
+          <TabsContent value="intel" className="mt-4 space-y-4">
             <IntelligenceCard campus={campus} signals={signals.filter(s => s.campus_id === campus.id)} onChanged={onChanged} />
+            <RmpSignalPanel campus={campus} onChanged={onChanged} />
           </TabsContent>
 
           <TabsContent value="outreach" className="mt-4">
