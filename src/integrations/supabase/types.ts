@@ -3153,6 +3153,63 @@ export type Database = {
         }
         Relationships: []
       }
+      content_tasks: {
+        Row: {
+          chapter_id: string | null
+          content_angle: string | null
+          content_type: string
+          course_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          priority: string
+          source_permalink: string | null
+          source_reddit_post_id: string | null
+          status: string
+          student_pain_point: string | null
+          title: string
+          topic: string | null
+          updated_at: string
+        }
+        Insert: {
+          chapter_id?: string | null
+          content_angle?: string | null
+          content_type: string
+          course_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          priority?: string
+          source_permalink?: string | null
+          source_reddit_post_id?: string | null
+          status?: string
+          student_pain_point?: string | null
+          title: string
+          topic?: string | null
+          updated_at?: string
+        }
+        Update: {
+          chapter_id?: string | null
+          content_angle?: string | null
+          content_type?: string
+          course_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          priority?: string
+          source_permalink?: string | null
+          source_reddit_post_id?: string | null
+          status?: string
+          student_pain_point?: string | null
+          title?: string
+          topic?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       correction_events: {
         Row: {
           after_json: Json
