@@ -857,11 +857,24 @@ function OppDetailDialog({
             </Field>
           )}
 
-          <Field label="Suggested reply draft (human review only)">
-            <Textarea rows={4} className="text-xs" placeholder="No draft yet — click Draft reply (AI) to generate one."
+          <Field label={
+            <div className="flex items-center gap-2">
+              <span>Suggested reply draft (human review only)</span>
+              <Badge className={`text-[10px] border ${REPLY_STATUS_TONE[replyStatus]}`}>
+                {REPLY_STATUS_LABEL[replyStatus]}
+              </Badge>
+              {opp.replied_at && (
+                <span className="text-[10px] text-muted-foreground">
+                  · {new Date(opp.replied_at).toLocaleString()}
+                </span>
+              )}
+            </div>
+          }>
+            <Textarea rows={5} className="text-xs" placeholder="No draft yet — click Draft reply (AI) to generate one."
               value={draft} onChange={e => setDraft(e.target.value)} />
-            <div className="flex gap-2 mt-1">
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+            <div className="flex flex-wrap gap-2 mt-1">
+              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={draftBusy} onClick={async () => {
+                setDraftBusy(true);
                 try {
                   const { data, error } = await supabase.functions.invoke("reddit-content-task-ai", {
                     body: { mode: "draft_reply", post, opportunity: opp },
@@ -869,25 +882,53 @@ function OppDetailDialog({
                   if (error) throw error;
                   const reply = (data as any)?.reply || "";
                   setDraft(reply);
+                  const isSkip = /^SKIP:/i.test(reply.trim());
+                  const newStatus: ReplyStatus = isSkip ? "skipped" : "drafted";
+                  setReplyStatus(newStatus);
                   await (supabase as any).from("reddit_opportunities")
-                    .update({ ai_response_draft: reply }).eq("id", opp.id);
-                  toast({ title: "Draft generated" });
+                    .update({ ai_response_draft: reply, reply_status: newStatus }).eq("id", opp.id);
+                  toast({ title: isSkip ? "AI skipped this post" : "Draft generated" });
                   onChanged();
                 } catch (e: any) {
                   toast({ title: "Draft failed", description: e.message, variant: "destructive" });
+                } finally {
+                  setDraftBusy(false);
                 }
               }}>
-                <Sparkles className="w-3 h-3 mr-1" />Draft reply (AI)
+                {draftBusy ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                Draft reply (AI)
               </Button>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={saveDraftEdit} disabled={!draft}>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+                await updateReply({ ai_response_draft: draft });
+                toast({ title: "Draft saved" });
+              }} disabled={!draft}>
                 Save draft
               </Button>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCopyDraft} disabled={!draft}>
+              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!draft} onClick={async () => {
+                try { await navigator.clipboard.writeText(draft); } catch {}
+                await setReplyStatusAndSave("copied");
+                toast({ title: "Copied to clipboard" });
+              }}>
                 <Copy className="w-3 h-3 mr-1" />Copy
               </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+                await setReplyStatusAndSave("posted", { replied_at: new Date().toISOString() });
+                toast({ title: "Marked as posted" });
+              }}>
+                <MessageSquare className="w-3 h-3 mr-1" />Mark posted
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+                await setReplyStatusAndSave("skipped");
+                toast({ title: "Marked as skipped" });
+              }}>
+                <Ban className="w-3 h-3 mr-1" />Skip reply
+              </Button>
             </div>
+            <Textarea rows={2} className="text-xs mt-2" placeholder="Reply notes (why posted/skipped, edits made, etc.)"
+              value={replyNotes} onChange={e => setReplyNotes(e.target.value)}
+              onBlur={() => { if ((opp.reply_notes || "") !== replyNotes) updateReply({ reply_notes: replyNotes }); }} />
             <p className="text-[10px] text-muted-foreground mt-1">
-              Drafts are for manual review only — never auto-posted.
+              Drafts are for manual review only — never auto-posted. Be helpful even if the reader never clicks anything.
             </p>
           </Field>
 
