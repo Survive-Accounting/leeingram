@@ -743,7 +743,7 @@ function OppDetailDialog({
           <Button size="sm" variant="outline" onClick={() => onStatus("saved")}>
             <Bookmark className="w-3.5 h-3.5 mr-1.5" />Save
           </Button>
-          <Button size="sm" variant="outline" onClick={() => onStatus("make_content")}>
+          <Button size="sm" variant="outline" onClick={onMakeContent}>
             <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Make content
           </Button>
           <Button size="sm" variant="outline" onClick={onAddToCeq}>
