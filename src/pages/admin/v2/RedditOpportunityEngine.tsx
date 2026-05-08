@@ -267,6 +267,9 @@ function OpportunitiesInbox({
   const [drawer, setDrawer] = useState<RedditOpportunity | null>(null);
   const [makeContentOpp, setMakeContentOpp] = useState<RedditOpportunity | null>(null);
   const [triaging, setTriaging] = useState(false);
+  const [byJobOpen, setByJobOpen] = useState(false);
+  const [jobOptions, setJobOptions] = useState<Array<{ id: string; label: string; imported: number }>>([]);
+  const [selectedJobIds, setSelectedJobIds] = useState<Set<string>>(new Set());
 
   const filtered = useMemo(() => {
     return opps.filter(o => {
@@ -319,28 +322,62 @@ function OpportunitiesInbox({
     }
   };
 
-  const runTriage = async () => {
+  const runTriage = async (
+    mode: "visible_unreviewed" | "all_unreviewed" | "by_job",
+    extra?: { search_job_ids?: string[] },
+  ) => {
     setTriaging(true);
     try {
-      const ids = filtered
-        .filter(o => !o.ai_summary)
-        .slice(0, 25)
-        .map(o => o.reddit_post_id);
-      if (!ids.length) {
-        toast({ title: "Nothing to triage", description: "All visible opportunities already have AI summaries." });
-        return;
+      let body: any = { limit: 50 };
+      if (mode === "visible_unreviewed") {
+        const ids = filtered.filter(o => !o.ai_summary).slice(0, 50).map(o => o.reddit_post_id);
+        if (!ids.length) {
+          toast({ title: "Nothing to triage", description: "All visible opportunities already have AI summaries." });
+          setTriaging(false);
+          return;
+        }
+        body = { reddit_post_ids: ids };
+      } else if (mode === "by_job") {
+        const jobIds = extra?.search_job_ids || [];
+        if (!jobIds.length) {
+          toast({ title: "Pick at least one job" });
+          setTriaging(false);
+          return;
+        }
+        body = { search_job_ids: jobIds, limit: 100 };
       }
-      const { data, error } = await supabase.functions.invoke("reddit-ai-triage", {
-        body: { reddit_post_ids: ids },
-      });
+      // mode === "all_unreviewed" → empty body ⇒ runner picks unreviewed
+      const { data, error } = await supabase.functions.invoke("reddit-ai-triage", { body });
       if (error) throw error;
-      toast({ title: "Triage complete", description: `Processed ${(data as any)?.processed || 0} of ${ids.length} posts.` });
+      const processed = (data as any)?.processed || 0;
+      toast({
+        title: processed ? "Triage complete" : "Nothing triaged",
+        description: `Processed ${processed} post(s).`,
+      });
       onChanged();
     } catch (e: any) {
       toast({ title: "Triage failed", description: e.message || "Unknown error", variant: "destructive" });
     } finally {
       setTriaging(false);
     }
+  };
+
+  const openByJob = async () => {
+    setSelectedJobIds(new Set());
+    setByJobOpen(true);
+    const { data } = await (supabase as any)
+      .from("reddit_search_jobs")
+      .select("id, search_query, subreddit, provider, imported_count, completed_at, status")
+      .gt("imported_count", 0)
+      .order("completed_at", { ascending: false })
+      .limit(100);
+    setJobOptions(
+      ((data || []) as any[]).map(j => ({
+        id: j.id,
+        imported: j.imported_count || 0,
+        label: `${j.provider} · ${j.search_query}${j.subreddit ? ` · r/${j.subreddit}` : ""}`,
+      })),
+    );
   };
 
 
@@ -373,10 +410,26 @@ function OpportunitiesInbox({
                 ))}
               </SelectContent>
             </Select>
-            <Button size="sm" variant="default" className="h-8 text-xs" onClick={runTriage} disabled={triaging}>
-              {triaging ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
-              {triaging ? "Triaging…" : "Run AI Triage"}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="default" className="h-8 text-xs" disabled={triaging}>
+                  {triaging ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                  {triaging ? "Triaging…" : "Run AI Triage"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuItem onClick={() => runTriage("visible_unreviewed")}>
+                  Triage visible unreviewed (≤50)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => runTriage("all_unreviewed")}>
+                  Triage all unreviewed (project-wide)
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={openByJob}>
+                  Triage posts from search jobs…
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </CardTitle>
         <div className="flex flex-wrap gap-1 pt-2">
@@ -567,6 +620,55 @@ function OpportunitiesInbox({
         onClose={() => setMakeContentOpp(null)}
         onCreated={() => { setMakeContentOpp(null); onChanged(); }}
       />
+      <Dialog open={byJobOpen} onOpenChange={setByJobOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">Triage posts from search jobs</DialogTitle>
+          </DialogHeader>
+          <div className="text-xs text-muted-foreground">
+            Pick one or more completed search jobs. AI will triage their imported posts (up to 100).
+          </div>
+          <div className="mt-2 max-h-80 overflow-auto rounded border bg-white">
+            {jobOptions.length === 0 && (
+              <div className="p-3 text-xs text-muted-foreground">No jobs with imported posts.</div>
+            )}
+            {jobOptions.map(j => {
+              const checked = selectedJobIds.has(j.id);
+              return (
+                <label key={j.id}
+                  className={`flex items-start gap-2 px-3 py-2 text-xs border-b cursor-pointer ${checked ? "bg-sky-50" : "hover:bg-slate-50"}`}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => {
+                      const s = new Set(selectedJobIds);
+                      checked ? s.delete(j.id) : s.add(j.id);
+                      setSelectedJobIds(s);
+                    }}
+                    className="mt-0.5"
+                  />
+                  <div className="flex-1">
+                    <div className="font-mono">{j.label}</div>
+                    <div className="text-[10px] text-muted-foreground">{j.imported} imported</div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setByJobOpen(false)}>Cancel</Button>
+            <Button size="sm" disabled={triaging || selectedJobIds.size === 0}
+              onClick={async () => {
+                const ids = Array.from(selectedJobIds);
+                setByJobOpen(false);
+                await runTriage("by_job", { search_job_ids: ids });
+              }}>
+              {triaging ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+              Triage {selectedJobIds.size} job(s)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
