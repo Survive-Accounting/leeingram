@@ -3,17 +3,21 @@
 // Processes queued reddit_search_jobs by dispatching to a provider adapter.
 // Providers:
 //   - arctic_shift: live Arctic Shift public API (no auth required)
-//   - apify: placeholder (requires APIFY_API_TOKEN + apify_actor_id metadata)
+//       - posts:    https://arctic-shift.photon-reddit.com/api/posts/search
+//       - comments: https://arctic-shift.photon-reddit.com/api/comments/search
+//   - apify: optional, requires APIFY_API_TOKEN + apify_actor_id metadata
 //   - manual_csv: marks the job as awaiting CSV upload (no automated run)
 //
 // Imports normalized rows into reddit_posts (deduped by reddit_post_id /
-// permalink) and creates a paired reddit_opportunities row per imported post.
+// permalink / title+created+subreddit fingerprint) and creates a paired
+// reddit_opportunities row per imported post.
 //
 // Usage (POST JSON body):
-//   { "jobIds": ["..."] }     -> run those jobs
-//   { "limit": 5 }            -> claim up to N queued jobs
+//   { "jobIds": ["..."] }              -> run those jobs
+//   { "limit": 5 }                     -> claim up to N queued jobs
 //   { "action": "pause", "jobIds": [...] }
 //   { "action": "retry", "jobIds": [...] }
+//   { "triggerTriage": true }          -> invoke reddit-ai-triage after import
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
@@ -27,6 +31,7 @@ type Job = {
   id: string;
   provider: string;
   search_query: string;
+  search_target: string | null;
   subreddit: string | null;
   campus_id: string | null;
   course_id: string | null;
@@ -50,11 +55,21 @@ type NormalizedPost = {
   created_utc: string | null;
   score: number | null;
   comment_count: number | null;
+  matched_keywords: string[];
   raw: any;
 };
 
-const ARCTIC_SHIFT_BASE =
+const ARCTIC_SHIFT_POSTS_URL =
   "https://arctic-shift.photon-reddit.com/api/posts/search";
+const ARCTIC_SHIFT_COMMENTS_URL =
+  "https://arctic-shift.photon-reddit.com/api/comments/search";
+
+const DEFAULT_KEYWORDS = [
+  "accounting", "financial accounting", "managerial accounting",
+  "intermediate accounting", "journal entry", "journal entries",
+  "homework", "exam", "study guide",
+  "kieso", "wild", "weygandt", "acc", "acct", "accy",
+];
 
 async function sha256Hex(input: string): Promise<string> {
   const buf = new TextEncoder().encode(input);
@@ -76,58 +91,132 @@ function isoToEpoch(d: string | null): number | undefined {
   return Number.isFinite(t) ? Math.floor(t / 1000) : undefined;
 }
 
+function matchKeywords(...texts: (string | null | undefined)[]): string[] {
+  const blob = texts.filter(Boolean).join(" \n ").toLowerCase();
+  if (!blob) return [];
+  const hits: string[] = [];
+  for (const kw of DEFAULT_KEYWORDS) {
+    if (blob.includes(kw.toLowerCase())) hits.push(kw);
+  }
+  return hits;
+}
+
 // ---------- Provider: Arctic Shift ----------
+async function fetchArcticShift(
+  endpoint: string,
+  params: URLSearchParams,
+): Promise<{ ok: boolean; status: number; data: any[]; rawSnippet: any; error?: string }> {
+  const url = `${endpoint}?${params.toString()}`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 45_000);
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "survive-accounting-research/1.0" },
+      signal: ctrl.signal,
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      return { ok: false, status: res.status, data: [], rawSnippet: { body: text.slice(0, 1000) }, error: `Arctic Shift HTTP ${res.status}` };
+    }
+    let json: any;
+    try { json = JSON.parse(text); } catch {
+      return { ok: false, status: res.status, data: [], rawSnippet: { body: text.slice(0, 1000) }, error: "Arctic Shift returned non-JSON" };
+    }
+    const data: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+    return { ok: true, status: res.status, data, rawSnippet: { count: data.length } };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return { ok: false, status: 0, data: [], rawSnippet: null, error: `Arctic Shift fetch error: ${message}` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function runArcticShift(job: Job): Promise<{
   raw: any;
   posts: NormalizedPost[];
   error?: string;
 }> {
-  const params = new URLSearchParams();
-  params.set("limit", String(Math.min(job.max_results ?? 100, 100)));
-  if (job.search_query) params.set("selftext", job.search_query);
-  // Arctic Shift accepts `subreddit` for filtering
-  if (job.subreddit) params.set("subreddit", job.subreddit.replace(/^r\//, ""));
+  const target = (job.search_target || "posts").toLowerCase();
   const after = isoToEpoch(job.date_start);
   const before = isoToEpoch(job.date_end);
-  if (after !== undefined) params.set("after", String(after));
-  if (before !== undefined) params.set("before", String(before));
-  params.set("sort", "desc");
+  const limit = String(Math.min(job.max_results ?? 100, 100));
+  const sub = job.subreddit ? job.subreddit.replace(/^r\//, "") : null;
 
-  const url = `${ARCTIC_SHIFT_BASE}?${params.toString()}`;
-  const res = await fetch(url, {
-    headers: { "User-Agent": "survive-accounting-research/1.0" },
-  });
-  const text = await res.text();
-  if (!res.ok) {
-    return { raw: { status: res.status, body: text.slice(0, 2000) }, posts: [], error: `Arctic Shift ${res.status}` };
+  const buildParams = (queryKey: "query" | "body") => {
+    const p = new URLSearchParams();
+    p.set("limit", limit);
+    if (job.search_query) p.set(queryKey, job.search_query);
+    if (sub) p.set("subreddit", sub);
+    if (after !== undefined) p.set("after", String(after));
+    if (before !== undefined) p.set("before", String(before));
+    p.set("sort", "desc");
+    return p;
+  };
+
+  const results: NormalizedPost[] = [];
+  const errors: string[] = [];
+  const meta: any = { target };
+
+  if (target === "posts" || target === "both") {
+    const r = await fetchArcticShift(ARCTIC_SHIFT_POSTS_URL, buildParams("query"));
+    meta.posts = r.rawSnippet;
+    if (!r.ok && r.error) errors.push(r.error);
+    for (const x of r.data) {
+      const author = x.author ?? x.author_fullname ?? null;
+      const title = x.title ?? null;
+      const body = x.selftext ?? x.body ?? null;
+      results.push({
+        reddit_post_id: x.id ? String(x.id) : null,
+        subreddit: x.subreddit ?? null,
+        title,
+        body,
+        permalink: x.permalink ? `https://www.reddit.com${x.permalink}` : null,
+        url: x.url ?? null,
+        author_hash: await hashAuthor(author),
+        created_utc: x.created_utc
+          ? new Date(Number(x.created_utc) * 1000).toISOString()
+          : null,
+        score: typeof x.score === "number" ? x.score : null,
+        comment_count: typeof x.num_comments === "number" ? x.num_comments : null,
+        matched_keywords: matchKeywords(title, body, job.search_query),
+        raw: { ...x, _kind: "post" },
+      });
+    }
   }
-  let json: any;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return { raw: { body: text.slice(0, 2000) }, posts: [], error: "Arctic Shift returned non-JSON" };
+
+  if (target === "comments" || target === "both") {
+    const r = await fetchArcticShift(ARCTIC_SHIFT_COMMENTS_URL, buildParams("body"));
+    meta.comments = r.rawSnippet;
+    if (!r.ok && r.error) errors.push(r.error);
+    for (const x of r.data) {
+      const author = x.author ?? null;
+      const body = x.body ?? null;
+      // Comments don't have titles; synthesize a short label.
+      const title = body ? `Comment in r/${x.subreddit ?? "?"}` : null;
+      results.push({
+        reddit_post_id: x.id ? `t1_${String(x.id)}` : null,
+        subreddit: x.subreddit ?? null,
+        title,
+        body,
+        permalink: x.permalink ? `https://www.reddit.com${x.permalink}` : null,
+        url: null,
+        author_hash: await hashAuthor(author),
+        created_utc: x.created_utc
+          ? new Date(Number(x.created_utc) * 1000).toISOString()
+          : null,
+        score: typeof x.score === "number" ? x.score : null,
+        comment_count: null,
+        matched_keywords: matchKeywords(body, job.search_query),
+        raw: { ...x, _kind: "comment" },
+      });
+    }
   }
-  const data: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
-  const posts: NormalizedPost[] = [];
-  for (const r of data) {
-    const author = r.author ?? r.author_fullname ?? null;
-    posts.push({
-      reddit_post_id: r.id ? String(r.id) : null,
-      subreddit: r.subreddit ?? null,
-      title: r.title ?? null,
-      body: r.selftext ?? r.body ?? null,
-      permalink: r.permalink ? `https://www.reddit.com${r.permalink}` : null,
-      url: r.url ?? null,
-      author_hash: await hashAuthor(author),
-      created_utc: r.created_utc
-        ? new Date(Number(r.created_utc) * 1000).toISOString()
-        : null,
-      score: typeof r.score === "number" ? r.score : null,
-      comment_count: typeof r.num_comments === "number" ? r.num_comments : null,
-      raw: r,
-    });
+
+  if (results.length === 0 && errors.length > 0) {
+    return { raw: meta, posts: [], error: errors.join("; ") };
   }
-  return { raw: { count: posts.length }, posts };
+  return { raw: meta, posts: results };
 }
 
 // ---------- Provider: Apify (placeholder) ----------
@@ -151,7 +240,6 @@ async function runApify(job: Job): Promise<{
       error: "Job missing apify_actor_id. Set it on the job before running.",
     };
   }
-  // Sync run-sync endpoint returns dataset items directly.
   const url = `https://api.apify.com/v2/acts/${encodeURIComponent(job.apify_actor_id)}/run-sync-get-dataset-items?token=${token}`;
   const body = {
     searches: [job.search_query],
@@ -174,17 +262,20 @@ async function runApify(job: Job): Promise<{
   const posts: NormalizedPost[] = [];
   for (const r of (Array.isArray(arr) ? arr : [])) {
     const author = r.author ?? r.username ?? null;
+    const title = r.title ?? null;
+    const body = r.text ?? r.body ?? r.selftext ?? null;
     posts.push({
       reddit_post_id: r.id ?? r.postId ?? null,
       subreddit: r.subreddit ?? r.community ?? null,
-      title: r.title ?? null,
-      body: r.text ?? r.body ?? r.selftext ?? null,
+      title,
+      body,
       permalink: r.permalink ?? r.url ?? null,
       url: r.url ?? null,
       author_hash: await hashAuthor(author),
       created_utc: r.createdAt ?? r.created_utc ?? null,
       score: r.score ?? r.upVotes ?? null,
       comment_count: r.numberOfComments ?? r.commentCount ?? null,
+      matched_keywords: matchKeywords(title, body, job.search_query),
       raw: r,
     });
   }
@@ -196,31 +287,48 @@ async function importPosts(
   supabase: any,
   job: Job,
   posts: NormalizedPost[],
-): Promise<{ imported: number; duplicates: number; failed: number }> {
+): Promise<{ imported: number; duplicates: number; failed: number; opportunityIds: string[] }> {
   let imported = 0;
   let duplicates = 0;
   let failed = 0;
+  const opportunityIds: string[] = [];
 
   for (const p of posts) {
-    if (!p.reddit_post_id && !p.permalink) {
+    if (!p.reddit_post_id && !p.permalink && !(p.title && p.created_utc && p.subreddit)) {
       failed++;
       continue;
     }
 
-    // Dedup check
-    const { data: existing } = await supabase
-      .from("reddit_posts")
-      .select("id")
-      .or(
-        [
-          p.reddit_post_id ? `reddit_post_id.eq.${p.reddit_post_id}` : null,
-          p.permalink ? `permalink.eq.${p.permalink.replace(/,/g, "")}` : null,
-        ].filter(Boolean).join(","),
-      )
-      .limit(1)
-      .maybeSingle();
+    // Dedupe lookup
+    let existingId: string | null = null;
+    if (p.reddit_post_id) {
+      const { data } = await supabase
+        .from("reddit_posts")
+        .select("id")
+        .eq("reddit_post_id", p.reddit_post_id)
+        .maybeSingle();
+      if (data) existingId = data.id;
+    }
+    if (!existingId && p.permalink) {
+      const { data } = await supabase
+        .from("reddit_posts")
+        .select("id")
+        .eq("permalink", p.permalink)
+        .maybeSingle();
+      if (data) existingId = data.id;
+    }
+    if (!existingId && p.title && p.created_utc && p.subreddit) {
+      const { data } = await supabase
+        .from("reddit_posts")
+        .select("id")
+        .eq("title", p.title)
+        .eq("subreddit", p.subreddit)
+        .eq("created_utc", p.created_utc)
+        .maybeSingle();
+      if (data) existingId = data.id;
+    }
 
-    if (existing) {
+    if (existingId) {
       duplicates++;
       continue;
     }
@@ -229,19 +337,20 @@ async function importPosts(
       .from("reddit_posts")
       .insert({
         reddit_post_id: p.reddit_post_id,
-        subreddit: p.subreddit,
+        subreddit: p.subreddit ?? "unknown",
         title: p.title,
         body: p.body,
         permalink: p.permalink,
         url: p.url,
         author_hash: p.author_hash,
         created_utc: p.created_utc,
-        score: p.score,
-        comment_count: p.comment_count,
+        score: p.score ?? 0,
+        comment_count: p.comment_count ?? 0,
+        matched_keywords: p.matched_keywords ?? [],
         matched_campus_id: job.campus_id,
         matched_course_id: job.course_id,
-        source_type: "search_job",
-        source_id: job.id,
+        source_type: "arctic_shift",
+        source_id: null,
         import_source: job.provider,
         raw_json: p.raw,
       })
@@ -253,25 +362,30 @@ async function importPosts(
       continue;
     }
 
-    // Create paired opportunity (lightweight, status=new for triage queue)
-    await supabase.from("reddit_opportunities").insert({
-      reddit_post_id: inserted.id,
-      campus_id: job.campus_id,
-      course_id: job.course_id,
-      opportunity_type: "needs_triage",
-      status: "new",
-    });
+    const { data: opp } = await supabase
+      .from("reddit_opportunities")
+      .insert({
+        reddit_post_id: inserted.id,
+        campus_id: job.campus_id,
+        course_id: job.course_id,
+        opportunity_type: "campus_signal",
+        opportunity_score: 0,
+        status: "new",
+        recommended_action: null,
+      })
+      .select("id")
+      .single();
 
+    if (opp?.id) opportunityIds.push(opp.id);
     imported++;
   }
 
-  return { imported, duplicates, failed };
+  return { imported, duplicates, failed, opportunityIds };
 }
 
 // ---------- Job processing ----------
-async function runJob(supabase: any, job: Job): Promise<void> {
+async function runJob(supabase: any, job: Job, triggerTriage: boolean): Promise<{ imported: number; opportunityIds: string[] } | null> {
   const startedAt = new Date().toISOString();
-  // Lock + mark running
   const { error: lockErr } = await supabase
     .from("reddit_search_jobs")
     .update({
@@ -282,11 +396,11 @@ async function runJob(supabase: any, job: Job): Promise<void> {
       error_message: null,
     })
     .eq("id", job.id)
-    .in("status", ["queued", "failed", "pending"]);
+    .in("status", ["queued", "failed", "planned"]);
 
   if (lockErr) {
     console.error("lock error", job.id, lockErr);
-    return;
+    return null;
   }
 
   try {
@@ -306,7 +420,11 @@ async function runJob(supabase: any, job: Job): Promise<void> {
         };
         break;
       default:
-        result = { raw: null, posts: [], error: `Unsupported provider: ${job.provider}` };
+        result = {
+          raw: null,
+          posts: [],
+          error: `Provider "${job.provider}" adapter not implemented yet. Use Import CSV or implement provider adapter.`,
+        };
     }
 
     if (result.error && result.posts.length === 0) {
@@ -320,14 +438,15 @@ async function runJob(supabase: any, job: Job): Promise<void> {
           status: job.provider === "manual_csv" ? "manual_required" : "failed",
           error_message: result.error,
           locked_at: null,
+          completed_at: new Date().toISOString(),
           log: newLog,
           metadata: { last_raw: result.raw },
         })
         .eq("id", job.id);
-      return;
+      return null;
     }
 
-    const { imported, duplicates, failed } = await importPosts(supabase, job, result.posts);
+    const { imported, duplicates, failed, opportunityIds } = await importPosts(supabase, job, result.posts);
 
     const newLog = [
       ...(job.log ?? []),
@@ -352,6 +471,8 @@ async function runJob(supabase: any, job: Job): Promise<void> {
         metadata: { last_raw: result.raw, failed_rows: failed },
       })
       .eq("id", job.id);
+
+    return { imported, opportunityIds };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const newLog = [
@@ -364,9 +485,36 @@ async function runJob(supabase: any, job: Job): Promise<void> {
         status: "failed",
         error_message: message,
         locked_at: null,
+        completed_at: new Date().toISOString(),
         log: newLog,
       })
       .eq("id", job.id);
+    return null;
+  }
+}
+
+async function fireTriage(
+  supabaseUrl: string,
+  serviceKey: string,
+  opportunityIds: string[],
+): Promise<{ ok: boolean; error?: string }> {
+  if (opportunityIds.length === 0) return { ok: true };
+  try {
+    const res = await fetch(`${supabaseUrl}/functions/v1/reddit-ai-triage`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ opportunityIds }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      return { ok: false, error: `triage HTTP ${res.status}: ${text.slice(0, 200)}` };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
 
@@ -385,6 +533,7 @@ Deno.serve(async (req) => {
     const action: string = body?.action ?? "run";
     const jobIds: string[] = Array.isArray(body?.jobIds) ? body.jobIds : [];
     const limit: number = Number.isFinite(body?.limit) ? Math.min(body.limit, 25) : 5;
+    const triggerTriage: boolean = !!body?.triggerTriage;
 
     if (action === "pause") {
       if (jobIds.length === 0) {
@@ -403,8 +552,13 @@ Deno.serve(async (req) => {
 
     if (action === "retry") {
       if (jobIds.length === 0) {
-        return new Response(JSON.stringify({ error: "jobIds required" }), {
-          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        // Bulk: retry all failed
+        await supabase
+          .from("reddit_search_jobs")
+          .update({ status: "queued", locked_at: null, error_message: null })
+          .eq("status", "failed");
+        return new Response(JSON.stringify({ requeued: "all_failed" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
       await supabase
@@ -419,7 +573,7 @@ Deno.serve(async (req) => {
     // action === "run"
     let q = supabase
       .from("reddit_search_jobs")
-      .select("id, provider, search_query, subreddit, campus_id, course_id, date_start, date_end, max_results, status, attempts, apify_actor_id, log");
+      .select("id, provider, search_query, search_target, subreddit, campus_id, course_id, date_start, date_end, max_results, status, attempts, apify_actor_id, log");
 
     if (jobIds.length > 0) {
       q = q.in("id", jobIds);
@@ -431,17 +585,34 @@ Deno.serve(async (req) => {
     if (error) throw error;
 
     const results: any[] = [];
+    const allOpportunityIds: string[] = [];
+    let totalImported = 0;
+
     for (const job of (jobs ?? []) as Job[]) {
-      // Skip if currently locked (defensive)
       if (job.status === "running") {
         results.push({ id: job.id, skipped: "already_running" });
         continue;
       }
-      await runJob(supabase, job);
-      results.push({ id: job.id, processed: true });
+      const r = await runJob(supabase, job, triggerTriage);
+      if (r) {
+        totalImported += r.imported;
+        allOpportunityIds.push(...r.opportunityIds);
+      }
+      results.push({ id: job.id, processed: true, imported: r?.imported ?? 0 });
     }
 
-    return new Response(JSON.stringify({ processed: results.length, results }), {
+    let triageResult: any = null;
+    if (triggerTriage && allOpportunityIds.length > 0) {
+      triageResult = await fireTriage(SUPABASE_URL, SERVICE_KEY, allOpportunityIds);
+    }
+
+    return new Response(JSON.stringify({
+      processed: results.length,
+      imported: totalImported,
+      opportunities_created: allOpportunityIds.length,
+      triage: triageResult,
+      results,
+    }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
