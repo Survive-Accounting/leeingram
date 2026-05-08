@@ -1277,9 +1277,17 @@ function SourcesPanel({
       <CardHeader>
         <CardTitle className="text-base flex items-center justify-between">
           <span>Reddit Sources ({sources.length})</span>
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus className="w-3.5 h-3.5 mr-1.5" /> Add source
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => runScan()} disabled={scanningAll}>
+              {scanningAll
+                ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                : <Zap className="w-3.5 h-3.5 mr-1.5" />}
+              Scan all due
+            </Button>
+            <Button size="sm" onClick={() => setOpen(true)}>
+              <Plus className="w-3.5 h-3.5 mr-1.5" /> Add source
+            </Button>
+          </div>
         </CardTitle>
       </CardHeader>
       <CardContent>
