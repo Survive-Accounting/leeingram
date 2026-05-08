@@ -1689,6 +1689,16 @@ export default function CampusMarketingDashboard() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchRunning, setBatchRunning] = useState(false);
   const [rowRunning, setRowRunning] = useState<string | null>(null);
+  const [batchProgress, setBatchProgress] = useState<Map<string, "queued" | "running" | "completed" | "failed" | "skipped">>(new Map());
+  const [confirmAction, setConfirmAction] = useState<null | {
+    title: string;
+    description: string;
+    confirmLabel: string;
+    rerunOptionLabel?: string;
+    onConfirm: (rerun: boolean) => Promise<void> | void;
+    tone?: "default" | "danger";
+  }>(null);
+  const [confirmRerun, setConfirmRerun] = useState(false);
   const { toast } = useToast();
 
   const toggleSelect = (id: string) => {
