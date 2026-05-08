@@ -1290,12 +1290,13 @@ function CampusDetailDrawer({
         </SheetHeader>
 
         <Tabs defaultValue="identity" className="mt-5">
-          <TabsList className="grid grid-cols-6 w-full">
+          <TabsList className="grid grid-cols-7 w-full">
             <TabsTrigger value="identity">Identity</TabsTrigger>
             <TabsTrigger value="hipolabs">HIPOLABS</TabsTrigger>
             <TabsTrigger value="ai">AI Enrich</TabsTrigger>
             <TabsTrigger value="courses">Courses</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
+            <TabsTrigger value="outreach">Outreach</TabsTrigger>
             <TabsTrigger value="approval">Approval</TabsTrigger>
           </TabsList>
 
