@@ -20,7 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Building2, Globe, Sparkles, ShieldCheck, EyeOff, Radio,
   AlertTriangle, DollarSign, ExternalLink, Search, RefreshCw, X,
-  Loader2, CheckCircle2, AlertCircle, Zap,
+  Loader2, CheckCircle2, AlertCircle, Zap, Monitor, Smartphone, Copy,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -75,6 +75,8 @@ interface Campus {
   school_type: string | null;
   business_school_name: string | null;
   accounting_department_name: string | null;
+  landing_page_status: string | null;
+  landing_page_approved_at: string | null;
   semester_start: string | null;
   semester_end: string | null;
   updated_at: string;
@@ -735,6 +737,191 @@ function HipolabsTab({ campus, onChanged }: { campus: Campus; onChanged: () => v
   );
 }
 
+// ── Publishing Panel (preview + approve/hide for landing page) ───────
+const LANDING_LABEL: Record<string, string> = {
+  hidden: "Hidden",
+  needs_review: "Needs review",
+  approved: "Approved (not live)",
+  live: "Live",
+};
+const LANDING_TONE: Record<string, string> = {
+  hidden: "bg-slate-200 text-slate-700 border-slate-300",
+  needs_review: "bg-amber-50 text-amber-800 border-amber-200",
+  approved: "bg-blue-50 text-blue-700 border-blue-200",
+  live: "bg-emerald-600 text-white border-emerald-600",
+};
+
+function checkLandingRequirements(
+  campus: Campus,
+  priceRows: PricingRow[],
+  courseRows: CampusCourseRow[],
+): { ok: boolean; warnings: string[] } {
+  const warnings: string[] = [];
+  if (!campus.email_domain && !(campus.domains?.length)) warnings.push("No email domain");
+  if (!courseRows.length || courseRows.every(c => !c.local_course_code)) warnings.push("No local course codes mapped");
+  const theme = campus.generated_theme_json as any;
+  if (!theme?.ui?.background) warnings.push("No generated theme JSON");
+  if (!priceRows.some(p => p.is_active)) warnings.push("No active pricing");
+  if ((campus.confidence_score ?? 0) < 60) warnings.push(`Low confidence score (${campus.confidence_score ?? 0}/100)`);
+  if (campus.ai_enrichment_status !== "enriched") warnings.push(`AI enrichment not reviewed (status: ${campus.ai_enrichment_status || "not_started"})`);
+  return { ok: warnings.length === 0, warnings };
+}
+
+function PublishingPanel({
+  campus, priceRows, courseRows, previewUrl, publicUrl, onSetLandingStatus, saving,
+}: {
+  campus: Campus;
+  priceRows: PricingRow[];
+  courseRows: CampusCourseRow[];
+  previewUrl: string;
+  publicUrl: string;
+  onSetLandingStatus: (s: "hidden" | "needs_review" | "approved" | "live") => Promise<void>;
+  saving: boolean;
+}) {
+  const { toast } = useToast();
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [override, setOverride] = useState(false);
+  const [iframeKey, setIframeKey] = useState(0);
+
+  const landing = campus.landing_page_status || "hidden";
+  const req = useMemo(
+    () => checkLandingRequirements(campus, priceRows, courseRows),
+    [campus, priceRows, courseRows],
+  );
+
+  const copy = async (url: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: `${label} copied` });
+    } catch {
+      toast({ title: "Copy failed", variant: "destructive" });
+    }
+  };
+
+  const goLive = async () => {
+    if (!req.ok && !override) {
+      toast({
+        title: "Cannot go live",
+        description: "Required fields missing — check the override box if you really want to publish.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!req.ok && override) {
+      const sure = window.confirm(
+        `Publishing with ${req.warnings.length} unresolved warning(s):\n\n• ${req.warnings.join("\n• ")}\n\nProceed?`,
+      );
+      if (!sure) return;
+    }
+    await onSetLandingStatus("live");
+    setOverride(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Landing</span>
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${LANDING_TONE[landing] || LANDING_TONE.hidden}`}>
+            {LANDING_LABEL[landing] || landing}
+          </span>
+        </div>
+        <div className="inline-flex items-center rounded border border-slate-200 overflow-hidden">
+          <button
+            className={`px-2 py-1 text-[11px] flex items-center gap-1 ${device === "desktop" ? "bg-slate-900 text-white" : "bg-white text-slate-700"}`}
+            onClick={() => setDevice("desktop")}>
+            <Monitor className="w-3 h-3" /> Desktop
+          </button>
+          <button
+            className={`px-2 py-1 text-[11px] flex items-center gap-1 ${device === "mobile" ? "bg-slate-900 text-white" : "bg-white text-slate-700"}`}
+            onClick={() => setDevice("mobile")}>
+            <Smartphone className="w-3 h-3" /> Mobile
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 text-[11px]">
+        <button onClick={() => copy(previewUrl, "Preview URL")}
+          className="border border-slate-200 rounded px-2 py-1.5 flex items-center gap-1.5 hover:bg-slate-50 truncate">
+          <Copy className="w-3 h-3 shrink-0" /> Copy preview URL
+        </button>
+        <button onClick={() => copy(publicUrl, "Public URL")}
+          className="border border-slate-200 rounded px-2 py-1.5 flex items-center gap-1.5 hover:bg-slate-50 truncate">
+          <Copy className="w-3 h-3 shrink-0" /> Copy public URL
+        </button>
+        <a href={previewUrl} target="_blank" rel="noopener noreferrer"
+          className="border border-slate-200 rounded px-2 py-1.5 flex items-center gap-1.5 hover:bg-slate-50 truncate">
+          <ExternalLink className="w-3 h-3 shrink-0" /> Open preview
+        </a>
+        <a href={publicUrl} target="_blank" rel="noopener noreferrer"
+          className="border border-slate-200 rounded px-2 py-1.5 flex items-center gap-1.5 hover:bg-slate-50 truncate">
+          <ExternalLink className="w-3 h-3 shrink-0" /> Open public
+        </a>
+      </div>
+
+      <div className="bg-slate-100 rounded border border-slate-200 p-2 flex justify-center">
+        <div
+          className="bg-white shadow-sm overflow-hidden rounded border border-slate-200"
+          style={{
+            width: device === "desktop" ? "100%" : 390,
+            maxWidth: "100%",
+            height: device === "desktop" ? 520 : 640,
+          }}>
+          <iframe
+            key={iframeKey}
+            src={previewUrl}
+            title="Landing preview"
+            className="w-full h-full"
+            sandbox="allow-same-origin allow-scripts"
+          />
+        </div>
+      </div>
+      <div className="flex justify-end">
+        <button onClick={() => setIframeKey(k => k + 1)}
+          className="text-[11px] text-blue-600 hover:underline inline-flex items-center gap-1">
+          <RefreshCw className="w-3 h-3" /> Reload preview
+        </button>
+      </div>
+
+      {!req.ok && (
+        <div className="rounded border border-amber-200 bg-amber-50 p-3">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 mb-1">
+            <AlertTriangle className="w-3.5 h-3.5" /> Not ready to publish ({req.warnings.length})
+          </div>
+          <ul className="list-disc pl-5 text-xs text-amber-900 space-y-0.5">
+            {req.warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+          <label className="flex items-center gap-2 mt-3 text-xs text-amber-900">
+            <input type="checkbox" checked={override} onChange={e => setOverride(e.target.checked)} />
+            Override and publish anyway (I'll confirm)
+          </label>
+        </div>
+      )}
+      {req.ok && (
+        <div className="rounded border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-800 flex items-center gap-1.5">
+          <CheckCircle2 className="w-3.5 h-3.5" /> All requirements met. Safe to publish.
+        </div>
+      )}
+
+      <div className="grid grid-cols-3 gap-2">
+        <Button variant="outline" size="sm" disabled={saving}
+          onClick={() => onSetLandingStatus("hidden")}>
+          <EyeOff className="w-3.5 h-3.5 mr-1.5" /> Hide / Unpublish
+        </Button>
+        <Button variant="outline" size="sm" disabled={saving}
+          onClick={() => onSetLandingStatus("approved")}>
+          <ShieldCheck className="w-3.5 h-3.5 mr-1.5" /> Approve (not live)
+        </Button>
+        <Button size="sm" disabled={saving || (!req.ok && !override)}
+          onClick={goLive}
+          className="bg-emerald-700 hover:bg-emerald-800">
+          <Radio className="w-3.5 h-3.5 mr-1.5" /> Approve for live
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // ── Detail Drawer ─────────────────────────────────────────────────────
 function CampusDetailDrawer({
   campus, courses, campusCourses, pricing, onClose, onChanged,
@@ -756,7 +943,8 @@ function CampusDetailDrawer({
   const priceRows = pricing.filter(p => p.campus_id === campus.id);
   const courseById = new Map(courses.map(c => [c.id, c]));
 
-  const previewUrl = `${window.location.origin}/${campus.slug}`;
+  const publicUrl = `${window.location.origin}/campus/${campus.slug}`;
+  const previewUrl = `${window.location.origin}/admin/v2/campus-marketing/preview/${campus.slug}`;
 
   const setStatus = async (status: CampusStatus, extra: Partial<Campus> = {}) => {
     setSaving(true);
@@ -776,6 +964,38 @@ function CampusDetailDrawer({
       setNotes("");
     }
     toast({ title: "Updated", description: `Status set to ${STATUS_LABEL[status] || status}` });
+    onChanged();
+  };
+
+  const setLandingStatus = async (
+    landing_page_status: "hidden" | "needs_review" | "approved" | "live",
+    extra: Partial<Campus> = {},
+  ) => {
+    setSaving(true);
+    const update: any = {
+      landing_page_status,
+      ...extra,
+    };
+    if (landing_page_status === "live") {
+      update.is_active = true;
+      update.status = "live";
+      update.landing_page_approved_at = new Date().toISOString();
+    } else if (landing_page_status === "hidden") {
+      update.is_active = false;
+    }
+    const { error } = await (supabase as any).from("campuses").update(update).eq("id", campus.id);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Update failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    if (notes.trim()) {
+      await (supabase as any).from("admin_notes").insert({
+        entity_type: "campus", entity_id: campus.id, note: `[landing:${landing_page_status}] ${notes.trim()}`,
+      });
+      setNotes("");
+    }
+    toast({ title: "Landing page updated", description: `Status set to ${landing_page_status}` });
     onChanged();
   };
 
@@ -914,13 +1134,16 @@ function CampusDetailDrawer({
             )}
           </TabsContent>
 
-          <TabsContent value="approval" className="space-y-4 mt-4">
-            <div className="flex items-center gap-2">
-              <a href={previewUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
-                <ExternalLink className="w-3 h-3" /> Preview landing page
-              </a>
-            </div>
+          <TabsContent value="approval" className="space-y-5 mt-4">
+            <PublishingPanel
+              campus={campus}
+              priceRows={priceRows}
+              courseRows={courseRows}
+              previewUrl={previewUrl}
+              publicUrl={publicUrl}
+              onSetLandingStatus={setLandingStatus}
+              saving={saving}
+            />
 
             <div>
               <label className="text-[11px] uppercase tracking-wide text-muted-foreground block mb-1">
@@ -930,22 +1153,19 @@ function CampusDetailDrawer({
                 placeholder="Why are you approving / hiding / rejecting?" rows={3} />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" size="sm" disabled={saving}
-                onClick={() => setStatus("needs_review")}>Mark needs review</Button>
-              <Button variant="outline" size="sm" disabled={saving}
-                onClick={() => setStatus("ai_enriched")}>Mark AI enriched</Button>
-              <Button size="sm" disabled={saving}
-                onClick={() => setStatus("approved", { is_active: false })}
-                className="bg-emerald-600 hover:bg-emerald-700">Approve (hidden)</Button>
-              <Button size="sm" disabled={saving}
-                onClick={() => setStatus("live", { is_active: true })}
-                className="bg-emerald-700 hover:bg-emerald-800">Approve & go live</Button>
-              <Button variant="outline" size="sm" disabled={saving}
-                onClick={() => setStatus("hidden", { is_active: false })}>Hide</Button>
-              <Button variant="outline" size="sm" disabled={saving}
-                onClick={() => setStatus("rejected", { is_active: false })}
-                className="text-rose-600 border-rose-200 hover:bg-rose-50">Reject</Button>
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">
+                Pipeline status (separate from landing publish state)
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <Button variant="outline" size="sm" disabled={saving}
+                  onClick={() => setStatus("needs_review")}>Needs review</Button>
+                <Button variant="outline" size="sm" disabled={saving}
+                  onClick={() => setStatus("ai_enriched")}>AI enriched</Button>
+                <Button variant="outline" size="sm" disabled={saving}
+                  onClick={() => setStatus("rejected", { is_active: false })}
+                  className="text-rose-600 border-rose-200 hover:bg-rose-50">Reject</Button>
+              </div>
             </div>
           </TabsContent>
         </Tabs>
