@@ -411,12 +411,13 @@ function OpportunitiesInbox({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Title</TableHead>
+                  <TableHead className="text-center w-14">Score</TableHead>
+                  <TableHead className="w-32">Type</TableHead>
+                  <TableHead>Reddit post</TableHead>
                   <TableHead>Subreddit</TableHead>
                   <TableHead>Match</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead className="text-center">Score</TableHead>
-                  <TableHead>Created</TableHead>
+                  <TableHead className="whitespace-nowrap">Age</TableHead>
+                  <TableHead className="text-center">Comments</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -427,31 +428,53 @@ function OpportunitiesInbox({
                   const camp = o.campus_id ? campusById.get(o.campus_id) : null;
                   const course = o.course_id ? courseById.get(o.course_id) : null;
                   const chap = o.chapter_id ? chapterById.get(o.chapter_id) : null;
+                  const link = post?.permalink
+                    ? (post.permalink.startsWith("http") ? post.permalink : `https://reddit.com${post.permalink}`)
+                    : post?.url || null;
+                  const created = post?.created_utc || o.created_at;
+                  const ageDays = Math.floor((Date.now() - new Date(created).getTime()) / 86400000);
                   return (
                     <TableRow key={o.id} className="align-top">
-                      <TableCell className="max-w-[320px]">
+                      <TableCell className="text-center">
+                        <span className={`inline-flex items-center justify-center min-w-[32px] h-7 rounded font-mono text-xs font-bold ${
+                          o.opportunity_score >= 60 ? "bg-emerald-100 text-emerald-800"
+                          : o.opportunity_score >= 30 ? "bg-amber-100 text-amber-800"
+                          : "bg-slate-100 text-slate-600"
+                        }`}>
+                          {o.opportunity_score}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-[10px]">{OPP_LABEL[o.opportunity_type]}</Badge>
+                      </TableCell>
+                      <TableCell className="max-w-[360px]">
                         <button className="text-left text-sm font-medium text-slate-900 hover:text-sky-700 line-clamp-2"
                           onClick={() => setDrawer(o)}>
                           {post?.title || "(no title)"}
                         </button>
+                        {(o.ai_summary || o.recommended_action) && (
+                          <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
+                            {o.recommended_action || (o.ai_summary?.split("\n")[0]?.replace(/\*\*/g, ""))}
+                          </div>
+                        )}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">r/{post?.subreddit}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        r/{post?.subreddit}
+                      </TableCell>
                       <TableCell className="text-xs">
                         <div className="space-y-0.5">
                           {camp && <div className="text-slate-700">{camp.institution_name || camp.name}</div>}
                           {course && <div className="text-muted-foreground">{course.code || course.name}</div>}
                           {chap && <div className="text-muted-foreground">Ch {chap.chapter_number}</div>}
-                          {!camp && !course && !chap && <span className="text-muted-foreground">—</span>}
+                          {post?.matched_topic && <div className="text-muted-foreground">{post.matched_topic}</div>}
+                          {!camp && !course && !chap && !post?.matched_topic && <span className="text-muted-foreground">—</span>}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-[10px]">{OPP_LABEL[o.opportunity_type]}</Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <span className="font-mono text-xs font-semibold">{o.opportunity_score}</span>
-                      </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(o.created_at).toLocaleDateString()}
+                        {ageDays === 0 ? "today" : `${ageDays}d`}
+                      </TableCell>
+                      <TableCell className="text-center text-xs text-muted-foreground">
+                        {post?.comment_count ?? 0}
                       </TableCell>
                       <TableCell>
                         <Badge className={`text-[10px] border ${STATUS_TONE[o.status]}`}>
@@ -460,15 +483,46 @@ function OpportunitiesInbox({
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {post?.permalink && (
-                            <Button size="sm" variant="ghost" className="h-7 px-2"
-                              onClick={() => window.open(post.permalink!.startsWith("http") ? post.permalink! : `https://reddit.com${post.permalink}`, "_blank")}>
-                              <ExternalLink className="w-3 h-3" />
+                          {link && (
+                            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Open on Reddit"
+                              onClick={() => window.open(link, "_blank")}>
+                              <ExternalLink className="w-3.5 h-3.5" />
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setDrawer(o)}>
-                            <Eye className="w-3 h-3" />
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="View detail" onClick={() => setDrawer(o)}>
+                            <Eye className="w-3.5 h-3.5" />
                           </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Actions">
+                                <MoreHorizontal className="w-3.5 h-3.5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "saved")}>
+                                <Bookmark className="w-3.5 h-3.5 mr-2" />Save for later
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "make_content")}>
+                                <FilePlus2 className="w-3.5 h-3.5 mr-2" />Make content
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => addToCeqQueue(o.id)}>
+                                <ListPlus className="w-3.5 h-3.5 mr-2" />Add to CEQ queue
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => copyDraft(o.ai_response_draft)}>
+                                <Copy className="w-3.5 h-3.5 mr-2" />Copy draft reply
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "responded")}>
+                                <MessageSquare className="w-3.5 h-3.5 mr-2" />Mark responded
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "ignored")}>
+                                <Ban className="w-3.5 h-3.5 mr-2" />Ignore
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "archived")}>
+                                <Archive className="w-3.5 h-3.5 mr-2" />Archive
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>
