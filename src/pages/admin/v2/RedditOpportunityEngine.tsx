@@ -267,6 +267,9 @@ function OpportunitiesInbox({
   const [drawer, setDrawer] = useState<RedditOpportunity | null>(null);
   const [makeContentOpp, setMakeContentOpp] = useState<RedditOpportunity | null>(null);
   const [triaging, setTriaging] = useState(false);
+  const [byJobOpen, setByJobOpen] = useState(false);
+  const [jobOptions, setJobOptions] = useState<Array<{ id: string; label: string; imported: number }>>([]);
+  const [selectedJobIds, setSelectedJobIds] = useState<Set<string>>(new Set());
 
   const filtered = useMemo(() => {
     return opps.filter(o => {
