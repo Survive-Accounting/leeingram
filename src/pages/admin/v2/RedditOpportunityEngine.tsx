@@ -575,9 +575,16 @@ function OpportunitiesInbox({
                         {post?.comment_count ?? 0}
                       </TableCell>
                       <TableCell>
-                        <Badge className={`text-[10px] border ${STATUS_TONE[o.status]}`}>
-                          {STATUS_LABEL[o.status]}
-                        </Badge>
+                        <div className="flex flex-col gap-1">
+                          <Badge className={`text-[10px] border ${STATUS_TONE[o.status]}`}>
+                            {STATUS_LABEL[o.status]}
+                          </Badge>
+                          {o.reply_status && o.reply_status !== "not_started" && (
+                            <Badge className={`text-[10px] border ${REPLY_STATUS_TONE[o.reply_status as ReplyStatus]}`}>
+                              {REPLY_STATUS_LABEL[o.reply_status as ReplyStatus]}
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
