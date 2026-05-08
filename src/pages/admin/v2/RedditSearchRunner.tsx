@@ -207,6 +207,13 @@ export default function RedditSearchRunner() {
               </Button>
 
               <div className="ml-auto flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs text-slate-700 mr-2 cursor-pointer">
+                  <Checkbox
+                    checked={triggerTriage}
+                    onCheckedChange={(v) => setTriggerTriage(!!v)}
+                  />
+                  Run AI Triage after import
+                </label>
                 <span className="text-xs text-muted-foreground">{selectedIds.length} selected</span>
                 <Button size="sm" variant="outline" disabled={!selectedIds.length || working}
                   onClick={() => queueSelected(selectedIds)}>
@@ -215,7 +222,7 @@ export default function RedditSearchRunner() {
                 <Button size="sm" disabled={!selectedIds.length || working}
                   onClick={() => callRunner("run", selectedIds)}>
                   {working ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Play className="w-3.5 h-3.5 mr-1" />}
-                  Run now
+                  Run selected jobs now
                 </Button>
                 <Button size="sm" variant="outline" disabled={!selectedIds.length || working}
                   onClick={() => callRunner("pause", selectedIds)}>
@@ -224,6 +231,10 @@ export default function RedditSearchRunner() {
                 <Button size="sm" variant="outline" disabled={!selectedIds.length || working}
                   onClick={() => callRunner("retry", selectedIds)}>
                   <RotateCcw className="w-3.5 h-3.5 mr-1" /> Retry
+                </Button>
+                <Button size="sm" variant="outline" disabled={working}
+                  onClick={() => callRunner("retry", [])}>
+                  <RotateCcw className="w-3.5 h-3.5 mr-1" /> Retry all failed
                 </Button>
                 <Button size="sm" variant="secondary" disabled={working}
                   onClick={() => callRunner("run", [])}>
