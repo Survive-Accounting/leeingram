@@ -180,6 +180,33 @@ async function invokeHipolabs(payload: {
   return data;
 }
 
+async function invokeAIEnrich(payload: { campus_id?: string; campus_ids?: string[] }) {
+  const { data, error } = await supabase.functions.invoke("campus-ai-enrichment", { body: payload });
+  if (error) throw error;
+  return data;
+}
+
+const AI_LABEL: Record<string, string> = {
+  not_started: "Not started",
+  enriched: "Enriched",
+  needs_review: "Needs review",
+  failed: "Failed",
+};
+const AI_TONE: Record<string, string> = {
+  not_started: "bg-slate-100 text-slate-600",
+  enriched: "bg-violet-50 text-violet-700 border border-violet-200",
+  needs_review: "bg-amber-50 text-amber-800 border border-amber-200",
+  failed: "bg-rose-100 text-rose-800 border border-rose-300",
+};
+function AIBadge({ status }: { status: string | null | undefined }) {
+  const s = status || "not_started";
+  return (
+    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${AI_TONE[s] || AI_TONE.not_started}`}>
+      {AI_LABEL[s] || s}
+    </span>
+  );
+}
+
 function StatusBadge({ status }: { status: string }) {
   const label = STATUS_LABEL[status] || status;
   const tone = STATUS_TONE[status] || "bg-slate-100 text-slate-700 border-slate-200";
