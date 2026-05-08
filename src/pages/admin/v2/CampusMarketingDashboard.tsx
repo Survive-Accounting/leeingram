@@ -2425,9 +2425,14 @@ export default function CampusMarketingDashboard() {
               Preseed universities, enrich with AI, preview landings, manage seasonal pricing.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={refetchAll}>
-            <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setPreseedOpen(true)}>
+              <Upload className="w-3.5 h-3.5 mr-1.5" /> Preseed Campuses
+            </Button>
+            <Button variant="outline" size="sm" onClick={refetchAll}>
+              <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh
+            </Button>
+          </div>
         </header>
 
         <OverviewCards
