@@ -66,6 +66,15 @@ interface Campus {
   enriched_at: string | null;
   hipolabs_status: string | null;
   hipolabs_raw_json: any;
+  ai_enrichment_status: string | null;
+  ai_enrichment_raw_json: any;
+  generated_theme_json: any;
+  enrichment_confidence_notes: string | null;
+  city: string | null;
+  state: string | null;
+  school_type: string | null;
+  business_school_name: string | null;
+  accounting_department_name: string | null;
   semester_start: string | null;
   semester_end: string | null;
   updated_at: string;
@@ -169,6 +178,33 @@ async function invokeHipolabs(payload: {
   });
   if (error) throw error;
   return data;
+}
+
+async function invokeAIEnrich(payload: { campus_id?: string; campus_ids?: string[] }) {
+  const { data, error } = await supabase.functions.invoke("campus-ai-enrichment", { body: payload });
+  if (error) throw error;
+  return data;
+}
+
+const AI_LABEL: Record<string, string> = {
+  not_started: "Not started",
+  enriched: "Enriched",
+  needs_review: "Needs review",
+  failed: "Failed",
+};
+const AI_TONE: Record<string, string> = {
+  not_started: "bg-slate-100 text-slate-600",
+  enriched: "bg-violet-50 text-violet-700 border border-violet-200",
+  needs_review: "bg-amber-50 text-amber-800 border border-amber-200",
+  failed: "bg-rose-100 text-rose-800 border border-rose-300",
+};
+function AIBadge({ status }: { status: string | null | undefined }) {
+  const s = status || "not_started";
+  return (
+    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${AI_TONE[s] || AI_TONE.not_started}`}>
+      {AI_LABEL[s] || s}
+    </span>
+  );
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -438,6 +474,127 @@ function FilterSelect({
   );
 }
 
+// ── AI Enrichment Tab ────────────────────────────────────────────────
+function AIEnrichmentTab({ campus, onChanged }: { campus: Campus; onChanged: () => void }) {
+  const { toast } = useToast();
+  const [running, setRunning] = useState(false);
+  const status = campus.ai_enrichment_status || "not_started";
+  const raw = (campus.ai_enrichment_raw_json || {}) as {
+    raw?: any;
+    theme_validation?: { ok: boolean; warnings: string[] };
+    generated_at?: string;
+  };
+  const theme = (campus.generated_theme_json || {}) as any;
+  const warnings = raw.theme_validation?.warnings || [];
+
+  const run = async () => {
+    setRunning(true);
+    try {
+      const res: any = await invokeAIEnrich({ campus_id: campus.id });
+      const r = res?.results?.[0];
+      if (r?.status === "failed") {
+        toast({ title: "Enrichment failed", description: r.error, variant: "destructive" });
+      } else {
+        toast({
+          title: "AI enrichment complete",
+          description: `${r?.course_count ?? 0} course mappings · ${r?.theme_warnings?.length ? "needs review" : "clean theme"}`,
+        });
+      }
+      onChanged();
+    } catch (e: any) {
+      toast({ title: "Enrichment failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <TabsContent value="ai" className="space-y-4 mt-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Status</p>
+          <AIBadge status={status} />
+          {raw.generated_at && (
+            <p className="text-[10px] text-muted-foreground mt-1">
+              Last run: {new Date(raw.generated_at).toLocaleString()}
+            </p>
+          )}
+        </div>
+        <Button size="sm" onClick={run} disabled={running}>
+          {running ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1.5" />}
+          {status === "not_started" ? "Run AI Enrichment" : "Re-run AI Enrichment"}
+        </Button>
+      </div>
+
+      {warnings.length > 0 && (
+        <div className="p-3 rounded border border-amber-200 bg-amber-50 text-xs text-amber-900">
+          <div className="flex items-center gap-1.5 font-semibold mb-1">
+            <AlertTriangle className="w-3.5 h-3.5" /> Theme review needed
+          </div>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {campus.enrichment_confidence_notes && (
+        <div className="p-3 rounded border border-slate-200 bg-slate-50 text-xs text-slate-700">
+          <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">AI confidence notes</div>
+          {campus.enrichment_confidence_notes}
+        </div>
+      )}
+
+      {theme?.ui && (
+        <div>
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Generated theme preview</p>
+          <div className="rounded-lg overflow-hidden border border-slate-200">
+            <div className="p-5" style={{ background: theme.ui.background, color: theme.ui.text_primary }}>
+              <div className="text-[10px] opacity-70 uppercase tracking-wider">{campus.short_name || campus.name}</div>
+              <div className="text-xl font-semibold mt-1">Survive Accounting</div>
+              <div className="text-xs mt-1" style={{ color: theme.ui.text_secondary }}>
+                Pass the exam. Keep your sanity.
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  className="px-3 py-1.5 text-xs font-semibold rounded"
+                  style={{ background: theme.ui.cta, color: theme.ui.cta_text }}
+                >
+                  Get the pass
+                </button>
+                <span
+                  className="px-2 py-1 text-[10px] rounded border"
+                  style={{ borderColor: theme.ui.border, background: theme.ui.surface, color: theme.ui.text_primary }}
+                >
+                  Go {campus.mascot || "Team"}!
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 p-3 bg-white">
+              {(["primary", "secondary", "tertiary"] as const).map((k) => (
+                <div key={k} className="text-[10px]">
+                  <div className="h-7 rounded border border-slate-200" style={{ background: theme.brand?.[k] }} />
+                  <div className="mt-1 text-muted-foreground">{k}: {theme.brand?.[k] || "—"}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mt-2 text-[10px] text-muted-foreground">
+            mode: <strong>{theme.theme_mode}</strong> · safe_to_use: <strong>{String(theme.safe_to_use)}</strong>
+            {theme.contrast_notes && <> · {theme.contrast_notes}</>}
+          </div>
+        </div>
+      )}
+
+      {raw.raw && (
+        <details className="border border-slate-200 rounded">
+          <summary className="px-3 py-2 text-xs cursor-pointer bg-slate-50">Raw AI response</summary>
+          <pre className="p-3 text-[10px] overflow-auto max-h-80">{JSON.stringify(raw.raw, null, 2)}</pre>
+        </details>
+      )}
+    </TabsContent>
+  );
+}
+
 // ── HIPOLABS Tab ─────────────────────────────────────────────────────
 function HipolabsTab({ campus, onChanged }: { campus: Campus; onChanged: () => void }) {
   const { toast } = useToast();
@@ -636,15 +793,17 @@ function CampusDetailDrawer({
         </SheetHeader>
 
         <Tabs defaultValue="identity" className="mt-5">
-          <TabsList className="grid grid-cols-5 w-full">
+          <TabsList className="grid grid-cols-6 w-full">
             <TabsTrigger value="identity">Identity</TabsTrigger>
             <TabsTrigger value="hipolabs">HIPOLABS</TabsTrigger>
+            <TabsTrigger value="ai">AI Enrich</TabsTrigger>
             <TabsTrigger value="courses">Courses</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
             <TabsTrigger value="approval">Approval</TabsTrigger>
           </TabsList>
 
           <HipolabsTab campus={campus} onChanged={onChanged} />
+          <AIEnrichmentTab campus={campus} onChanged={onChanged} />
 
 
           <TabsContent value="identity" className="space-y-4 mt-4">
@@ -859,6 +1018,47 @@ export default function CampusMarketingDashboard() {
     }
   };
 
+  const runRowAI = async (id: string) => {
+    setRowRunning(`ai-${id}`);
+    try {
+      const res: any = await invokeAIEnrich({ campus_id: id });
+      const r = res?.results?.[0];
+      if (r?.status === "failed") {
+        toast({ title: "Enrichment failed", description: r.error, variant: "destructive" });
+      } else {
+        toast({ title: "AI enrichment complete", description: `${r?.course_count ?? 0} course mappings` });
+      }
+    } catch (e: any) {
+      toast({ title: "Enrichment failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRowRunning(null);
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
+    }
+  };
+
+  const runBatchAI = async () => {
+    if (!selectedIds.size) return;
+    setBatchRunning(true);
+    try {
+      const res: any = await invokeAIEnrich({ campus_ids: Array.from(selectedIds) });
+      const results = res?.results || [];
+      const ok = results.filter((r: any) => r.status === "enriched").length;
+      const review = results.filter((r: any) => r.status === "needs_review").length;
+      const failed = results.filter((r: any) => r.status === "failed").length;
+      toast({
+        title: `AI batch complete: ${results.length} processed`,
+        description: `${ok} enriched · ${review} need review · ${failed} failed`,
+      });
+      setSelectedIds(new Set());
+    } catch (e: any) {
+      toast({ title: "Batch failed", description: e.message, variant: "destructive" });
+    } finally {
+      setBatchRunning(false);
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
+    }
+  };
 
   const campuses = campusesQ.data ?? [];
   const courses = coursesQ.data ?? [];
@@ -992,6 +1192,13 @@ export default function CampusMarketingDashboard() {
                   : <Zap className="w-3.5 h-3.5 mr-1.5" />}
                 Run HIPOLABS for selected
               </Button>
+              <Button size="sm" onClick={runBatchAI} disabled={batchRunning}
+                className="bg-violet-600 hover:bg-violet-700">
+                {batchRunning
+                  ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                  : <Sparkles className="w-3.5 h-3.5 mr-1.5" />}
+                Run AI Enrichment for selected
+              </Button>
             </div>
           </div>
         )}
@@ -1012,6 +1219,7 @@ export default function CampusMarketingDashboard() {
                       <TableHead>Short / auto</TableHead>
                       <TableHead>Domain</TableHead>
                       <TableHead>HIPOLABS</TableHead>
+                      <TableHead>AI</TableHead>
                       <TableHead>Mascot</TableHead>
                       <TableHead>Colors</TableHead>
                       <TableHead className="text-center">Courses</TableHead>
@@ -1051,6 +1259,7 @@ export default function CampusMarketingDashboard() {
                             {c.email_domain || c.domains?.[0] || <span className="text-rose-600">—</span>}
                           </TableCell>
                           <TableCell><HipolabsBadge status={c.hipolabs_status} /></TableCell>
+                          <TableCell><AIBadge status={c.ai_enrichment_status} /></TableCell>
                           <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>{c.mascot || "—"}</TableCell>
                           <TableCell className="cursor-pointer" onClick={() => setSelected(c)}><ColorSwatches c={c} /></TableCell>
                           <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
@@ -1077,6 +1286,13 @@ export default function CampusMarketingDashboard() {
                                     : <><Zap className="w-3 h-3 mr-1" />HIPOLABS</>}
                                 </Button>
                               )}
+                              <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]"
+                                disabled={rowRunning === `ai-${c.id}`}
+                                onClick={(e) => { e.stopPropagation(); runRowAI(c.id); }}>
+                                {rowRunning === `ai-${c.id}`
+                                  ? <Loader2 className="w-3 h-3 animate-spin" />
+                                  : <><Sparkles className="w-3 h-3 mr-1" />AI</>}
+                              </Button>
                               <Button variant="ghost" size="sm" className="h-7 px-2"
                                 onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
                                 Open
