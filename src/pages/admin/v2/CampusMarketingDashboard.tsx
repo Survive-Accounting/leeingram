@@ -112,6 +112,15 @@ interface Campus {
   country_code?: string | null;
   country?: string | null;
   region?: string | null;
+  // RMP resolution
+  rmp_school_id?: string | null;
+  rmp_school_url?: string | null;
+  rmp_school_name?: string | null;
+  rmp_match_status?: string | null;
+  rmp_match_confidence?: number | null;
+  rmp_match_notes?: string | null;
+  rmp_raw_matches_json?: any;
+  rmp_last_checked_at?: string | null;
   updated_at: string;
   created_at: string;
 }
@@ -2185,7 +2194,20 @@ export default function CampusMarketingDashboard() {
     });
   };
 
-  // ── Set Landing Hidden ──────────────────────────────────────────────
+  // ── Find RMP School IDs ─────────────────────────────────────────────
+  const runBatchRmpResolve = async () => {
+    const ids = Array.from(selectedIds);
+    await runWithProgress(ids, "Find RMP School IDs", async (id) => {
+      try {
+        const { data, error } = await (supabase as any).functions.invoke("rmp-resolve-school", {
+          body: { campus_id: id },
+        });
+        if (error) return "failed";
+        if (data?.status === "unavailable" || data?.status === "error") return "failed";
+        return "completed";
+      } catch { return "failed"; }
+    }, ["v2-campus-marketing-campuses"]);
+  };
   const runBatchHide = async () => {
     const ids = Array.from(selectedIds);
     await runWithProgress(ids, "Set landing hidden", async (id) => {
@@ -2497,6 +2519,15 @@ export default function CampusMarketingDashboard() {
                     onConfirm: () => runBatchRecompute(),
                   })}>
                   <Calculator className="w-3.5 h-3.5 mr-1" /> Recompute
+                </Button>
+                <Button size="sm" disabled={batchRunning} className="bg-rose-600 hover:bg-rose-700 h-8"
+                  onClick={() => confirm({
+                    title: "Find RMP School IDs",
+                    description: `Look up ${selectedIds.size} campus(es) on Rate My Professor and store candidate matches. Internal-only.`,
+                    confirmLabel: "Find RMP IDs",
+                    onConfirm: () => runBatchRmpResolve(),
+                  })}>
+                  <Search className="w-3.5 h-3.5 mr-1" /> Find RMP IDs
                 </Button>
                 <Button size="sm" disabled={batchRunning} className="bg-amber-600 hover:bg-amber-700 h-8"
                   onClick={() => setBatchPriceOpen(true)}>
@@ -3344,166 +3375,239 @@ const RMP_STATUS_TONE: Record<string, string> = {
   needs_manual_match: "bg-amber-100 text-amber-800 border-amber-300",
   unavailable: "bg-rose-50 text-rose-700 border-rose-200",
   failed: "bg-rose-100 text-rose-800 border-rose-200",
+  no_match: "bg-slate-100 text-slate-600 border-slate-200",
+  error: "bg-rose-100 text-rose-800 border-rose-200",
 };
 
-const RMP_STATUSES = [
-  "not_started", "needs_lookup", "matched", "needs_manual_match", "unavailable", "failed",
-] as const;
+interface RmpCandidate {
+  legacy_id: number;
+  graphql_id: string;
+  name: string;
+  city: string | null;
+  state: string | null;
+  url: string;
+  name_similarity: number;
+  city_match: boolean;
+  state_match: boolean;
+  confidence: number;
+  confidence_band: "high" | "medium" | "low";
+}
 
-interface RmpSignal {
-  id: string;
-  campus_id: string;
-  source: string;
-  source_school_id: string | null;
-  source_school_url: string | null;
-  department_filter: string | null;
-  professor_count: number | null;
-  avg_overall_rating: number | null;
-  avg_num_ratings: number | null;
-  low_rating_count: number | null;
-  high_rating_count: number | null;
-  match_confidence: number | null;
-  status: string;
-  last_checked_at: string | null;
+function parseLegacyIdFromUrl(url: string): string | null {
+  const m = url.match(/\/school\/(\d+)/);
+  return m ? m[1] : null;
 }
 
 function RmpSignalPanel({ campus, onChanged }: { campus: Campus; onChanged: () => void }) {
   const { toast } = useToast();
-  const [row, setRow] = useState<RmpSignal | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [resolving, setResolving] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState({
-    source_school_id: "",
-    source_school_url: "",
-    status: "not_started",
-  });
+  const [manualUrl, setManualUrl] = useState("");
 
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    (supabase as any).from("campus_professor_signals")
-      .select("*")
-      .eq("campus_id", campus.id)
-      .eq("source", "ratemyprofessor")
-      .maybeSingle()
-      .then(({ data }: any) => {
-        if (!alive) return;
-        if (data) {
-          setRow(data);
-          setDraft({
-            source_school_id: data.source_school_id || "",
-            source_school_url: data.source_school_url || "",
-            status: data.status || "not_started",
-          });
-        }
-        setLoading(false);
+  const status = campus.rmp_match_status || "not_started";
+  const candidates: RmpCandidate[] = useMemo(() => {
+    const raw = campus.rmp_raw_matches_json;
+    if (!raw || typeof raw !== "object") return [];
+    const arr = Array.isArray(raw.candidates) ? raw.candidates : [];
+    return arr as RmpCandidate[];
+  }, [campus.rmp_raw_matches_json]);
+  const isGeneric = !!(campus.rmp_raw_matches_json && (campus.rmp_raw_matches_json as any).is_generic);
+
+  const runResolve = async () => {
+    setResolving(true);
+    try {
+      const { data, error } = await (supabase as any).functions.invoke("rmp-resolve-school", {
+        body: { campus_id: campus.id },
       });
-    return () => { alive = false; };
-  }, [campus.id]);
+      if (error) throw error;
+      onChanged();
+      toast({
+        title: "RMP lookup complete",
+        description: `Status: ${data?.status || "?"} · ${data?.candidates ?? 0} candidate(s)`,
+      });
+    } catch (e: any) {
+      toast({ title: "RMP lookup failed", description: e.message, variant: "destructive" });
+    } finally {
+      setResolving(false);
+    }
+  };
 
-  const save = async () => {
+  const selectCandidate = async (c: RmpCandidate) => {
     setSaving(true);
-    const payload = {
-      campus_id: campus.id,
-      source: "ratemyprofessor",
-      source_school_id: draft.source_school_id || null,
-      source_school_url: draft.source_school_url || null,
-      status: draft.status,
-    };
-    const { data, error } = await (supabase as any)
-      .from("campus_professor_signals")
-      .upsert(payload, { onConflict: "campus_id,source" })
-      .select()
-      .maybeSingle();
+    const { error } = await (supabase as any).from("campuses").update({
+      rmp_school_id: String(c.legacy_id),
+      rmp_school_url: c.url,
+      rmp_school_name: c.name,
+      rmp_match_status: "matched",
+      rmp_match_confidence: c.confidence,
+      rmp_match_notes: `Manually selected (${c.confidence_band}, ${c.confidence}%).`,
+      rmp_last_checked_at: new Date().toISOString(),
+    }).eq("id", campus.id);
     setSaving(false);
     if (error) {
       toast({ title: "Save failed", description: error.message, variant: "destructive" });
       return;
     }
-    if (data) setRow(data);
     onChanged();
-    toast({ title: "RMP signal saved" });
+    toast({ title: "RMP match saved" });
   };
 
-  const status = row?.status || draft.status || "not_started";
+  const saveManualUrl = async () => {
+    const id = parseLegacyIdFromUrl(manualUrl.trim());
+    if (!id) {
+      toast({ title: "Invalid URL", description: "Expected .../school/<numeric-id>", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    const { error } = await (supabase as any).from("campuses").update({
+      rmp_school_id: id,
+      rmp_school_url: `https://www.ratemyprofessors.com/school/${id}`,
+      rmp_match_status: "matched",
+      rmp_match_confidence: 100,
+      rmp_match_notes: "Manually entered URL.",
+      rmp_last_checked_at: new Date().toISOString(),
+    }).eq("id", campus.id);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Save failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    setManualUrl("");
+    onChanged();
+    toast({ title: "RMP URL saved" });
+  };
+
+  const clearMatch = async () => {
+    setSaving(true);
+    await (supabase as any).from("campuses").update({
+      rmp_school_id: null,
+      rmp_school_url: null,
+      rmp_school_name: null,
+      rmp_match_status: candidates.length > 0 ? "needs_manual_match" : "not_started",
+      rmp_match_confidence: 0,
+    }).eq("id", campus.id);
+    setSaving(false);
+    onChanged();
+  };
 
   return (
     <Card className="border-slate-200">
       <CardContent className="p-4 space-y-4">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Rate My Professor</h3>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              Internal soft signal. Never shown to students. Lookup not automated yet.
+              Internal-only school ID resolver. Never shown to students.
             </p>
           </div>
-          <Badge variant="outline" className={`text-[10px] ${RMP_STATUS_TONE[status] || RMP_STATUS_TONE.not_started}`}>
-            {status.replace(/_/g, " ")}
-          </Badge>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label className="text-[11px]">RMP school ID</Label>
-            <Input className="h-9 text-xs" value={draft.source_school_id}
-              placeholder="e.g. 1234"
-              onChange={(e) => setDraft(d => ({ ...d, source_school_id: e.target.value }))} />
-          </div>
-          <div>
-            <Label className="text-[11px]">Status</Label>
-            <Select value={draft.status} onValueChange={(v) => setDraft(d => ({ ...d, status: v }))}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {RMP_STATUSES.map(s => (
-                  <SelectItem key={s} value={s}>{s.replace(/_/g, " ")}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className={`text-[10px] ${RMP_STATUS_TONE[status] || RMP_STATUS_TONE.not_started}`}>
+              {status.replace(/_/g, " ")}
+            </Badge>
+            {isGeneric && (
+              <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-800 border-amber-200">
+                generic name
+              </Badge>
+            )}
           </div>
         </div>
 
-        <div>
-          <Label className="text-[11px]">RMP school URL</Label>
-          <Input className="h-9 text-xs" value={draft.source_school_url}
-            placeholder="https://www.ratemyprofessors.com/school/..."
-            onChange={(e) => setDraft(d => ({ ...d, source_school_url: e.target.value }))} />
-        </div>
-
-        {loading ? (
-          <p className="text-xs text-muted-foreground">Loading…</p>
-        ) : row ? (
-          <div className="grid grid-cols-3 gap-2 text-xs">
-            <Metric label="Professors" value={row.professor_count ?? 0} />
-            <Metric label="Avg rating" value={row.avg_overall_rating?.toFixed(1) ?? "—"} />
-            <Metric label="Avg # ratings" value={row.avg_num_ratings?.toFixed(0) ?? "—"} />
-            <Metric label="Low ratings" value={row.low_rating_count ?? 0} />
-            <Metric label="High ratings" value={row.high_rating_count ?? 0} />
-            <Metric label="Match conf." value={`${row.match_confidence ?? 0}%`} />
+        {campus.rmp_school_id && (
+          <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-xs space-y-1">
+            <div className="font-medium text-emerald-900">Current match</div>
+            <div className="text-slate-700">
+              {campus.rmp_school_name || "—"} · ID {campus.rmp_school_id} · {campus.rmp_match_confidence ?? 0}%
+            </div>
+            <div className="flex items-center gap-3">
+              <a href={campus.rmp_school_url || "#"} target="_blank" rel="noreferrer"
+                className="text-emerald-700 underline inline-flex items-center gap-1">
+                Open RMP page <ExternalLink className="w-3 h-3" />
+              </a>
+              <button onClick={clearMatch} disabled={saving} className="text-rose-700 hover:underline">
+                Clear match
+              </button>
+            </div>
+            {campus.rmp_match_notes && (
+              <div className="text-[10px] text-muted-foreground">{campus.rmp_match_notes}</div>
+            )}
           </div>
-        ) : (
-          <p className="text-xs text-muted-foreground italic">No RMP data yet.</p>
-        )}
-
-        {row?.last_checked_at && (
-          <p className="text-[11px] text-muted-foreground">
-            Last checked: {new Date(row.last_checked_at).toLocaleString()}
-          </p>
         )}
 
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={save} disabled={saving}>
-            {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
-            Save
+          <Button size="sm" onClick={runResolve} disabled={resolving}>
+            {resolving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Search className="w-3.5 h-3.5 mr-1.5" />}
+            {candidates.length > 0 ? "Re-run RMP lookup" : "Find RMP school"}
           </Button>
-          <Button size="sm" variant="outline" disabled
-            title="RMP lookup automation not built yet">
-            Run RMP Lookup (coming soon)
-          </Button>
+          {campus.rmp_last_checked_at && (
+            <span className="text-[10px] text-muted-foreground">
+              Last checked: {new Date(campus.rmp_last_checked_at).toLocaleString()}
+            </span>
+          )}
         </div>
 
-        <p className="text-[10px] text-muted-foreground italic leading-relaxed">
-          Rules: Internal only. Never publish professor names or ratings on landing pages.
-          Treat RMP as a soft signal, not truth. If no API or scrape fails → status = unavailable.
+        {candidates.length > 0 && (
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
+              Candidate matches ({candidates.length})
+            </p>
+            <div className="space-y-1.5">
+              {candidates.map((c) => {
+                const isCurrent = String(c.legacy_id) === campus.rmp_school_id;
+                const bandTone =
+                  c.confidence_band === "high" ? "bg-emerald-100 text-emerald-800 border-emerald-200" :
+                  c.confidence_band === "medium" ? "bg-amber-100 text-amber-800 border-amber-200" :
+                  "bg-slate-100 text-slate-700 border-slate-200";
+                return (
+                  <div key={c.legacy_id}
+                    className={`rounded border p-2 text-xs flex items-start justify-between gap-2 ${isCurrent ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200"}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium text-slate-900 truncate">{c.name}</div>
+                      <div className="text-[10px] text-muted-foreground">
+                        {[c.city, c.state].filter(Boolean).join(", ") || "—"}
+                        {" · "}name {Math.round(c.name_similarity * 100)}%
+                        {c.city_match && " · city ✓"}
+                        {c.state_match && " · state ✓"}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <Badge variant="outline" className={`text-[10px] ${bandTone}`}>
+                        {c.confidence}%
+                      </Badge>
+                      <a href={c.url} target="_blank" rel="noreferrer" className="text-slate-500 hover:text-slate-900">
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <Button size="sm" variant={isCurrent ? "secondary" : "outline"}
+                        className="h-7 text-[11px] px-2"
+                        disabled={saving || isCurrent}
+                        onClick={() => selectCandidate(c)}>
+                        {isCurrent ? "Selected" : "Select"}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="border-t border-slate-200 pt-3 space-y-2">
+          <Label className="text-[11px]">Manual RMP school URL</Label>
+          <div className="flex items-center gap-2">
+            <Input className="h-9 text-xs" value={manualUrl}
+              placeholder="https://www.ratemyprofessors.com/school/1234"
+              onChange={(e) => setManualUrl(e.target.value)} />
+            <Button size="sm" onClick={saveManualUrl} disabled={saving || !manualUrl.trim()}>
+              Save URL
+            </Button>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            School ID is parsed from the URL. Use this when none of the candidates is correct.
+          </p>
+        </div>
+
+        <p className="text-[10px] text-muted-foreground italic leading-relaxed border-t border-slate-200 pt-3">
+          Internal only. Never publish professor names or RMP ratings on landing pages.
+          Treat RMP as a soft signal. Generic / system-level institution names are capped at medium confidence.
         </p>
       </CardContent>
     </Card>
