@@ -1850,6 +1850,9 @@ export default function CampusMarketingDashboard() {
                     <TableRow className="bg-slate-50">
                       <TableHead className="w-8"></TableHead>
                       <TableHead>University</TableHead>
+                      <TableHead className="text-center">Tier</TableHead>
+                      <TableHead className="text-center">Score</TableHead>
+                      <TableHead>Signals</TableHead>
                       <TableHead>Short / auto</TableHead>
                       <TableHead>Domain</TableHead>
                       <TableHead>HIPOLABS</TableHead>
