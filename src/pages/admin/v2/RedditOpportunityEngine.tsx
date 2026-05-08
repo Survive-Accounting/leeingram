@@ -68,6 +68,8 @@ interface RedditPost {
   matched_chapter_id: string | null;
   matched_topic: string | null;
 }
+type ReplyStatus = "not_started" | "drafted" | "copied" | "posted" | "skipped";
+
 interface RedditOpportunity {
   id: string;
   reddit_post_id: string;
@@ -85,6 +87,9 @@ interface RedditOpportunity {
   created_at: string;
   notes: string | null;
   content_task_id?: string | null;
+  reply_status?: ReplyStatus | null;
+  replied_at?: string | null;
+  reply_notes?: string | null;
 }
 interface CampusLite { id: string; institution_name: string | null; name: string | null; }
 interface CourseLite { id: string; code: string | null; name: string | null; }
@@ -111,6 +116,20 @@ const STATUS_TONE: Record<OppStatus, string> = {
   responded: "bg-emerald-100 text-emerald-800 border-emerald-200",
   ignored: "bg-slate-100 text-slate-600 border-slate-200",
   archived: "bg-slate-100 text-slate-500 border-slate-200",
+};
+const REPLY_STATUS_LABEL: Record<ReplyStatus, string> = {
+  not_started: "Reply: not started",
+  drafted: "Reply: drafted",
+  copied: "Reply: copied",
+  posted: "Reply: posted",
+  skipped: "Reply: skipped",
+};
+const REPLY_STATUS_TONE: Record<ReplyStatus, string> = {
+  not_started: "bg-slate-100 text-slate-600 border-slate-200",
+  drafted: "bg-sky-100 text-sky-800 border-sky-200",
+  copied: "bg-indigo-100 text-indigo-800 border-indigo-200",
+  posted: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  skipped: "bg-amber-100 text-amber-800 border-amber-200",
 };
 
 // ─────────────────────────────────────────────────────────────────────
