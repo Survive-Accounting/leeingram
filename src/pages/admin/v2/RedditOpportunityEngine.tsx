@@ -1630,7 +1630,13 @@ function HistoricalScanPanel({
           <Label className="text-xs">Notes</Label>
           <Textarea rows={2} className="text-sm" value={notes} onChange={e => setNotes(e.target.value)} />
         </div>
-        <Button onClick={queue}>Queue historical scan</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={queue} disabled={running}>Queue only</Button>
+          <Button onClick={queueAndRun} disabled={running}>
+            {running && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+            {running ? "Running…" : "Queue & run now"}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
