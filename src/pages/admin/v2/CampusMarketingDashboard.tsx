@@ -304,7 +304,19 @@ function useCampusData() {
     },
   });
 
-  return { campusesQ, coursesQ, campusCoursesQ, pricingQ };
+  const accessPeriodsQ = useQuery({
+    queryKey: ["v2-campus-marketing-access-periods"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("access_periods")
+        .select("*")
+        .order("sort_order");
+      if (error) throw error;
+      return (data ?? []) as AccessPeriod[];
+    },
+  });
+
+  return { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ };
 }
 
 // ── Overview Cards ────────────────────────────────────────────────────
