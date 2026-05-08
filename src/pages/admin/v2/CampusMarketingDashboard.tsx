@@ -24,7 +24,7 @@ import {
   Building2, Globe, Sparkles, ShieldCheck, EyeOff, Radio,
   AlertTriangle, DollarSign, ExternalLink, Search, RefreshCw, X,
   Loader2, CheckCircle2, AlertCircle, Zap, Monitor, Smartphone, Copy,
-  Download, Calculator, Eye, ChevronDown, Rocket, ListChecks, Circle,
+  Download, Calculator, Eye, ChevronDown, Rocket, ListChecks, Circle, Upload,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -110,6 +110,7 @@ interface Campus {
   preview_slug?: string | null;
   international?: boolean | null;
   country_code?: string | null;
+  country?: string | null;
   region?: string | null;
   updated_at: string;
   created_at: string;
@@ -2021,6 +2022,7 @@ export default function CampusMarketingDashboard() {
   const qc = useQueryClient();
   const { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ, signalsQ } = useCampusData();
   const [batchPriceOpen, setBatchPriceOpen] = useState(false);
+  const [preseedOpen, setPreseedOpen] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selected, setSelected] = useState<Campus | null>(null);
@@ -2424,9 +2426,14 @@ export default function CampusMarketingDashboard() {
               Preseed universities, enrich with AI, preview landings, manage seasonal pricing.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={refetchAll}>
-            <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setPreseedOpen(true)}>
+              <Upload className="w-3.5 h-3.5 mr-1.5" /> Preseed Campuses
+            </Button>
+            <Button variant="outline" size="sm" onClick={refetchAll}>
+              <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh
+            </Button>
+          </div>
         </header>
 
         <OverviewCards
@@ -2792,6 +2799,17 @@ export default function CampusMarketingDashboard() {
         campusIds={Array.from(selectedIds)}
         accessPeriods={accessPeriods}
         onApplied={() => { setBatchPriceOpen(false); refetchAll(); }}
+      />
+
+      <PreseedCampusesDialog
+        open={preseedOpen}
+        onOpenChange={setPreseedOpen}
+        existingCampuses={campuses}
+        onImported={() => { refetchAll(); }}
+        onPickSavedView={(view) => {
+          setPreseedOpen(false);
+          setFilters({ ...applySavedView(view), search: filters.search, sortBy: filters.sortBy });
+        }}
       />
     </div>
   );
@@ -3715,6 +3733,489 @@ function SignalSummaryCard({ label, count, tone }: { label: string; count: numbe
       <div className="text-[10px] uppercase tracking-wide opacity-70">{label}</div>
       <div className="text-2xl font-semibold mt-0.5 tabular-nums">{count}</div>
       <div className="text-[10px] opacity-70 mt-0.5">campuses</div>
+    </div>
+  );
+}
+
+// ── Preseed Campuses Dialog ──────────────────────────────────────────
+type ParsedRow = {
+  institution_name: string;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  adoption_tracks: string[];
+  adoption_sources: string[];
+  adoption_count_total: number | null;
+  adoption_count_intro: number | null;
+  adoption_count_intermediate: number | null;
+  international: boolean;
+  errors: string[];
+  duplicateOf: string | null; // existing campus id
+};
+
+const COUNTRY_TO_CODE: Record<string, string> = {
+  "united states": "US", "usa": "US", "us": "US", "u.s.": "US", "u.s.a.": "US",
+  "canada": "CA", "ca": "CA",
+  "united kingdom": "GB", "uk": "GB", "gb": "GB", "england": "GB",
+  "australia": "AU", "au": "AU",
+  "ireland": "IE", "ie": "IE",
+};
+
+function normalizeCountryCode(country: string | null): { name: string | null; code: string | null; international: boolean } {
+  if (!country) return { name: null, code: null, international: false };
+  const k = country.trim().toLowerCase();
+  const code = COUNTRY_TO_CODE[k] || (country.trim().length === 2 ? country.trim().toUpperCase() : null);
+  return {
+    name: country.trim(),
+    code,
+    international: code ? code !== "US" : false,
+  };
+}
+
+function slugify(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+}
+
+function parseList(v: any): string[] {
+  if (Array.isArray(v)) return v.map(x => String(x).trim()).filter(Boolean);
+  if (v == null || v === "") return [];
+  return String(v).split(/[;,|]/).map(s => s.trim()).filter(Boolean);
+}
+
+function parsePreseedInput(text: string): { rows: any[]; format: "json" | "csv" | null; parseError: string | null } {
+  const trimmed = text.trim();
+  if (!trimmed) return { rows: [], format: null, parseError: null };
+
+  // Try JSON first
+  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      const arr = Array.isArray(parsed) ? parsed : [parsed];
+      return { rows: arr, format: "json", parseError: null };
+    } catch (e: any) {
+      return { rows: [], format: "json", parseError: `JSON parse error: ${e.message}` };
+    }
+  }
+
+  // CSV
+  const lines = trimmed.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) return { rows: [], format: "csv", parseError: "CSV needs a header row and at least one data row." };
+  const splitCSV = (line: string): string[] => {
+    const out: string[] = [];
+    let cur = "";
+    let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; continue; }
+      if (ch === '"') { inQ = !inQ; continue; }
+      if (ch === "," && !inQ) { out.push(cur); cur = ""; continue; }
+      cur += ch;
+    }
+    out.push(cur);
+    return out.map(s => s.trim());
+  };
+  const headers = splitCSV(lines[0]).map(h => h.toLowerCase().replace(/\s+/g, "_"));
+  const rows = lines.slice(1).map(line => {
+    const vals = splitCSV(line);
+    const obj: any = {};
+    headers.forEach((h, i) => { obj[h] = vals[i] ?? ""; });
+    return obj;
+  });
+  return { rows, format: "csv", parseError: null };
+}
+
+function normalizeRow(raw: any, existing: Campus[]): ParsedRow {
+  const errors: string[] = [];
+  const institution_name = String(raw.institution_name || raw.name || "").trim();
+  const city = (raw.city ? String(raw.city).trim() : null) || null;
+  const stateRaw = raw.state ?? raw.region ?? raw.state_region ?? null;
+  const state = stateRaw ? String(stateRaw).trim() : null;
+  const countryRaw = raw.country ? String(raw.country).trim() : null;
+  const adoption_tracks = parseList(raw.adoption_tracks).map(s => s.toLowerCase());
+  const adoption_sources = parseList(raw.adoption_sources);
+  const toNum = (v: any) => {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const adoption_count_total = toNum(raw.adoption_count_total);
+  const adoption_count_intro = toNum(raw.adoption_count_intro);
+  const adoption_count_intermediate = toNum(raw.adoption_count_intermediate);
+  const { name: country, international } = normalizeCountryCode(countryRaw);
+
+  if (!institution_name) errors.push("missing institution_name");
+  if (!city) errors.push("missing city");
+  if (!state) errors.push("missing state/region");
+  if (!country) errors.push("missing country");
+  if (adoption_tracks.length === 0) errors.push("missing adoption_tracks");
+  if (adoption_sources.length === 0) errors.push("missing adoption_sources");
+  if (adoption_count_total == null) errors.push("missing adoption_count_total");
+
+  // Dedupe lookup
+  const key = `${institution_name.toLowerCase()}|${(city || "").toLowerCase()}|${(country || "").toLowerCase()}`;
+  const dup = existing.find(c => {
+    const ck = `${(c.institution_name || c.name || "").toLowerCase()}|${(c.city || "").toLowerCase()}|${(c.country || "").toLowerCase()}`;
+    return ck === key;
+  });
+
+  return {
+    institution_name,
+    city,
+    state,
+    country,
+    adoption_tracks,
+    adoption_sources,
+    adoption_count_total,
+    adoption_count_intro,
+    adoption_count_intermediate,
+    international,
+    errors,
+    duplicateOf: dup?.id || null,
+  };
+}
+
+function PreseedCampusesDialog({
+  open, onOpenChange, existingCampuses, onImported, onPickSavedView,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  existingCampuses: Campus[];
+  onImported: () => void;
+  onPickSavedView: (view: string) => void;
+}) {
+  const { toast } = useToast();
+  const [text, setText] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [summary, setSummary] = useState<null | { created: number; updated: number; failed: number; skipped: number }>(null);
+
+  const reset = () => { setText(""); setSummary(null); setProgress(null); };
+
+  const onFile = async (file: File) => {
+    const txt = await file.text();
+    setText(txt);
+  };
+
+  const { rows: rawRows, format, parseError } = useMemo(() => parsePreseedInput(text), [text]);
+
+  const parsed = useMemo<ParsedRow[]>(() => {
+    return rawRows.map(r => normalizeRow(r, existingCampuses));
+  }, [rawRows, existingCampuses]);
+
+  const stats = useMemo(() => {
+    const total = parsed.length;
+    const dupes = parsed.filter(p => p.duplicateOf).length;
+    const missingCountry = parsed.filter(p => !p.country).length;
+    const missingTrack = parsed.filter(p => p.adoption_tracks.length === 0).length;
+    const intl = parsed.filter(p => p.international).length;
+    const intro = parsed.filter(p => p.adoption_tracks.includes("intro")).length;
+    const inter = parsed.filter(p => p.adoption_tracks.includes("intermediate")).length;
+    const both = parsed.filter(p => p.adoption_tracks.includes("intro") && p.adoption_tracks.includes("intermediate")).length;
+    const valid = parsed.filter(p => p.errors.length === 0).length;
+    return { total, dupes, missingCountry, missingTrack, intl, intro, inter, both, valid };
+  }, [parsed]);
+
+  const runImport = async () => {
+    const importable = parsed.filter(p => p.errors.length === 0);
+    if (importable.length === 0) {
+      toast({ title: "Nothing to import", description: "Fix validation errors first.", variant: "destructive" });
+      return;
+    }
+    setImporting(true);
+    setProgress({ done: 0, total: importable.length });
+    let created = 0, updated = 0, failed = 0;
+    const skipped = parsed.length - importable.length;
+
+    // Track slugs in this batch to avoid collisions
+    const usedSlugs = new Set<string>(existingCampuses.map(c => c.slug).filter(Boolean) as string[]);
+
+    for (const row of importable) {
+      try {
+        const tracks = Array.from(new Set(row.adoption_tracks));
+        const intro = row.adoption_count_intro ?? (tracks.includes("intro") ? row.adoption_count_total ?? 0 : 0);
+        const inter = row.adoption_count_intermediate ?? (tracks.includes("intermediate") ? row.adoption_count_total ?? 0 : 0);
+        const total = row.adoption_count_total ?? ((intro || 0) + (inter || 0));
+
+        if (row.duplicateOf) {
+          // Update existing campus
+          const existing = existingCampuses.find(c => c.id === row.duplicateOf)!;
+          const mergedTracks = Array.from(new Set([...((existing.adoption_tracks || []) as string[]), ...tracks]));
+          const existingSources = Array.isArray(existing.adoption_sources) ? existing.adoption_sources : [];
+          const mergedSources = Array.from(new Set([...existingSources.map(String), ...row.adoption_sources]));
+          const mergedTotal = Math.max(existing.adoption_count_total || 0, total);
+          const mergedIntro = Math.max(existing.adoption_count_intro || 0, intro || 0);
+          const mergedInter = Math.max(existing.adoption_count_intermediate || 0, inter || 0);
+
+          const { error: upErr } = await (supabase as any)
+            .from("campuses")
+            .update({
+              city: existing.city || row.city,
+              state: existing.state || row.state,
+              country: existing.country || row.country,
+              international: existing.international || row.international,
+              adoption_tracks: mergedTracks,
+              adoption_sources: mergedSources,
+              adoption_count_total: mergedTotal,
+              adoption_count_intro: mergedIntro,
+              adoption_count_intermediate: mergedInter,
+            })
+            .eq("id", existing.id);
+          if (upErr) throw upErr;
+
+          // Upsert intelligence row
+          await (supabase as any).from("campus_intelligence").upsert({
+            campus_id: existing.id,
+            institution_name: existing.institution_name || row.institution_name,
+            city: existing.city || row.city,
+            state: existing.state || row.state,
+            country: existing.country || row.country,
+            international: existing.international || row.international,
+            adoption_tracks: mergedTracks,
+            adoption_sources: mergedSources,
+            adoption_count_total: mergedTotal,
+            adoption_count_intro: mergedIntro,
+            adoption_count_intermediate: mergedInter,
+          }, { onConflict: "campus_id" });
+
+          updated++;
+        } else {
+          // Create new
+          let slug = slugify(`${row.institution_name}-${row.city || ""}`);
+          let suffix = 1;
+          while (usedSlugs.has(slug)) {
+            slug = `${slugify(`${row.institution_name}-${row.city || ""}`)}-${++suffix}`;
+          }
+          usedSlugs.add(slug);
+
+          const { data: inserted, error: insErr } = await (supabase as any)
+            .from("campuses")
+            .insert({
+              name: row.institution_name,
+              institution_name: row.institution_name,
+              slug,
+              timezone: "America/Chicago",
+              domains: [],
+              is_active: false,
+              status: "draft_imported",
+              landing_page_status: "hidden",
+              hipolabs_status: "not_started",
+              ai_enrichment_status: "not_started",
+              outreach_status: "not_started",
+              city: row.city,
+              state: row.state,
+              country: row.country,
+              international: row.international,
+              adoption_tracks: tracks,
+              adoption_sources: row.adoption_sources,
+              adoption_count_total: total,
+              adoption_count_intro: intro,
+              adoption_count_intermediate: inter,
+            })
+            .select("id")
+            .maybeSingle();
+          if (insErr) throw insErr;
+
+          if (inserted?.id) {
+            await (supabase as any).from("campus_intelligence").insert({
+              campus_id: inserted.id,
+              institution_name: row.institution_name,
+              city: row.city,
+              state: row.state,
+              country: row.country,
+              international: row.international,
+              adoption_tracks: tracks,
+              adoption_sources: row.adoption_sources,
+              adoption_count_total: total,
+              adoption_count_intro: intro,
+              adoption_count_intermediate: inter,
+            });
+          }
+          created++;
+        }
+      } catch (e) {
+        failed++;
+        console.error("[preseed] row failed", e);
+      }
+      setProgress(p => p ? { ...p, done: p.done + 1 } : null);
+    }
+
+    setImporting(false);
+    setSummary({ created, updated, failed, skipped });
+    onImported();
+    toast({
+      title: "Preseed complete",
+      description: `${created} created · ${updated} updated · ${failed} failed · ${skipped} skipped`,
+    });
+  };
+
+  const exampleJson = `[
+  {
+    "institution_name": "Example State University",
+    "city": "Springfield",
+    "state": "IL",
+    "country": "United States",
+    "adoption_tracks": ["intro", "intermediate"],
+    "adoption_sources": ["OpenSyllabus"],
+    "adoption_count_total": 12,
+    "adoption_count_intro": 7,
+    "adoption_count_intermediate": 5
+  }
+]`;
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Preseed Campuses</DialogTitle>
+          <DialogDescription>
+            Paste JSON or CSV, validate fields, and bulk-import campuses with default draft status.
+          </DialogDescription>
+        </DialogHeader>
+
+        {summary ? (
+          <div className="space-y-4">
+            <div className="rounded-md border border-emerald-200 bg-emerald-50 p-4">
+              <p className="text-sm font-semibold text-emerald-900">Import complete</p>
+              <div className="grid grid-cols-4 gap-2 mt-3 text-xs">
+                <SummaryStat label="Created" value={summary.created} />
+                <SummaryStat label="Updated" value={summary.updated} />
+                <SummaryStat label="Skipped" value={summary.skipped} />
+                <SummaryStat label="Failed" value={summary.failed} />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => onPickSavedView("needs_hipolabs")}>
+                Open · Needs HIPOLABS
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => onPickSavedView("tier_1")}>
+                Open · Tier 1
+              </Button>
+              <Button size="sm" variant="ghost" onClick={reset}>Import more</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Label htmlFor="preseed-file" className="text-xs cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-300 rounded-md hover:bg-slate-50">
+                  <Upload className="w-3.5 h-3.5" /> Upload CSV/JSON
+                </Label>
+                <input id="preseed-file" type="file" accept=".csv,.json,.txt" className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }} />
+                <Button size="sm" variant="ghost" onClick={() => setText(exampleJson)}>Load JSON example</Button>
+              </div>
+              {format && (
+                <Badge variant="outline" className="text-[10px]">
+                  {format.toUpperCase()} · {rawRows.length} row{rawRows.length === 1 ? "" : "s"}
+                </Badge>
+              )}
+            </div>
+
+            <Textarea
+              rows={10}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder='Paste JSON array or CSV with header row.&#10;&#10;Required fields: institution_name, city, state, country, adoption_tracks, adoption_sources, adoption_count_total&#10;&#10;CSV: use ; or | to separate multi-value fields like adoption_tracks.'
+              className="font-mono text-xs"
+            />
+
+            {parseError && (
+              <div className="rounded-md border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800">
+                {parseError}
+              </div>
+            )}
+
+            {parsed.length > 0 && (
+              <>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <SummaryStat label="Total rows" value={stats.total} />
+                  <SummaryStat label="Valid" value={stats.valid} tone={stats.valid === stats.total ? "good" : "warn"} />
+                  <SummaryStat label="Likely duplicates" value={stats.dupes} tone={stats.dupes > 0 ? "warn" : "neutral"} />
+                  <SummaryStat label="Missing country" value={stats.missingCountry} tone={stats.missingCountry > 0 ? "bad" : "neutral"} />
+                  <SummaryStat label="Missing track" value={stats.missingTrack} tone={stats.missingTrack > 0 ? "bad" : "neutral"} />
+                  <SummaryStat label="International" value={stats.intl} />
+                  <SummaryStat label="Intro" value={stats.intro} />
+                  <SummaryStat label="Intermediate" value={stats.inter} />
+                  <SummaryStat label="Both tracks" value={stats.both} />
+                </div>
+
+                <div className="border border-slate-200 rounded-md overflow-hidden max-h-[280px] overflow-y-auto">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-600 sticky top-0">
+                      <tr>
+                        <th className="text-left px-2 py-1.5">Institution</th>
+                        <th className="text-left px-2 py-1.5">Location</th>
+                        <th className="text-left px-2 py-1.5">Tracks</th>
+                        <th className="text-right px-2 py-1.5">Adoption</th>
+                        <th className="text-left px-2 py-1.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {parsed.slice(0, 100).map((p, i) => (
+                        <tr key={i} className="border-t border-slate-100">
+                          <td className="px-2 py-1.5 font-medium text-slate-900">{p.institution_name || <span className="text-rose-600">—</span>}</td>
+                          <td className="px-2 py-1.5 text-slate-600">
+                            {[p.city, p.state, p.country].filter(Boolean).join(", ") || "—"}
+                          </td>
+                          <td className="px-2 py-1.5 text-slate-700">{p.adoption_tracks.join(", ") || "—"}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{p.adoption_count_total ?? "—"}</td>
+                          <td className="px-2 py-1.5">
+                            {p.errors.length > 0 ? (
+                              <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-800 border-rose-200" title={p.errors.join("; ")}>
+                                {p.errors.length} error{p.errors.length === 1 ? "" : "s"}
+                              </Badge>
+                            ) : p.duplicateOf ? (
+                              <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-800 border-amber-200">duplicate · will update</Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-800 border-emerald-200">new</Badge>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {parsed.length > 100 && (
+                    <p className="text-[10px] text-muted-foreground text-center py-2">Showing first 100 of {parsed.length}.</p>
+                  )}
+                </div>
+              </>
+            )}
+
+            {progress && (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Importing {progress.done}/{progress.total}…
+              </p>
+            )}
+          </div>
+        )}
+
+        <DialogFooter>
+          {!summary && (
+            <>
+              <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={importing}>Cancel</Button>
+              <Button onClick={runImport} disabled={importing || stats.valid === 0}>
+                {importing ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
+                Import {stats.valid > 0 ? `${stats.valid} row${stats.valid === 1 ? "" : "s"}` : ""}
+              </Button>
+            </>
+          )}
+          {summary && <Button onClick={() => onOpenChange(false)}>Close</Button>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SummaryStat({ label, value, tone = "neutral" }: { label: string; value: number; tone?: "good" | "warn" | "bad" | "neutral" }) {
+  const toneCls =
+    tone === "good" ? "border-emerald-200 bg-emerald-50 text-emerald-900" :
+    tone === "warn" ? "border-amber-200 bg-amber-50 text-amber-900" :
+    tone === "bad" ? "border-rose-200 bg-rose-50 text-rose-900" :
+    "border-slate-200 bg-white text-slate-900";
+  return (
+    <div className={`rounded-md border p-2 ${toneCls}`}>
+      <div className="text-[10px] uppercase tracking-wide opacity-70">{label}</div>
+      <div className="text-lg font-semibold tabular-nums">{value}</div>
     </div>
   );
 }
