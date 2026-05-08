@@ -143,7 +143,7 @@ export default function RedditSearchPlanner() {
         if (!hay.includes(search.toLowerCase())) return false;
       }
       return true;
-    }).sort((a, b) => (b.priority_score(a as any) || 0) - (a.priority_score(b as any) || 0));
+    }).sort((a, b) => (a.institution_name || a.name || "").localeCompare(b.institution_name || b.name || ""));
   }, [campuses, tier, marketPri, country, adoption, search]);
 
   const allFilteredIds = useMemo(() => filtered.map(c => c.id), [filtered]);
