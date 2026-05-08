@@ -725,12 +725,31 @@ function OppDetailDialog({
   const { toast } = useToast();
   const [notes, setNotes] = useState(opp?.notes || "");
   const [draft, setDraft] = useState(opp?.ai_response_draft || "");
+  const [replyNotes, setReplyNotes] = useState(opp?.reply_notes || "");
+  const [replyStatus, setReplyStatus] = useState<ReplyStatus>((opp?.reply_status as ReplyStatus) || "not_started");
   const [savingNotes, setSavingNotes] = useState(false);
+  const [draftBusy, setDraftBusy] = useState(false);
 
   useEffect(() => {
     setNotes(opp?.notes || "");
     setDraft(opp?.ai_response_draft || "");
+    setReplyNotes(opp?.reply_notes || "");
+    setReplyStatus((opp?.reply_status as ReplyStatus) || "not_started");
   }, [opp?.id]);
+
+  const updateReply = async (patch: Record<string, any>) => {
+    if (!opp) return;
+    const { error } = await (supabase as any).from("reddit_opportunities")
+      .update(patch).eq("id", opp.id);
+    if (error) { toast({ title: "Save failed", description: error.message, variant: "destructive" }); return false; }
+    onChanged();
+    return true;
+  };
+
+  const setReplyStatusAndSave = async (s: ReplyStatus, extra: Record<string, any> = {}) => {
+    setReplyStatus(s);
+    await updateReply({ reply_status: s, ...extra });
+  };
 
   if (!opp) return null;
   const link = post?.permalink
