@@ -1974,3 +1974,129 @@ function BatchPricingDialog({
     </Dialog>
   );
 }
+
+// ── Outreach Panel ───────────────────────────────────────────────────
+function OutreachPanel({ campus, onChanged }: { campus: Campus; onChanged: () => void }) {
+  const { toast } = useToast();
+  const [draft, setDraft] = useState({
+    outreach_status: campus.outreach_status || "not_started",
+    best_contact_type: campus.best_contact_type || "unknown",
+    warm_connection_notes: campus.warm_connection_notes || "",
+    outreach_notes: campus.outreach_notes || "",
+    next_action: campus.next_action || "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [logging, setLogging] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    const { error } = await (supabase as any).from("campuses").update({
+      outreach_status: draft.outreach_status,
+      best_contact_type: draft.best_contact_type,
+      warm_connection_notes: draft.warm_connection_notes || null,
+      outreach_notes: draft.outreach_notes || null,
+      next_action: draft.next_action || null,
+    }).eq("id", campus.id);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    onChanged();
+    toast({ title: "Outreach saved" });
+  };
+
+  const logOutreach = async () => {
+    setLogging(true);
+    const { error } = await (supabase as any).from("campuses")
+      .update({ last_outreach_at: new Date().toISOString() })
+      .eq("id", campus.id);
+    setLogging(false);
+    if (error) {
+      toast({ title: "Failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    onChanged();
+    toast({ title: "Logged outreach as today" });
+  };
+
+  return (
+    <Card className="border-slate-200">
+      <CardContent className="p-4 space-y-4">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Outreach Readiness</h3>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Tracking only — full outreach automation lives elsewhere.
+            </p>
+          </div>
+          <div className="text-right text-[11px] text-muted-foreground">
+            <div>Last outreach</div>
+            <div className="text-slate-700 font-medium">
+              {campus.last_outreach_at
+                ? new Date(campus.last_outreach_at).toLocaleDateString()
+                : "Never"}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label className="text-[11px]">Outreach status</Label>
+            <Select value={draft.outreach_status}
+              onValueChange={(v) => setDraft(d => ({ ...d, outreach_status: v }))}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {OUTREACH_STATUSES.map(s => (
+                  <SelectItem key={s} value={s}>{OUTREACH_LABEL[s]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-[11px]">Best contact type</Label>
+            <Select value={draft.best_contact_type}
+              onValueChange={(v) => setDraft(d => ({ ...d, best_contact_type: v }))}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {CONTACT_TYPES.map(s => (<SelectItem key={s} value={s}>{s}</SelectItem>))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div>
+          <Label className="text-[11px]">Warm connection notes</Label>
+          <Textarea rows={2} value={draft.warm_connection_notes}
+            placeholder="Who do we know on campus? Mutuals, referrals, prior students…"
+            onChange={(e) => setDraft(d => ({ ...d, warm_connection_notes: e.target.value }))} />
+        </div>
+
+        <div>
+          <Label className="text-[11px]">Outreach notes</Label>
+          <Textarea rows={3} value={draft.outreach_notes}
+            placeholder="What's been tried, what worked, what didn't…"
+            onChange={(e) => setDraft(d => ({ ...d, outreach_notes: e.target.value }))} />
+        </div>
+
+        <div>
+          <Label className="text-[11px]">Next action</Label>
+          <Input className="h-9 text-xs" value={draft.next_action}
+            placeholder="e.g. Email Prof Smith re: ACCY 303 syllabus"
+            onChange={(e) => setDraft(d => ({ ...d, next_action: e.target.value }))} />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={save} disabled={saving}>
+            {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
+            Save outreach
+          </Button>
+          <Button size="sm" variant="outline" onClick={logOutreach} disabled={logging}>
+            {logging ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
+            Log outreach today
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
