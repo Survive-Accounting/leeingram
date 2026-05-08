@@ -322,28 +322,62 @@ function OpportunitiesInbox({
     }
   };
 
-  const runTriage = async () => {
+  const runTriage = async (
+    mode: "visible_unreviewed" | "all_unreviewed" | "by_job",
+    extra?: { search_job_ids?: string[] },
+  ) => {
     setTriaging(true);
     try {
-      const ids = filtered
-        .filter(o => !o.ai_summary)
-        .slice(0, 25)
-        .map(o => o.reddit_post_id);
-      if (!ids.length) {
-        toast({ title: "Nothing to triage", description: "All visible opportunities already have AI summaries." });
-        return;
+      let body: any = { limit: 50 };
+      if (mode === "visible_unreviewed") {
+        const ids = filtered.filter(o => !o.ai_summary).slice(0, 50).map(o => o.reddit_post_id);
+        if (!ids.length) {
+          toast({ title: "Nothing to triage", description: "All visible opportunities already have AI summaries." });
+          setTriaging(false);
+          return;
+        }
+        body = { reddit_post_ids: ids };
+      } else if (mode === "by_job") {
+        const jobIds = extra?.search_job_ids || [];
+        if (!jobIds.length) {
+          toast({ title: "Pick at least one job" });
+          setTriaging(false);
+          return;
+        }
+        body = { search_job_ids: jobIds, limit: 100 };
       }
-      const { data, error } = await supabase.functions.invoke("reddit-ai-triage", {
-        body: { reddit_post_ids: ids },
-      });
+      // mode === "all_unreviewed" → empty body ⇒ runner picks unreviewed
+      const { data, error } = await supabase.functions.invoke("reddit-ai-triage", { body });
       if (error) throw error;
-      toast({ title: "Triage complete", description: `Processed ${(data as any)?.processed || 0} of ${ids.length} posts.` });
+      const processed = (data as any)?.processed || 0;
+      toast({
+        title: processed ? "Triage complete" : "Nothing triaged",
+        description: `Processed ${processed} post(s).`,
+      });
       onChanged();
     } catch (e: any) {
       toast({ title: "Triage failed", description: e.message || "Unknown error", variant: "destructive" });
     } finally {
       setTriaging(false);
     }
+  };
+
+  const openByJob = async () => {
+    setSelectedJobIds(new Set());
+    setByJobOpen(true);
+    const { data } = await (supabase as any)
+      .from("reddit_search_jobs")
+      .select("id, search_query, subreddit, provider, imported_count, completed_at, status")
+      .gt("imported_count", 0)
+      .order("completed_at", { ascending: false })
+      .limit(100);
+    setJobOptions(
+      ((data || []) as any[]).map(j => ({
+        id: j.id,
+        imported: j.imported_count || 0,
+        label: `${j.provider} · ${j.search_query}${j.subreddit ? ` · r/${j.subreddit}` : ""}`,
+      })),
+    );
   };
 
 
