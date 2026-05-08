@@ -472,7 +472,8 @@ function OverviewCards({
     return {
       primary: [
         { key: "all", label: "Total campuses", value: total, icon: Building2, tone: "text-slate-700" },
-        { key: "needs_hipolabs", label: "Needs HIPOLABS", value: needsHipolabs, icon: Globe, tone: "text-blue-600" },
+        { key: "hipolabs_not_run", label: "HIPOLABS not run", value: hipolabsNotRun, icon: Globe, tone: "text-blue-600" },
+        { key: "missing_domain", label: "Missing domain", value: missingDomain, icon: AlertTriangle, tone: "text-amber-600" },
         { key: "needs_ai", label: "Needs AI", value: needsEnrichment, icon: Sparkles, tone: "text-violet-600" },
         { key: "missing_courses", label: "Missing courses", value: missingCourses, icon: ShieldCheck, tone: "text-rose-600" },
         { key: "missing_pricing", label: "Missing pricing", value: missingPricing, icon: DollarSign, tone: "text-rose-600" },
