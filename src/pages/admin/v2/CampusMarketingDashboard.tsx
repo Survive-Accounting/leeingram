@@ -589,6 +589,40 @@ function FiltersBar({
             { value: "paused", label: "Paused" },
             { value: "not_started", label: "Not started" },
           ]} />
+        <FilterSelect label="Priority tier" value={filters.priorityTier} onChange={(v) => update("priorityTier", v)}
+          options={[
+            { value: "all", label: "Any tier" },
+            { value: "tier_1", label: "Tier 1" },
+            { value: "tier_2", label: "Tier 2" },
+            { value: "tier_3", label: "Tier 3" },
+            { value: "tier_4", label: "Tier 4" },
+          ]} />
+        <FilterSelect label="Adoption track" value={filters.adoptionTrack} onChange={(v) => update("adoptionTrack", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "intro", label: "Intro only" },
+            { value: "intermediate", label: "Intermediate only" },
+            { value: "both", label: "Both tracks" },
+            { value: "none", label: "No tracks" },
+          ]} />
+        <FilterSelect label="Region" value={filters.intl} onChange={(v) => update("intl", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "us", label: "US only" },
+            { value: "international", label: "International" },
+          ]} />
+        <FilterSelect label="Institution" value={filters.institutionType} onChange={(v) => update("institutionType", v)}
+          options={[
+            { value: "all", label: "Any" },
+            ...INSTITUTION_TYPES.map(t => ({ value: t, label: t.replace("_", " ") })),
+          ]} />
+        <FilterSelect label="Sort by" value={filters.sortBy} onChange={(v) => update("sortBy", v)}
+          options={[
+            { value: "updated", label: "Updated (newest)" },
+            { value: "priority", label: "Priority score" },
+            { value: "name", label: "Name (A→Z)" },
+            { value: "adoption_total", label: "Adoption total" },
+          ]} />
       </div>
     </div>
   );
