@@ -35,13 +35,24 @@ type CampusStatus =
   | "hidden"
   | "rejected";
 
+interface HipolabsMatch {
+  name: string;
+  country?: string;
+  "state-province"?: string | null;
+  domains?: string[];
+  web_pages?: string[];
+  alpha_two_code?: string;
+}
+
 interface Campus {
   id: string;
   name: string;
+  short_name: string | null;
   auto_name: string | null;
   slug: string;
   domains: string[];
   email_domain: string | null;
+  website_url: string | null;
   mascot: string | null;
   cheer: string | null;
   mascot_cheer: string | null;
@@ -53,6 +64,8 @@ interface Campus {
   is_active: boolean;
   confidence_score: number | null;
   enriched_at: string | null;
+  hipolabs_status: string | null;
+  hipolabs_raw_json: any;
   semester_start: string | null;
   semester_end: string | null;
   updated_at: string;
