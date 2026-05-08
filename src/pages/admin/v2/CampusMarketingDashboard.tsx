@@ -1219,6 +1219,7 @@ export default function CampusMarketingDashboard() {
                       <TableHead>Short / auto</TableHead>
                       <TableHead>Domain</TableHead>
                       <TableHead>HIPOLABS</TableHead>
+                      <TableHead>AI</TableHead>
                       <TableHead>Mascot</TableHead>
                       <TableHead>Colors</TableHead>
                       <TableHead className="text-center">Courses</TableHead>
