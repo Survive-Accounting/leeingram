@@ -1683,6 +1683,7 @@ export default function CampusMarketingDashboard() {
   const { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ, signalsQ } = useCampusData();
   const [batchPriceOpen, setBatchPriceOpen] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selected, setSelected] = useState<Campus | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchRunning, setBatchRunning] = useState(false);
