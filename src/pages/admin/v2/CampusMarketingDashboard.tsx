@@ -408,13 +408,15 @@ function useCampusData() {
 
 // ── Overview Cards ────────────────────────────────────────────────────
 function OverviewCards({
-  campuses, campusCourses, pricing,
+  campuses, campusCourses, pricing, onPick,
 }: {
   campuses: Campus[];
   campusCourses: CampusCourseRow[];
   pricing: PricingRow[];
+  onPick?: (view: string) => void;
 }) {
-  const stats = useMemo(() => {
+  const [showMore, setShowMore] = useState(false);
+  const { primary, more } = useMemo(() => {
     const ccByCampus = new Map<string, CampusCourseRow[]>();
     campusCourses.forEach(cc => {
       const arr = ccByCampus.get(cc.campus_id) || [];
@@ -450,33 +452,148 @@ function OverviewCards({
       return list.filter(x => x.is_active).length === 0;
     }).length;
 
-    return [
-      { label: "Total campuses", value: total, icon: Building2, tone: "text-slate-700" },
-      { label: "Needs HIPOLABS lookup", value: needsHipolabs, icon: Globe, tone: "text-blue-600" },
-      { label: "Needs AI enrichment", value: needsEnrichment, icon: Sparkles, tone: "text-violet-600" },
-      { label: "Needs review", value: needsReview, icon: AlertTriangle, tone: "text-amber-600" },
-      { label: "Approved but hidden", value: approvedHidden, icon: EyeOff, tone: "text-slate-600" },
-      { label: "Live campuses", value: live, icon: Radio, tone: "text-emerald-600" },
-      { label: "Missing course codes", value: missingCourses, icon: ShieldCheck, tone: "text-rose-600" },
-      { label: "Missing pricing", value: missingPricing, icon: DollarSign, tone: "text-rose-600" },
-    ];
+    return {
+      primary: [
+        { key: "all", label: "Total campuses", value: total, icon: Building2, tone: "text-slate-700" },
+        { key: "needs_hipolabs", label: "Needs HIPOLABS", value: needsHipolabs, icon: Globe, tone: "text-blue-600" },
+        { key: "needs_ai", label: "Needs AI", value: needsEnrichment, icon: Sparkles, tone: "text-violet-600" },
+        { key: "missing_courses", label: "Missing courses", value: missingCourses, icon: ShieldCheck, tone: "text-rose-600" },
+        { key: "missing_pricing", label: "Missing pricing", value: missingPricing, icon: DollarSign, tone: "text-rose-600" },
+        { key: "approved_hidden", label: "Ready to publish", value: approvedHidden, icon: EyeOff, tone: "text-emerald-600" },
+      ],
+      more: [
+        { key: "ready_for_review", label: "Needs review", value: needsReview, icon: AlertTriangle, tone: "text-amber-600" },
+        { key: "live", label: "Live campuses", value: live, icon: Radio, tone: "text-emerald-600" },
+      ],
+    };
   }, [campuses, campusCourses, pricing]);
 
+  const renderCard = (s: { key: string; label: string; value: number; icon: any; tone: string }) => (
+    <button
+      key={s.key}
+      onClick={() => onPick?.(s.key)}
+      className="text-left bg-white border border-slate-200 rounded-lg p-4 hover:border-slate-400 hover:shadow-sm transition-all"
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
+          <p className="text-2xl font-semibold mt-1">{s.value}</p>
+        </div>
+        <s.icon className={`w-4 h-4 ${s.tone}`} />
+      </div>
+    </button>
+  );
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-      {stats.map(s => (
-        <Card key={s.label} className="border-slate-200">
-          <CardContent className="p-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
-                <p className="text-2xl font-semibold mt-1">{s.value}</p>
-              </div>
-              <s.icon className={`w-4 h-4 ${s.tone}`} />
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {primary.map(renderCard)}
+      </div>
+      <div>
+        <button
+          onClick={() => setShowMore(v => !v)}
+          className="text-xs text-muted-foreground hover:text-slate-900 transition-colors"
+        >
+          {showMore ? "− Hide more metrics" : "+ More metrics"}
+        </button>
+        {showMore && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-2">
+            {more.map(renderCard)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Saved view pills ──────────────────────────────────────────────────
+const SAVED_VIEWS: Array<{ key: string; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "needs_hipolabs", label: "Needs HIPOLABS" },
+  { key: "needs_ai", label: "Needs AI" },
+  { key: "missing_courses", label: "Missing Courses" },
+  { key: "missing_pricing", label: "Missing Pricing" },
+  { key: "ready_for_review", label: "Ready for Review" },
+  { key: "approved_hidden", label: "Approved Hidden" },
+  { key: "live", label: "Live" },
+  { key: "tier_1", label: "Tier 1" },
+  { key: "international", label: "International" },
+];
+
+function applySavedView(view: string): Filters {
+  const base = { ...DEFAULT_FILTERS };
+  switch (view) {
+    case "needs_hipolabs": base.missing = "missing_domain"; break;
+    case "needs_ai": base.enrichment = "not_enriched"; break;
+    case "missing_courses": base.missing = "missing_courses"; break;
+    case "missing_pricing": base.missing = "missing_pricing"; break;
+    case "ready_for_review": base.status = "needs_review"; break;
+    case "approved_hidden": base.approved = "approved"; base.visibility = "hidden"; break;
+    case "live": base.visibility = "live"; break;
+    case "tier_1": base.priorityTier = "tier_1"; break;
+    case "international": base.intl = "international"; break;
+  }
+  return base;
+}
+
+function detectActiveView(f: Filters): string {
+  // Only treat as a saved view if it matches that preset exactly (ignoring search/sort).
+  for (const v of SAVED_VIEWS) {
+    const preset = applySavedView(v.key);
+    const keys: (keyof Filters)[] = [
+      "status", "enrichment", "pricingTier", "missing", "approved", "visibility",
+      "courseCode", "outreach", "priorityTier", "adoptionTrack", "intl", "institutionType",
+    ];
+    if (keys.every(k => preset[k] === f[k])) return v.key;
+  }
+  return "";
+}
+
+function SavedViewPills({
+  filters, setFilters, onAdvancedToggle, advancedOpen, resultCount,
+}: {
+  filters: Filters;
+  setFilters: (f: Filters) => void;
+  onAdvancedToggle: () => void;
+  advancedOpen: boolean;
+  resultCount: number;
+}) {
+  const active = detectActiveView(filters);
+  return (
+    <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by name, slug, domain, mascot…"
+            className="pl-8 h-9"
+            value={filters.search}
+            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+          />
+        </div>
+        <span className="text-xs text-muted-foreground tabular-nums">{resultCount} results</span>
+        <Button variant="outline" size="sm" onClick={onAdvancedToggle}>
+          {advancedOpen ? "Hide" : "Advanced"} filters
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {SAVED_VIEWS.map(v => {
+          const isActive = active === v.key || (v.key === "all" && !active && !filters.search);
+          return (
+            <button
+              key={v.key}
+              onClick={() => setFilters({ ...applySavedView(v.key), search: filters.search, sortBy: filters.sortBy })}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                isActive
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
+              }`}
+            >
+              {v.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
