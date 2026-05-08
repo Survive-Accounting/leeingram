@@ -1454,7 +1454,7 @@ export type Database = {
           {
             foreignKeyName: "campus_intelligence_campus_id_fkey"
             columns: ["campus_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "campuses"
             referencedColumns: ["id"]
           },
