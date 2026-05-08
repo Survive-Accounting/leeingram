@@ -1718,15 +1718,6 @@ export default function CampusMarketingDashboard() {
       toast({ title: "Lookup failed", description: e.message, variant: "destructive" });
     } finally {
       setRowRunning(null);
-  const runRowLookup = async (id: string) => {
-    setRowRunning(id);
-    try {
-      await invokeHipolabs({ campus_id: id });
-      toast({ title: "HIPOLABS lookup complete" });
-    } catch (e: any) {
-      toast({ title: "Lookup failed", description: e.message, variant: "destructive" });
-    } finally {
-      setRowRunning(null);
       qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
     }
   };
