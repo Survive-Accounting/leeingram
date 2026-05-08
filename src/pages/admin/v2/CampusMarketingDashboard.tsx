@@ -947,13 +947,16 @@ function CampusDetailDrawer({
             )}
           </TabsContent>
 
-          <TabsContent value="approval" className="space-y-4 mt-4">
-            <div className="flex items-center gap-2">
-              <a href={previewUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
-                <ExternalLink className="w-3 h-3" /> Preview landing page
-              </a>
-            </div>
+          <TabsContent value="approval" className="space-y-5 mt-4">
+            <PublishingPanel
+              campus={campus}
+              priceRows={priceRows}
+              courseRows={courseRows}
+              previewUrl={previewUrl}
+              publicUrl={publicUrl}
+              onSetLandingStatus={setLandingStatus}
+              saving={saving}
+            />
 
             <div>
               <label className="text-[11px] uppercase tracking-wide text-muted-foreground block mb-1">
@@ -963,22 +966,19 @@ function CampusDetailDrawer({
                 placeholder="Why are you approving / hiding / rejecting?" rows={3} />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" size="sm" disabled={saving}
-                onClick={() => setStatus("needs_review")}>Mark needs review</Button>
-              <Button variant="outline" size="sm" disabled={saving}
-                onClick={() => setStatus("ai_enriched")}>Mark AI enriched</Button>
-              <Button size="sm" disabled={saving}
-                onClick={() => setStatus("approved", { is_active: false })}
-                className="bg-emerald-600 hover:bg-emerald-700">Approve (hidden)</Button>
-              <Button size="sm" disabled={saving}
-                onClick={() => setStatus("live", { is_active: true })}
-                className="bg-emerald-700 hover:bg-emerald-800">Approve & go live</Button>
-              <Button variant="outline" size="sm" disabled={saving}
-                onClick={() => setStatus("hidden", { is_active: false })}>Hide</Button>
-              <Button variant="outline" size="sm" disabled={saving}
-                onClick={() => setStatus("rejected", { is_active: false })}
-                className="text-rose-600 border-rose-200 hover:bg-rose-50">Reject</Button>
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">
+                Pipeline status (separate from landing publish state)
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <Button variant="outline" size="sm" disabled={saving}
+                  onClick={() => setStatus("needs_review")}>Needs review</Button>
+                <Button variant="outline" size="sm" disabled={saving}
+                  onClick={() => setStatus("ai_enriched")}>AI enriched</Button>
+                <Button variant="outline" size="sm" disabled={saving}
+                  onClick={() => setStatus("rejected", { is_active: false })}
+                  className="text-rose-600 border-rose-200 hover:bg-rose-50">Reject</Button>
+              </div>
             </div>
           </TabsContent>
         </Tabs>
