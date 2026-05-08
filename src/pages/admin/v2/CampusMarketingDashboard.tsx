@@ -1459,6 +1459,7 @@ function CampusDetailDrawer({
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [quickRunning, setQuickRunning] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("summary");
 
   if (!campus) return null;
 
@@ -1626,7 +1627,7 @@ function CampusDetailDrawer({
   if (!campus.priority_score) missingFields.push("priority_score");
   if (!campus.institution_type) missingFields.push("institution_type");
 
-  const [activeTab, setActiveTab] = useState("summary");
+
 
   // Action rail items
   const railActions: Array<{ key: string; label: string; icon: any; tone: string; onClick: () => void; running?: boolean; disabled?: boolean }> = [
