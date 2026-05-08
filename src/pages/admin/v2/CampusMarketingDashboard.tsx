@@ -704,6 +704,7 @@ function FiltersBar({
             { value: "missing_pricing", label: "Missing pricing" },
             { value: "missing_brand", label: "Missing brand" },
             { value: "missing_domain", label: "Missing domain" },
+            { value: "hipolabs_not_run", label: "HIPOLABS not run" },
           ]} />
         <FilterSelect label="Approval" value={filters.approved} onChange={(v) => update("approved", v)}
           options={[
