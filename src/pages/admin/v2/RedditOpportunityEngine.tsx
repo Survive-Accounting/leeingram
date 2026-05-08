@@ -20,8 +20,13 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   ArrowLeft, ExternalLink, Plus, Radio, Search, Calendar, Eye,
   CheckCircle2, MessageSquare, Archive, Ban, FilePlus2, Loader2, Sparkles,
+  MoreHorizontal, Copy, Bookmark, ListPlus,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────
@@ -172,13 +177,15 @@ export default function RedditOpportunityEngine() {
           </div>
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <Stat label="Active sources" value={sources.filter(s => s.is_active).length} />
-          <Stat label="Posts ingested" value={posts.length} />
-          <Stat label="New opps" value={opps.filter(o => o.status === "new").length} />
-          <Stat label="Saved" value={opps.filter(o => o.status === "saved").length} />
-          <Stat label="Make content" value={opps.filter(o => o.status === "make_content").length} />
+        {/* Review summary */}
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+          <Stat label="New" value={opps.filter(o => o.status === "new").length} />
+          <Stat label="CEQ candidates" value={opps.filter(o => o.opportunity_type === "ceq_candidate" && o.status !== "archived").length} />
+          <Stat label="Free explainers" value={opps.filter(o => o.opportunity_type === "free_explainer_candidate" && o.status !== "archived").length} />
+          <Stat label="Reply candidates" value={opps.filter(o => o.opportunity_type === "reddit_reply_candidate" && o.status !== "archived").length} />
+          <Stat label="Campus signals" value={opps.filter(o => o.opportunity_type === "campus_signal" && o.status !== "archived").length} />
+          <Stat label="High score (60+)" value={opps.filter(o => (o.opportunity_score || 0) >= 60 && o.status !== "archived").length} />
+          <Stat label="Reviewed today" value={opps.filter(o => o.reviewed_at && new Date(o.reviewed_at).toDateString() === new Date().toDateString()).length} />
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
@@ -277,6 +284,27 @@ function OpportunitiesInbox({
     } else {
       toast({ title: `Marked ${STATUS_LABEL[status]}` });
       onChanged();
+    }
+  };
+
+  const addToCeqQueue = async (id: string) => {
+    const { error } = await (supabase as any).from("reddit_opportunities")
+      .update({
+        opportunity_type: "ceq_candidate",
+        status: "make_content",
+        reviewed_at: new Date().toISOString(),
+      }).eq("id", id);
+    if (error) toast({ title: "Failed", description: error.message, variant: "destructive" });
+    else { toast({ title: "Added to CEQ queue" }); onChanged(); }
+  };
+
+  const copyDraft = async (text: string | null) => {
+    if (!text) { toast({ title: "No draft yet", description: "Run AI Triage to generate a draft." }); return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: "Draft copied to clipboard" });
+    } catch {
+      toast({ title: "Copy failed", variant: "destructive" });
     }
   };
 
@@ -383,12 +411,13 @@ function OpportunitiesInbox({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Title</TableHead>
+                  <TableHead className="text-center w-14">Score</TableHead>
+                  <TableHead className="w-32">Type</TableHead>
+                  <TableHead>Reddit post</TableHead>
                   <TableHead>Subreddit</TableHead>
                   <TableHead>Match</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead className="text-center">Score</TableHead>
-                  <TableHead>Created</TableHead>
+                  <TableHead className="whitespace-nowrap">Age</TableHead>
+                  <TableHead className="text-center">Comments</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -399,31 +428,53 @@ function OpportunitiesInbox({
                   const camp = o.campus_id ? campusById.get(o.campus_id) : null;
                   const course = o.course_id ? courseById.get(o.course_id) : null;
                   const chap = o.chapter_id ? chapterById.get(o.chapter_id) : null;
+                  const link = post?.permalink
+                    ? (post.permalink.startsWith("http") ? post.permalink : `https://reddit.com${post.permalink}`)
+                    : post?.url || null;
+                  const created = post?.created_utc || o.created_at;
+                  const ageDays = Math.floor((Date.now() - new Date(created).getTime()) / 86400000);
                   return (
                     <TableRow key={o.id} className="align-top">
-                      <TableCell className="max-w-[320px]">
+                      <TableCell className="text-center">
+                        <span className={`inline-flex items-center justify-center min-w-[32px] h-7 rounded font-mono text-xs font-bold ${
+                          o.opportunity_score >= 60 ? "bg-emerald-100 text-emerald-800"
+                          : o.opportunity_score >= 30 ? "bg-amber-100 text-amber-800"
+                          : "bg-slate-100 text-slate-600"
+                        }`}>
+                          {o.opportunity_score}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-[10px]">{OPP_LABEL[o.opportunity_type]}</Badge>
+                      </TableCell>
+                      <TableCell className="max-w-[360px]">
                         <button className="text-left text-sm font-medium text-slate-900 hover:text-sky-700 line-clamp-2"
                           onClick={() => setDrawer(o)}>
                           {post?.title || "(no title)"}
                         </button>
+                        {(o.ai_summary || o.recommended_action) && (
+                          <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
+                            {o.recommended_action || (o.ai_summary?.split("\n")[0]?.replace(/\*\*/g, ""))}
+                          </div>
+                        )}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">r/{post?.subreddit}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        r/{post?.subreddit}
+                      </TableCell>
                       <TableCell className="text-xs">
                         <div className="space-y-0.5">
                           {camp && <div className="text-slate-700">{camp.institution_name || camp.name}</div>}
                           {course && <div className="text-muted-foreground">{course.code || course.name}</div>}
                           {chap && <div className="text-muted-foreground">Ch {chap.chapter_number}</div>}
-                          {!camp && !course && !chap && <span className="text-muted-foreground">—</span>}
+                          {post?.matched_topic && <div className="text-muted-foreground">{post.matched_topic}</div>}
+                          {!camp && !course && !chap && !post?.matched_topic && <span className="text-muted-foreground">—</span>}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-[10px]">{OPP_LABEL[o.opportunity_type]}</Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <span className="font-mono text-xs font-semibold">{o.opportunity_score}</span>
-                      </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(o.created_at).toLocaleDateString()}
+                        {ageDays === 0 ? "today" : `${ageDays}d`}
+                      </TableCell>
+                      <TableCell className="text-center text-xs text-muted-foreground">
+                        {post?.comment_count ?? 0}
                       </TableCell>
                       <TableCell>
                         <Badge className={`text-[10px] border ${STATUS_TONE[o.status]}`}>
@@ -432,15 +483,46 @@ function OpportunitiesInbox({
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {post?.permalink && (
-                            <Button size="sm" variant="ghost" className="h-7 px-2"
-                              onClick={() => window.open(post.permalink!.startsWith("http") ? post.permalink! : `https://reddit.com${post.permalink}`, "_blank")}>
-                              <ExternalLink className="w-3 h-3" />
+                          {link && (
+                            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Open on Reddit"
+                              onClick={() => window.open(link, "_blank")}>
+                              <ExternalLink className="w-3.5 h-3.5" />
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setDrawer(o)}>
-                            <Eye className="w-3 h-3" />
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="View detail" onClick={() => setDrawer(o)}>
+                            <Eye className="w-3.5 h-3.5" />
                           </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Actions">
+                                <MoreHorizontal className="w-3.5 h-3.5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "saved")}>
+                                <Bookmark className="w-3.5 h-3.5 mr-2" />Save for later
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "make_content")}>
+                                <FilePlus2 className="w-3.5 h-3.5 mr-2" />Make content
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => addToCeqQueue(o.id)}>
+                                <ListPlus className="w-3.5 h-3.5 mr-2" />Add to CEQ queue
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => copyDraft(o.ai_response_draft)}>
+                                <Copy className="w-3.5 h-3.5 mr-2" />Copy draft reply
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "responded")}>
+                                <MessageSquare className="w-3.5 h-3.5 mr-2" />Mark responded
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "ignored")}>
+                                <Ban className="w-3.5 h-3.5 mr-2" />Ignore
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setStatus(o.id, "archived")}>
+                                <Archive className="w-3.5 h-3.5 mr-2" />Archive
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -453,35 +535,81 @@ function OpportunitiesInbox({
       </CardContent>
 
       <OppDetailDialog
-        opp={drawer} post={drawer ? postById.get(drawer.reddit_post_id) ?? null : null}
+        opp={drawer}
+        post={drawer ? postById.get(drawer.reddit_post_id) ?? null : null}
+        campus={drawer?.campus_id ? campusById.get(drawer.campus_id) ?? null : null}
+        course={drawer?.course_id ? courseById.get(drawer.course_id) ?? null : null}
+        chapter={drawer?.chapter_id ? chapterById.get(drawer.chapter_id) ?? null : null}
         onClose={() => setDrawer(null)}
         onStatus={(s) => drawer && setStatus(drawer.id, s).then(() => setDrawer(null))}
+        onAddToCeq={() => drawer && addToCeqQueue(drawer.id).then(() => setDrawer(null))}
+        onCopyDraft={() => drawer && copyDraft(drawer.ai_response_draft)}
+        onChanged={onChanged}
       />
     </Card>
   );
 }
 
 function OppDetailDialog({
-  opp, post, onClose, onStatus,
+  opp, post, campus, course, chapter, onClose, onStatus, onAddToCeq, onCopyDraft, onChanged,
 }: {
   opp: RedditOpportunity | null;
   post: RedditPost | null;
+  campus: CampusLite | null;
+  course: CourseLite | null;
+  chapter: ChapterLite | null;
   onClose: () => void;
   onStatus: (s: OppStatus) => void;
+  onAddToCeq: () => void;
+  onCopyDraft: () => void;
+  onChanged: () => void;
 }) {
+  const { toast } = useToast();
+  const [notes, setNotes] = useState(opp?.notes || "");
+  const [draft, setDraft] = useState(opp?.ai_response_draft || "");
+  const [savingNotes, setSavingNotes] = useState(false);
+
+  useEffect(() => {
+    setNotes(opp?.notes || "");
+    setDraft(opp?.ai_response_draft || "");
+  }, [opp?.id]);
+
   if (!opp) return null;
   const link = post?.permalink
     ? (post.permalink.startsWith("http") ? post.permalink : `https://reddit.com${post.permalink}`)
     : post?.url || null;
+  const created = post?.created_utc || opp.created_at;
+  const matchedKw = Array.isArray(post?.matched_keywords) ? post!.matched_keywords as any[] : [];
+  const assetMatch = opp.ai_summary?.match(/\*\*Asset idea:\*\*\s*([^\n]+)/i);
+  const suggestedAsset = assetMatch?.[1]?.trim() || null;
+
+  const saveNotes = async () => {
+    setSavingNotes(true);
+    const { error } = await (supabase as any).from("reddit_opportunities")
+      .update({ notes }).eq("id", opp.id);
+    setSavingNotes(false);
+    if (error) toast({ title: "Save failed", description: error.message, variant: "destructive" });
+    else { toast({ title: "Notes saved" }); onChanged(); }
+  };
+
+  const saveDraftEdit = async () => {
+    const { error } = await (supabase as any).from("reddit_opportunities")
+      .update({ ai_response_draft: draft }).eq("id", opp.id);
+    if (error) toast({ title: "Save failed", description: error.message, variant: "destructive" });
+    else { toast({ title: "Draft updated" }); onChanged(); }
+  };
+
   return (
     <Dialog open={!!opp} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-base">{post?.title || "(untitled post)"}</DialogTitle>
+          <DialogTitle className="text-base pr-8">{post?.title || "(untitled post)"}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3 text-sm">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div className="space-y-4 text-sm">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span>r/{post?.subreddit}</span>
+            <span>•</span>
+            <span>Posted {new Date(created).toLocaleDateString()}</span>
             <span>•</span>
             <span>Score {post?.score ?? 0}</span>
             <span>•</span>
@@ -496,46 +624,96 @@ function OppDetailDialog({
               </>
             )}
           </div>
+
           {post?.body && (
             <div className="bg-slate-50 border rounded p-3 text-xs whitespace-pre-wrap max-h-64 overflow-auto">
               {post.body}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <Label className="text-[11px]">Type</Label>
-              <div>{OPP_LABEL[opp.opportunity_type]}</div>
-            </div>
-            <div>
-              <Label className="text-[11px]">Score</Label>
-              <div className="font-mono font-semibold">{opp.opportunity_score}</div>
-            </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <Field label="Type"><Badge variant="outline" className="text-[10px]">{OPP_LABEL[opp.opportunity_type]}</Badge></Field>
+            <Field label="Score"><span className="font-mono font-semibold">{opp.opportunity_score}</span></Field>
+            <Field label="Status"><Badge className={`text-[10px] border ${STATUS_TONE[opp.status]}`}>{STATUS_LABEL[opp.status]}</Badge></Field>
+            <Field label="Reply risk">
+              <span className="text-muted-foreground">
+                {opp.ai_summary?.match(/\*\*Reply risk:\*\*\s*(\w+)/i)?.[1] || "—"}
+              </span>
+            </Field>
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <Field label="Campus">{campus ? (campus.institution_name || campus.name) : <span className="text-muted-foreground">—</span>}</Field>
+            <Field label="Course">{course ? (course.code || course.name) : <span className="text-muted-foreground">—</span>}</Field>
+            <Field label="Chapter / topic">
+              {chapter ? `Ch ${chapter.chapter_number} — ${chapter.chapter_name}` : (post?.matched_topic || <span className="text-muted-foreground">—</span>)}
+            </Field>
+          </div>
+
+          {matchedKw.length > 0 && (
+            <Field label="Matched keywords">
+              <div className="flex flex-wrap gap-1 mt-1">
+                {matchedKw.map((k: any, i: number) => (
+                  <Badge key={i} variant="outline" className="text-[10px]">
+                    {k.type}: {k.value}
+                  </Badge>
+                ))}
+              </div>
+            </Field>
+          )}
+
           {opp.ai_summary && (
-            <div>
-              <Label className="text-[11px]">AI summary</Label>
-              <div className="text-xs">{opp.ai_summary}</div>
-            </div>
+            <Field label="AI summary">
+              <div className="text-xs whitespace-pre-wrap bg-slate-50 border rounded p-3">{opp.ai_summary}</div>
+            </Field>
           )}
-          {opp.ai_response_draft && (
-            <div>
-              <Label className="text-[11px]">Draft reply (human review only)</Label>
-              <Textarea readOnly rows={4} className="text-xs" value={opp.ai_response_draft} />
-            </div>
+
+          {suggestedAsset && (
+            <Field label="Suggested content asset">
+              <div className="text-xs font-medium text-slate-900">{suggestedAsset}</div>
+            </Field>
           )}
+
           {opp.recommended_action && (
-            <div>
-              <Label className="text-[11px]">Recommended action</Label>
+            <Field label="Recommended action">
               <div className="text-xs">{opp.recommended_action}</div>
-            </div>
+            </Field>
           )}
+
+          <Field label="Suggested reply draft (human review only)">
+            <Textarea rows={4} className="text-xs" placeholder="No draft yet — run AI Triage to generate one."
+              value={draft} onChange={e => setDraft(e.target.value)} />
+            <div className="flex gap-2 mt-1">
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={saveDraftEdit} disabled={!draft}>
+                Save draft
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCopyDraft} disabled={!draft}>
+                <Copy className="w-3 h-3 mr-1" />Copy
+              </Button>
+            </div>
+          </Field>
+
+          <Field label="Notes">
+            <Textarea rows={3} className="text-xs" placeholder="Internal notes…"
+              value={notes} onChange={e => setNotes(e.target.value)} />
+            <Button size="sm" variant="outline" className="h-7 text-xs mt-1" onClick={saveNotes} disabled={savingNotes}>
+              {savingNotes ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}Save notes
+            </Button>
+          </Field>
         </div>
-        <DialogFooter className="flex flex-wrap gap-2 sm:justify-start">
+
+        <DialogFooter className="flex flex-wrap gap-2 sm:justify-start border-t pt-3">
           <Button size="sm" variant="outline" onClick={() => onStatus("saved")}>
-            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />Save
+            <Bookmark className="w-3.5 h-3.5 mr-1.5" />Save
           </Button>
           <Button size="sm" variant="outline" onClick={() => onStatus("make_content")}>
             <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Make content
+          </Button>
+          <Button size="sm" variant="outline" onClick={onAddToCeq}>
+            <ListPlus className="w-3.5 h-3.5 mr-1.5" />Add to CEQ queue
+          </Button>
+          <Button size="sm" variant="outline" onClick={onCopyDraft}>
+            <Copy className="w-3.5 h-3.5 mr-1.5" />Draft reply
           </Button>
           <Button size="sm" variant="outline" onClick={() => onStatus("responded")}>
             <MessageSquare className="w-3.5 h-3.5 mr-1.5" />Mark responded
@@ -549,6 +727,15 @@ function OppDetailDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <Label className="text-[11px] text-muted-foreground">{label}</Label>
+      <div className="mt-0.5">{children}</div>
+    </div>
   );
 }
 
