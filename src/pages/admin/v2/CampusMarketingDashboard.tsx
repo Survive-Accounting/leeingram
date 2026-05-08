@@ -112,6 +112,15 @@ interface Campus {
   country_code?: string | null;
   country?: string | null;
   region?: string | null;
+  // RMP resolution
+  rmp_school_id?: string | null;
+  rmp_school_url?: string | null;
+  rmp_school_name?: string | null;
+  rmp_match_status?: string | null;
+  rmp_match_confidence?: number | null;
+  rmp_match_notes?: string | null;
+  rmp_raw_matches_json?: any;
+  rmp_last_checked_at?: string | null;
   updated_at: string;
   created_at: string;
 }
