@@ -82,13 +82,13 @@ interface Campus {
   landing_page_approved_at: string | null;
   semester_start: string | null;
   semester_end: string | null;
-  outreach_status: string | null;
-  best_contact_type: string | null;
-  warm_connection_notes: string | null;
-  outreach_notes: string | null;
-  last_outreach_at: string | null;
-  next_action: string | null;
-  priority: string | null;
+  outreach_status?: string | null;
+  best_contact_type?: string | null;
+  warm_connection_notes?: string | null;
+  outreach_notes?: string | null;
+  last_outreach_at?: string | null;
+  next_action?: string | null;
+  priority?: string | null;
   updated_at: string;
   created_at: string;
 }
