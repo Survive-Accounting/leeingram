@@ -507,7 +507,7 @@ function OpportunitiesInbox({
                               <DropdownMenuItem onClick={() => setStatus(o.id, "saved")}>
                                 <Bookmark className="w-3.5 h-3.5 mr-2" />Save for later
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => setStatus(o.id, "make_content")}>
+                              <DropdownMenuItem onClick={() => setMakeContentOpp(o)}>
                                 <FilePlus2 className="w-3.5 h-3.5 mr-2" />Make content
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => addToCeqQueue(o.id)}>
