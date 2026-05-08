@@ -84,6 +84,7 @@ interface RedditOpportunity {
   reviewed_at: string | null;
   created_at: string;
   notes: string | null;
+  content_task_id?: string | null;
 }
 interface CampusLite { id: string; institution_name: string | null; name: string | null; }
 interface CourseLite { id: string; code: string | null; name: string | null; }
