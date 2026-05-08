@@ -1981,6 +1981,8 @@ export default function CampusMarketingDashboard() {
           </CardContent>
         </Card>
 
+        <CampusIntelligenceSection campuses={campuses} />
+
         <p className="text-[11px] text-muted-foreground text-center pt-2">
           {filtered.length} of {campuses.length} campuses shown · V2 dashboard
         </p>
