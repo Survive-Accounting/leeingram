@@ -222,7 +222,8 @@ const AppRoutes = () => {
         <Route path="/preview" element={<Preview />} />
         <Route path="/checkout/complete" element={<CheckoutComplete />} />
         <Route path="/checkout/cancelled" element={<CheckoutCancelled />} />
-        <Route path="/campus/:campusSlug" element={<StagingLandingPage />} />
+        <Route path="/campus/:campusSlug" element={<CampusLandingPageV2 />} />
+        <Route path="/admin/v2/campus-marketing/preview/:campusSlug" element={<ProtectedRoute><CampusLandingPageV2 adminPreview /></ProtectedRoute>} />
         <Route path="/campus/:campusSlug/:courseSlug" element={<CampusLandingPage />} />
         <Route path="/campus/:campusSlug/:courseSlug/:chapterNumber" element={<CampusChapterPage />} />
         <Route path="/campus/:campusSlug/:courseSlug/:chapterNumber/:problemCode" element={<ProblemPreviewPage />} />
