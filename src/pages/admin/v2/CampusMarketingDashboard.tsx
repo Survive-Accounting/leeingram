@@ -89,9 +89,53 @@ interface Campus {
   last_outreach_at?: string | null;
   next_action?: string | null;
   priority?: string | null;
+  // Campus Intelligence
+  adoption_tracks?: string[] | null;
+  adoption_sources?: any;
+  adoption_count_total?: number | null;
+  adoption_count_intro?: number | null;
+  adoption_count_intermediate?: number | null;
+  adoption_rank_intro?: number | null;
+  adoption_rank_intermediate?: number | null;
+  market_priority?: string | null;
+  priority_score?: number | null;
+  priority_tier?: string | null;
+  institution_type?: string | null;
+  international?: boolean | null;
+  country_code?: string | null;
+  region?: string | null;
   updated_at: string;
   created_at: string;
 }
+
+interface CampusSignal {
+  id: string;
+  campus_id: string;
+  signal_type: string;
+  signal_source: string | null;
+  signal_value: number | null;
+  confidence_score: number | null;
+  metadata: any;
+  created_at: string;
+}
+
+const INSTITUTION_TYPES = [
+  "university", "community_college", "college", "polytechnic",
+  "technical", "system", "unknown",
+] as const;
+
+const SIGNAL_TYPES = [
+  "opensyllabus_intro", "opensyllabus_intermediate", "mcgrawhill_adoption",
+  "reddit_mentions", "reddit_accounting_mentions", "existing_signups",
+  "greek_presence", "bap_presence",
+] as const;
+
+const TIER_TONE: Record<string, string> = {
+  tier_1: "bg-emerald-600 text-white border-emerald-600",
+  tier_2: "bg-blue-600 text-white border-blue-600",
+  tier_3: "bg-amber-100 text-amber-900 border-amber-300",
+  tier_4: "bg-slate-100 text-slate-600 border-slate-200",
+};
 
 const OUTREACH_STATUSES = [
   "not_started", "research_needed", "professor_lead_found", "bap_lead_found",
@@ -344,7 +388,19 @@ function useCampusData() {
     },
   });
 
-  return { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ };
+  const signalsQ = useQuery({
+    queryKey: ["v2-campus-marketing-signals"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("campus_signals")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as CampusSignal[];
+    },
+  });
+
+  return { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ, signalsQ };
 }
 
 // ── Overview Cards ────────────────────────────────────────────────────
@@ -433,12 +489,18 @@ interface Filters {
   visibility: string;
   courseCode: string;
   outreach: string;
+  priorityTier: string;
+  adoptionTrack: string;
+  intl: string;
+  institutionType: string;
+  sortBy: string;
 }
 
 const DEFAULT_FILTERS: Filters = {
   search: "", status: "all", enrichment: "all", pricingTier: "all",
   missing: "all", approved: "all", visibility: "all", courseCode: "all",
-  outreach: "all",
+  outreach: "all", priorityTier: "all", adoptionTrack: "all",
+  intl: "all", institutionType: "all", sortBy: "updated",
 };
 
 function FiltersBar({
@@ -526,6 +588,40 @@ function FiltersBar({
             { value: "in_campaign", label: "In campaign" },
             { value: "paused", label: "Paused" },
             { value: "not_started", label: "Not started" },
+          ]} />
+        <FilterSelect label="Priority tier" value={filters.priorityTier} onChange={(v) => update("priorityTier", v)}
+          options={[
+            { value: "all", label: "Any tier" },
+            { value: "tier_1", label: "Tier 1" },
+            { value: "tier_2", label: "Tier 2" },
+            { value: "tier_3", label: "Tier 3" },
+            { value: "tier_4", label: "Tier 4" },
+          ]} />
+        <FilterSelect label="Adoption track" value={filters.adoptionTrack} onChange={(v) => update("adoptionTrack", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "intro", label: "Intro only" },
+            { value: "intermediate", label: "Intermediate only" },
+            { value: "both", label: "Both tracks" },
+            { value: "none", label: "No tracks" },
+          ]} />
+        <FilterSelect label="Region" value={filters.intl} onChange={(v) => update("intl", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "us", label: "US only" },
+            { value: "international", label: "International" },
+          ]} />
+        <FilterSelect label="Institution" value={filters.institutionType} onChange={(v) => update("institutionType", v)}
+          options={[
+            { value: "all", label: "Any" },
+            ...INSTITUTION_TYPES.map(t => ({ value: t, label: t.replace("_", " ") })),
+          ]} />
+        <FilterSelect label="Sort by" value={filters.sortBy} onChange={(v) => update("sortBy", v)}
+          options={[
+            { value: "updated", label: "Updated (newest)" },
+            { value: "priority", label: "Priority score" },
+            { value: "name", label: "Name (A→Z)" },
+            { value: "adoption_total", label: "Adoption total" },
           ]} />
       </div>
     </div>
@@ -1214,13 +1310,14 @@ function PricingEditor({
 }
 
 function CampusDetailDrawer({
-  campus, courses, campusCourses, pricing, accessPeriods, onClose, onChanged,
+  campus, courses, campusCourses, pricing, accessPeriods, signals, onClose, onChanged,
 }: {
   campus: Campus | null;
   courses: CourseRow[];
   campusCourses: CampusCourseRow[];
   pricing: PricingRow[];
   accessPeriods: AccessPeriod[];
+  signals: CampusSignal[];
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -1304,12 +1401,13 @@ function CampusDetailDrawer({
         </SheetHeader>
 
         <Tabs defaultValue="identity" className="mt-5">
-          <TabsList className="grid grid-cols-7 w-full">
+          <TabsList className="grid grid-cols-8 w-full">
             <TabsTrigger value="identity">Identity</TabsTrigger>
             <TabsTrigger value="hipolabs">HIPOLABS</TabsTrigger>
             <TabsTrigger value="ai">AI Enrich</TabsTrigger>
             <TabsTrigger value="courses">Courses</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
+            <TabsTrigger value="intel">Intel</TabsTrigger>
             <TabsTrigger value="outreach">Outreach</TabsTrigger>
             <TabsTrigger value="approval">Approval</TabsTrigger>
           </TabsList>
@@ -1401,6 +1499,10 @@ function CampusDetailDrawer({
             />
           </TabsContent>
 
+          <TabsContent value="intel" className="mt-4">
+            <IntelligenceCard campus={campus} signals={signals.filter(s => s.campus_id === campus.id)} onChanged={onChanged} />
+          </TabsContent>
+
           <TabsContent value="outreach" className="mt-4">
             <OutreachPanel campus={campus} onChanged={onChanged} />
           </TabsContent>
@@ -1457,7 +1559,7 @@ function DetailField({ label, value }: { label: string; value: string | null | u
 // ── Main Page ─────────────────────────────────────────────────────────
 export default function CampusMarketingDashboard() {
   const qc = useQueryClient();
-  const { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ } = useCampusData();
+  const { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ, signalsQ } = useCampusData();
   const [batchPriceOpen, setBatchPriceOpen] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<Campus | null>(null);
@@ -1557,6 +1659,22 @@ export default function CampusMarketingDashboard() {
   const campusCourses = campusCoursesQ.data ?? [];
   const pricing = pricingQ.data ?? [];
   const accessPeriods = accessPeriodsQ.data ?? [];
+  const signals = signalsQ.data ?? [];
+
+  const signalCountByCampus = useMemo(() => {
+    const m = new Map<string, number>();
+    signals.forEach(s => m.set(s.campus_id, (m.get(s.campus_id) || 0) + 1));
+    return m;
+  }, [signals]);
+
+  const signalsByCampus = useMemo(() => {
+    const m = new Map<string, CampusSignal[]>();
+    signals.forEach(s => {
+      const arr = m.get(s.campus_id) || [];
+      arr.push(s); m.set(s.campus_id, arr);
+    });
+    return m;
+  }, [signals]);
 
   const courseCodes = useMemo(
     () => Array.from(new Set(courses.map(c => c.code).filter(Boolean))).sort(),
@@ -1584,7 +1702,7 @@ export default function CampusMarketingDashboard() {
 
   const filtered = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
-    return campuses.filter(c => {
+    const result = campuses.filter(c => {
       if (q) {
         const hay = [
           c.name, c.auto_name, c.slug, c.email_domain,
@@ -1652,14 +1770,41 @@ export default function CampusMarketingDashboard() {
         }
       }
 
+      // Campus intelligence filters
+      if (filters.priorityTier !== "all" && (c.priority_tier || "tier_4") !== filters.priorityTier) return false;
+      if (filters.intl === "us" && c.international) return false;
+      if (filters.intl === "international" && !c.international) return false;
+      if (filters.institutionType !== "all" && (c.institution_type || "unknown") !== filters.institutionType) return false;
+      if (filters.adoptionTrack !== "all") {
+        const intro = (c.adoption_count_intro || 0) > 0;
+        const inter = (c.adoption_count_intermediate || 0) > 0;
+        if (filters.adoptionTrack === "intro" && !(intro && !inter)) return false;
+        if (filters.adoptionTrack === "intermediate" && !(inter && !intro)) return false;
+        if (filters.adoptionTrack === "both" && !(intro && inter)) return false;
+        if (filters.adoptionTrack === "none" && (intro || inter)) return false;
+      }
+
       return true;
     });
+    // Sort
+    const sorted = [...result];
+    if (filters.sortBy === "priority") {
+      sorted.sort((a, b) => (b.priority_score || 0) - (a.priority_score || 0));
+    } else if (filters.sortBy === "name") {
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (filters.sortBy === "adoption_total") {
+      sorted.sort((a, b) => (b.adoption_count_total || 0) - (a.adoption_count_total || 0));
+    } else {
+      sorted.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+    }
+    return sorted;
   }, [campuses, filters, ccByCampus, priceByCampus, courses]);
 
   const refetchAll = () => {
     qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
     qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
     qc.invalidateQueries({ queryKey: ["v2-campus-marketing-pricing"] });
+    qc.invalidateQueries({ queryKey: ["v2-campus-marketing-signals"] });
   };
 
   const loading = campusesQ.isLoading || coursesQ.isLoading;
@@ -1727,6 +1872,9 @@ export default function CampusMarketingDashboard() {
                     <TableRow className="bg-slate-50">
                       <TableHead className="w-8"></TableHead>
                       <TableHead>University</TableHead>
+                      <TableHead className="text-center">Tier</TableHead>
+                      <TableHead className="text-center">Score</TableHead>
+                      <TableHead>Signals</TableHead>
                       <TableHead>Short / auto</TableHead>
                       <TableHead>Domain</TableHead>
                       <TableHead>HIPOLABS</TableHead>
@@ -1757,11 +1905,23 @@ export default function CampusMarketingDashboard() {
                             <Checkbox checked={isChecked} onCheckedChange={() => toggleSelect(c.id)} />
                           </TableCell>
                           <TableCell className="font-medium cursor-pointer" onClick={() => setSelected(c)}>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               {c.name}
                               {suspicious && <AlertTriangle className="w-3.5 h-3.5 text-rose-600" aria-label="Suspicious domain" />}
                               {noEdu && !suspicious && <AlertCircle className="w-3.5 h-3.5 text-amber-600" aria-label="No .edu domain" />}
+                              <IntelligenceBadges c={c} />
                             </div>
+                          </TableCell>
+                          <TableCell className="text-center cursor-pointer" onClick={() => setSelected(c)}>
+                            <Badge variant="outline" className={`text-[10px] ${TIER_TONE[c.priority_tier || "tier_4"]}`}>
+                              {(c.priority_tier || "tier_4").replace("tier_", "T")}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
+                            {c.priority_score ?? 0}
+                          </TableCell>
+                          <TableCell className="text-[11px] text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
+                            {(signalCountByCampus.get(c.id) || 0)} signals
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
                             {c.short_name || c.auto_name || c.slug}
