@@ -977,6 +977,25 @@ export default function CampusMarketingDashboard() {
 
         <FiltersBar filters={filters} setFilters={setFilters} courseCodes={courseCodes} />
 
+        {selectedIds.size > 0 && (
+          <div className="bg-slate-900 text-white rounded-lg p-3 flex items-center justify-between">
+            <div className="text-sm">
+              <strong>{selectedIds.size}</strong> campus{selectedIds.size === 1 ? "" : "es"} selected
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" className="text-white hover:bg-slate-800"
+                onClick={() => setSelectedIds(new Set())}>Clear</Button>
+              <Button size="sm" onClick={runBatchLookup} disabled={batchRunning}
+                className="bg-emerald-600 hover:bg-emerald-700">
+                {batchRunning
+                  ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                  : <Zap className="w-3.5 h-3.5 mr-1.5" />}
+                Run HIPOLABS for selected
+              </Button>
+            </div>
+          </div>
+        )}
+
         <Card className="border-slate-200">
           <CardContent className="p-0">
             {loading ? (
@@ -988,15 +1007,16 @@ export default function CampusMarketingDashboard() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50">
+                      <TableHead className="w-8"></TableHead>
                       <TableHead>University</TableHead>
                       <TableHead>Short / auto</TableHead>
                       <TableHead>Domain</TableHead>
+                      <TableHead>HIPOLABS</TableHead>
                       <TableHead>Mascot</TableHead>
                       <TableHead>Colors</TableHead>
                       <TableHead className="text-center">Courses</TableHead>
                       <TableHead>Pricing</TableHead>
                       <TableHead>Landing</TableHead>
-                      <TableHead>Enrichment</TableHead>
                       <TableHead className="text-center">Conf</TableHead>
                       <TableHead>Updated</TableHead>
                       <TableHead></TableHead>
@@ -1008,43 +1028,60 @@ export default function CampusMarketingDashboard() {
                       const priceList = (priceByCampus.get(c.id) || []).filter(p => p.is_active);
                       const tier = priceList.find(p => p.label)?.label
                         || (priceList[0]?.product_type ?? "—");
+                      const noDomain = !c.email_domain && !(c.domains?.length);
+                      const suspicious = isSuspiciousDomain(c.email_domain);
+                      const noEdu = isMissingEdu(c);
+                      const isChecked = selectedIds.has(c.id);
                       return (
-                        <TableRow key={c.id} className="hover:bg-slate-50 cursor-pointer"
-                          onClick={() => setSelected(c)}>
-                          <TableCell className="font-medium">{c.name}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {c.auto_name || c.slug}
+                        <TableRow key={c.id} className="hover:bg-slate-50">
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <Checkbox checked={isChecked} onCheckedChange={() => toggleSelect(c.id)} />
                           </TableCell>
-                          <TableCell className="text-xs">
+                          <TableCell className="font-medium cursor-pointer" onClick={() => setSelected(c)}>
+                            <div className="flex items-center gap-1.5">
+                              {c.name}
+                              {suspicious && <AlertTriangle className="w-3.5 h-3.5 text-rose-600" aria-label="Suspicious domain" />}
+                              {noEdu && !suspicious && <AlertCircle className="w-3.5 h-3.5 text-amber-600" aria-label="No .edu domain" />}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
+                            {c.short_name || c.auto_name || c.slug}
+                          </TableCell>
+                          <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>
                             {c.email_domain || c.domains?.[0] || <span className="text-rose-600">—</span>}
                           </TableCell>
-                          <TableCell className="text-xs">{c.mascot || "—"}</TableCell>
-                          <TableCell><ColorSwatches c={c} /></TableCell>
-                          <TableCell className="text-center text-xs">
+                          <TableCell><HipolabsBadge status={c.hipolabs_status} /></TableCell>
+                          <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>{c.mascot || "—"}</TableCell>
+                          <TableCell className="cursor-pointer" onClick={() => setSelected(c)}><ColorSwatches c={c} /></TableCell>
+                          <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
                             {ccList.length > 0 ? (
                               <Badge variant="outline" className="text-[10px]">{ccList.length}</Badge>
                             ) : <span className="text-rose-600">0</span>}
                           </TableCell>
-                          <TableCell className="text-xs">{tier}</TableCell>
-                          <TableCell><StatusBadge status={c.status} /></TableCell>
-                          <TableCell className="text-xs">
-                            {c.enriched_at ? (
-                              <span className="text-emerald-700">Enriched</span>
-                            ) : (
-                              <span className="text-muted-foreground">Not yet</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center text-xs">
+                          <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>{tier}</TableCell>
+                          <TableCell className="cursor-pointer" onClick={() => setSelected(c)}><StatusBadge status={c.status} /></TableCell>
+                          <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
                             {c.confidence_score ?? "—"}
                           </TableCell>
-                          <TableCell className="text-[11px] text-muted-foreground">
+                          <TableCell className="text-[11px] text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
                             {new Date(c.updated_at).toLocaleDateString()}
                           </TableCell>
                           <TableCell>
-                            <Button variant="ghost" size="sm" className="h-7 px-2"
-                              onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
-                              Open
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              {noDomain && (
+                                <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]"
+                                  disabled={rowRunning === c.id}
+                                  onClick={(e) => { e.stopPropagation(); runRowLookup(c.id); }}>
+                                  {rowRunning === c.id
+                                    ? <Loader2 className="w-3 h-3 animate-spin" />
+                                    : <><Zap className="w-3 h-3 mr-1" />HIPOLABS</>}
+                                </Button>
+                              )}
+                              <Button variant="ghost" size="sm" className="h-7 px-2"
+                                onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
+                                Open
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
