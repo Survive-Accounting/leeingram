@@ -2,7 +2,7 @@
 // Public path:   /campus/:campusSlug   (gated by landing_page_status='live' AND is_active=true)
 // Admin preview: /admin/v2/campus-marketing/preview/:campusSlug   (always renders)
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 
 interface ThemeUI {
@@ -90,6 +90,8 @@ interface Props { adminPreview?: boolean }
 
 export default function CampusLandingPageV2({ adminPreview = false }: Props) {
   const { campusSlug } = useParams<{ campusSlug: string }>();
+  const [searchParams] = useSearchParams();
+  const previewPeriodKey = adminPreview ? searchParams.get("period") : null;
   const [campus, setCampus] = useState<CampusRow | null>(null);
   const [pricing, setPricing] = useState<PricingRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -142,12 +144,17 @@ export default function CampusLandingPageV2({ adminPreview = false }: Props) {
   const period = detectAccessPeriod();
   const visiblePricing = useMemo(() => {
     const now = new Date();
+    // Admin can preview a specific period via ?period=fall_2026
+    if (previewPeriodKey) {
+      return pricing.filter(p => p.access_period_key === previewPeriodKey);
+    }
+    // Public: show only pricing whose access window contains today
     return pricing.filter(p => {
       if (p.valid_from && new Date(p.valid_from) > now) return false;
       if (p.valid_until && new Date(p.valid_until) < now) return false;
       return true;
     });
-  }, [pricing]);
+  }, [pricing, previewPeriodKey]);
 
   if (loading) {
     return <div className="min-h-screen bg-slate-100 flex items-center justify-center text-sm text-slate-500">Loading…</div>;
@@ -172,6 +179,7 @@ export default function CampusLandingPageV2({ adminPreview = false }: Props) {
       {adminPreview && (
         <div className="bg-amber-500 text-amber-950 text-center text-xs font-semibold py-1.5">
           ADMIN PREVIEW · landing_page_status: {campus.landing_page_status} · is_active: {String(campus.is_active)}
+          {previewPeriodKey ? ` · previewing period: ${previewPeriodKey}` : " · live pricing window"}
         </div>
       )}
 

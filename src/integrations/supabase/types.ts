@@ -14,6 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_periods: {
+        Row: {
+          access_period_key: string
+          created_at: string
+          default_price_cents: number | null
+          id: string
+          is_active: boolean
+          label: string
+          notes: string | null
+          short_label: string | null
+          sort_order: number | null
+          updated_at: string
+          valid_from: string
+          valid_until: string
+        }
+        Insert: {
+          access_period_key: string
+          created_at?: string
+          default_price_cents?: number | null
+          id?: string
+          is_active?: boolean
+          label: string
+          notes?: string | null
+          short_label?: string | null
+          sort_order?: number | null
+          updated_at?: string
+          valid_from: string
+          valid_until: string
+        }
+        Update: {
+          access_period_key?: string
+          created_at?: string
+          default_price_cents?: number | null
+          id?: string
+          is_active?: boolean
+          label?: string
+          notes?: string | null
+          short_label?: string | null
+          sort_order?: number | null
+          updated_at?: string
+          valid_from?: string
+          valid_until?: string
+        }
+        Relationships: []
+      }
       account_aliases: {
         Row: {
           canonical_name: string
