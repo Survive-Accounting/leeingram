@@ -1286,6 +1286,13 @@ export default function CampusMarketingDashboard() {
                                     : <><Zap className="w-3 h-3 mr-1" />HIPOLABS</>}
                                 </Button>
                               )}
+                              <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]"
+                                disabled={rowRunning === `ai-${c.id}`}
+                                onClick={(e) => { e.stopPropagation(); runRowAI(c.id); }}>
+                                {rowRunning === `ai-${c.id}`
+                                  ? <Loader2 className="w-3 h-3 animate-spin" />
+                                  : <><Sparkles className="w-3 h-3 mr-1" />AI</>}
+                              </Button>
                               <Button variant="ghost" size="sm" className="h-7 px-2"
                                 onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
                                 Open
