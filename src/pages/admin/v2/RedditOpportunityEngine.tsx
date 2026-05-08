@@ -263,7 +263,7 @@ function OpportunitiesInbox({
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<OppStatus | "all">("new");
   const [typeFilter, setTypeFilter] = useState<OppType | "all">("all");
-  const [quickFilter, setQuickFilter] = useState<"all" | "ceq" | "explainer" | "reply" | "campus" | "high_score" | "ignore">("all");
+  const [quickFilter, setQuickFilter] = useState<"all" | "ceq" | "explainer" | "reply" | "campus" | "high_score" | "ignore" | "has_task" | "needs_content" | "content_created" | "ready_reply">("all");
   const [search, setSearch] = useState("");
   const [drawer, setDrawer] = useState<RedditOpportunity | null>(null);
   const [makeContentOpp, setMakeContentOpp] = useState<RedditOpportunity | null>(null);
