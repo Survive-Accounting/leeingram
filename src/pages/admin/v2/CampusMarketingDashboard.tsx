@@ -1945,9 +1945,24 @@ export default function CampusMarketingDashboard() {
           </Button>
         </header>
 
-        <OverviewCards campuses={campuses} campusCourses={campusCourses} pricing={pricing} />
+        <OverviewCards
+          campuses={campuses}
+          campusCourses={campusCourses}
+          pricing={pricing}
+          onPick={(view) => setFilters({ ...applySavedView(view), search: filters.search, sortBy: filters.sortBy })}
+        />
 
-        <FiltersBar filters={filters} setFilters={setFilters} courseCodes={courseCodes} />
+        <SavedViewPills
+          filters={filters}
+          setFilters={setFilters}
+          onAdvancedToggle={() => setAdvancedOpen(v => !v)}
+          advancedOpen={advancedOpen}
+          resultCount={filtered.length}
+        />
+
+        {advancedOpen && (
+          <FiltersBar filters={filters} setFilters={setFilters} courseCodes={courseCodes} />
+        )}
 
         {selectedIds.size > 0 && (
           <div className="bg-slate-900 text-white rounded-lg p-3 flex items-center justify-between">
