@@ -245,13 +245,21 @@ function OpportunitiesInbox({
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<OppStatus | "all">("new");
   const [typeFilter, setTypeFilter] = useState<OppType | "all">("all");
+  const [quickFilter, setQuickFilter] = useState<"all" | "ceq" | "explainer" | "reply" | "campus" | "high_score" | "ignore">("all");
   const [search, setSearch] = useState("");
   const [drawer, setDrawer] = useState<RedditOpportunity | null>(null);
+  const [triaging, setTriaging] = useState(false);
 
   const filtered = useMemo(() => {
     return opps.filter(o => {
       if (statusFilter !== "all" && o.status !== statusFilter) return false;
       if (typeFilter !== "all" && o.opportunity_type !== typeFilter) return false;
+      if (quickFilter === "ceq" && o.opportunity_type !== "ceq_candidate") return false;
+      if (quickFilter === "explainer" && o.opportunity_type !== "free_explainer_candidate") return false;
+      if (quickFilter === "reply" && o.opportunity_type !== "reddit_reply_candidate") return false;
+      if (quickFilter === "campus" && o.opportunity_type !== "campus_signal") return false;
+      if (quickFilter === "high_score" && (o.opportunity_score || 0) < 60) return false;
+      if (quickFilter === "ignore" && o.opportunity_type !== "ignore") return false;
       if (search) {
         const post = postById.get(o.reddit_post_id);
         const hay = `${post?.title || ""} ${post?.body || ""} ${post?.subreddit || ""}`.toLowerCase();
@@ -259,7 +267,7 @@ function OpportunitiesInbox({
       }
       return true;
     });
-  }, [opps, statusFilter, typeFilter, search, postById]);
+  }, [opps, statusFilter, typeFilter, quickFilter, search, postById]);
 
   const setStatus = async (id: string, status: OppStatus) => {
     const { error } = await (supabase as any).from("reddit_opportunities")
@@ -271,6 +279,31 @@ function OpportunitiesInbox({
       onChanged();
     }
   };
+
+  const runTriage = async () => {
+    setTriaging(true);
+    try {
+      const ids = filtered
+        .filter(o => !o.ai_summary)
+        .slice(0, 25)
+        .map(o => o.reddit_post_id);
+      if (!ids.length) {
+        toast({ title: "Nothing to triage", description: "All visible opportunities already have AI summaries." });
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke("reddit-ai-triage", {
+        body: { reddit_post_ids: ids },
+      });
+      if (error) throw error;
+      toast({ title: "Triage complete", description: `Processed ${(data as any)?.processed || 0} of ${ids.length} posts.` });
+      onChanged();
+    } catch (e: any) {
+      toast({ title: "Triage failed", description: e.message || "Unknown error", variant: "destructive" });
+    } finally {
+      setTriaging(false);
+    }
+  };
+
 
   return (
     <Card className="border-slate-200">
