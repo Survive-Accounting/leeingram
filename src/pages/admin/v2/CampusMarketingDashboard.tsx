@@ -75,6 +75,8 @@ interface Campus {
   school_type: string | null;
   business_school_name: string | null;
   accounting_department_name: string | null;
+  landing_page_status: string | null;
+  landing_page_approved_at: string | null;
   semester_start: string | null;
   semester_end: string | null;
   updated_at: string;
