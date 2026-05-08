@@ -200,6 +200,7 @@ export default function RedditOpportunityEngine() {
             <OpportunitiesInbox
               opps={opps} postById={postById} campusById={campusById}
               courseById={courseById} chapterById={chapterById}
+              courses={courses} chapters={chapters}
               loading={loading} onChanged={refetch}
             />
           </TabsContent>
