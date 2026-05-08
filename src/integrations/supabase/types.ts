@@ -1349,6 +1349,74 @@ export type Database = {
           },
         ]
       }
+      campus_professor_signals: {
+        Row: {
+          avg_num_ratings: number | null
+          avg_overall_rating: number | null
+          campus_id: string
+          created_at: string
+          department_filter: string | null
+          high_rating_count: number
+          id: string
+          last_checked_at: string | null
+          low_rating_count: number
+          match_confidence: number
+          professor_count: number
+          raw_summary_json: Json
+          source: string
+          source_school_id: string | null
+          source_school_url: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          avg_num_ratings?: number | null
+          avg_overall_rating?: number | null
+          campus_id: string
+          created_at?: string
+          department_filter?: string | null
+          high_rating_count?: number
+          id?: string
+          last_checked_at?: string | null
+          low_rating_count?: number
+          match_confidence?: number
+          professor_count?: number
+          raw_summary_json?: Json
+          source?: string
+          source_school_id?: string | null
+          source_school_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          avg_num_ratings?: number | null
+          avg_overall_rating?: number | null
+          campus_id?: string
+          created_at?: string
+          department_filter?: string | null
+          high_rating_count?: number
+          id?: string
+          last_checked_at?: string | null
+          low_rating_count?: number
+          match_confidence?: number
+          professor_count?: number
+          raw_summary_json?: Json
+          source?: string
+          source_school_id?: string | null
+          source_school_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campus_professor_signals_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campus_professors: {
         Row: {
           campus_id: string
