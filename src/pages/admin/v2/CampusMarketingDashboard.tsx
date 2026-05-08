@@ -1509,6 +1509,7 @@ export default function CampusMarketingDashboard() {
   const courses = coursesQ.data ?? [];
   const campusCourses = campusCoursesQ.data ?? [];
   const pricing = pricingQ.data ?? [];
+  const accessPeriods = accessPeriodsQ.data ?? [];
 
   const courseCodes = useMemo(
     () => Array.from(new Set(courses.map(c => c.code).filter(Boolean))).sort(),
