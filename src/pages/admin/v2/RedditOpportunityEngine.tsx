@@ -1505,24 +1505,60 @@ function HistoricalScanPanel({
   const [provider, setProvider] = useState("arctic_shift");
   const [notes, setNotes] = useState("");
 
-  const queue = () => {
-    if (!query.trim()) {
-      toast({ title: "Search query required", variant: "destructive" }); return;
+  const [running, setRunning] = useState(false);
+
+  const insertJob = async () => {
+    const sub = subreddit.trim().replace(/^r\//, "");
+    const search_category = sub ? "subreddit_scan" : "topic";
+    const { data, error } = await (supabase as any)
+      .from("reddit_search_jobs")
+      .insert({
+        provider,
+        search_query: query.trim(),
+        search_category,
+        search_target: "posts",
+        subreddit: sub || null,
+        campus_id: campusId === "none" ? null : campusId,
+        date_start: from || null,
+        date_end: to || null,
+        max_results: maxResults,
+        status: "queued",
+        metadata: notes ? { notes } : {},
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return data.id as string;
+  };
+
+  const queue = async () => {
+    if (!query.trim()) { toast({ title: "Search query required", variant: "destructive" }); return; }
+    try {
+      await insertJob();
+      toast({ title: "Search job queued", description: "Click 'Run now' to execute, or use the Search Runner." });
+      window.dispatchEvent(new CustomEvent("reddit-jobs-changed"));
+    } catch (e: any) {
+      toast({ title: "Failed", description: e.message, variant: "destructive" });
     }
-    (supabase as any).from("reddit_scan_jobs").insert({
-      provider,
-      search_query: query.trim(),
-      subreddit: subreddit.trim() || null,
-      campus_id: campusId === "none" ? null : campusId,
-      date_start: from || null,
-      date_end: to || null,
-      max_results: maxResults,
-      status: "queued",
-      notes: notes || null,
-    }).then(({ error }: any) => {
-      if (error) toast({ title: "Failed", description: error.message, variant: "destructive" });
-      else toast({ title: "Search job queued", description: `Provider: ${provider}. Worker will pick this up when the adapter is available.` });
-    });
+  };
+
+  const queueAndRun = async () => {
+    if (!query.trim()) { toast({ title: "Search query required", variant: "destructive" }); return; }
+    setRunning(true);
+    try {
+      const id = await insertJob();
+      const { data, error } = await supabase.functions.invoke("reddit-search-runner", {
+        body: { jobIds: [id], triggerTriage: true },
+      });
+      if (error) throw new Error(error.message);
+      const imported = data?.imported ?? 0;
+      toast({ title: "Scan complete", description: `Imported ${imported} post(s).` });
+      window.dispatchEvent(new CustomEvent("reddit-jobs-changed"));
+    } catch (e: any) {
+      toast({ title: "Run failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRunning(false);
+    }
   };
 
   return (
@@ -1594,7 +1630,13 @@ function HistoricalScanPanel({
           <Label className="text-xs">Notes</Label>
           <Textarea rows={2} className="text-sm" value={notes} onChange={e => setNotes(e.target.value)} />
         </div>
-        <Button onClick={queue}>Queue historical scan</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={queue} disabled={running}>Queue only</Button>
+          <Button onClick={queueAndRun} disabled={running}>
+            {running && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+            {running ? "Running…" : "Queue & run now"}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
@@ -1862,27 +1904,26 @@ function LiveListenerPanel({ sources, onChanged }: { sources: RedditSource[]; on
 
 
 // ─────────────────────────────────────────────────────────────────────
-// Historical Scan Jobs Panel — list of reddit_scan_jobs
+// Historical Scan Jobs Panel — list of reddit_search_jobs
 // ─────────────────────────────────────────────────────────────────────
 type ScanJob = {
   id: string;
-  provider: "manual_csv" | "arctic_shift" | "apify" | "reddit_api" | "va_research";
+  provider: string;
   search_query: string | null;
   subreddit: string | null;
   date_start: string | null;
   date_end: string | null;
   max_results: number;
-  status: "draft" | "queued" | "running" | "completed" | "failed" | "canceled";
+  status: string;
   results_count: number;
   imported_count: number;
   duplicate_count: number;
   error_message: string | null;
-  notes: string | null;
   created_at: string;
   completed_at: string | null;
 };
 
-const PROVIDER_LABEL: Record<ScanJob["provider"], string> = {
+const PROVIDER_LABEL: Record<string, string> = {
   manual_csv: "Manual CSV",
   arctic_shift: "Arctic Shift",
   apify: "Apify",
@@ -1890,24 +1931,30 @@ const PROVIDER_LABEL: Record<ScanJob["provider"], string> = {
   va_research: "VA Research",
 };
 
-const STATUS_CLS: Record<ScanJob["status"], string> = {
-  draft:     "border-slate-300 text-slate-600",
-  queued:    "border-blue-400 text-blue-700",
-  running:   "border-amber-400 text-amber-700",
-  completed: "border-emerald-500 text-emerald-700",
-  failed:    "border-red-500 text-red-700",
-  canceled:  "border-slate-300 text-slate-500",
+const STATUS_CLS: Record<string, string> = {
+  draft:           "border-slate-300 text-slate-600",
+  planned:         "border-slate-300 text-slate-600",
+  queued:          "border-blue-400 text-blue-700",
+  running:         "border-amber-400 text-amber-700",
+  completed:       "border-emerald-500 text-emerald-700",
+  failed:          "border-red-500 text-red-700",
+  canceled:        "border-slate-300 text-slate-500",
+  paused:          "border-slate-400 text-slate-600",
+  skipped:         "border-slate-300 text-slate-500",
+  manual_required: "border-purple-400 text-purple-700",
 };
 
 function HistoricalScanJobsPanel() {
+  const { toast } = useToast();
   const [jobs, setJobs] = useState<ScanJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [providerFilter, setProviderFilter] = useState<string>("all");
+  const [runningId, setRunningId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
     let q: any = (supabase as any)
-      .from("reddit_scan_jobs")
+      .from("reddit_search_jobs")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(100);
@@ -1917,7 +1964,29 @@ function HistoricalScanJobsPanel() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [providerFilter]);
+  useEffect(() => {
+    load();
+    const handler = () => load();
+    window.addEventListener("reddit-jobs-changed", handler);
+    return () => window.removeEventListener("reddit-jobs-changed", handler);
+    /* eslint-disable-next-line */
+  }, [providerFilter]);
+
+  const runJob = async (id: string) => {
+    setRunningId(id);
+    try {
+      const { data, error } = await supabase.functions.invoke("reddit-search-runner", {
+        body: { jobIds: [id], triggerTriage: true },
+      });
+      if (error) throw new Error(error.message);
+      toast({ title: "Job ran", description: `Imported ${data?.imported ?? 0} post(s).` });
+      await load();
+    } catch (e: any) {
+      toast({ title: "Run failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRunningId(null);
+    }
+  };
 
   return (
     <Card className="border-slate-200">
@@ -1958,14 +2027,15 @@ function HistoricalScanJobsPanel() {
                 <TableHead className="text-right">Imported</TableHead>
                 <TableHead className="text-right">Dupes</TableHead>
                 <TableHead>Created</TableHead>
+                <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {jobs.map(j => (
                 <TableRow key={j.id}>
-                  <TableCell className="text-xs">{PROVIDER_LABEL[j.provider]}</TableCell>
+                  <TableCell className="text-xs">{PROVIDER_LABEL[j.provider] || j.provider}</TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={STATUS_CLS[j.status]}>{j.status}</Badge>
+                    <Badge variant="outline" className={STATUS_CLS[j.status] || "border-slate-300"}>{j.status}</Badge>
                   </TableCell>
                   <TableCell className="text-xs max-w-[240px] truncate" title={j.search_query || ""}>
                     {j.search_query || <span className="text-muted-foreground">—</span>}
@@ -1979,6 +2049,17 @@ function HistoricalScanJobsPanel() {
                   <TableCell className="text-xs text-right">{j.duplicate_count}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {new Date(j.created_at).toLocaleString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {(j.status === "queued" || j.status === "failed" || j.status === "planned") && (
+                      <Button size="sm" variant="outline" disabled={runningId === j.id}
+                        onClick={() => runJob(j.id)}>
+                        {runningId === j.id ? <Loader2 className="w-3 h-3 animate-spin" /> : "Run now"}
+                      </Button>
+                    )}
+                    {j.error_message && (
+                      <p className="text-[10px] text-red-600 mt-1 max-w-[200px] truncate" title={j.error_message}>{j.error_message}</p>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
