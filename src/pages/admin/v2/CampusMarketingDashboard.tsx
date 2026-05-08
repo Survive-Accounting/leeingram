@@ -1722,69 +1722,184 @@ export default function CampusMarketingDashboard() {
     }
   };
 
-  const runBatchLookup = async () => {
-    if (!selectedIds.size) return;
+  // ── Generic per-campus runner with progress tracking ────────────────
+  const runWithProgress = async (
+    ids: string[],
+    label: string,
+    fn: (id: string) => Promise<"completed" | "failed" | "skipped">,
+    refetchKeys: string[] = ["v2-campus-marketing-campuses"],
+  ) => {
+    if (!ids.length) return;
     setBatchRunning(true);
-    try {
-      const res: any = await invokeHipolabs({ campus_ids: Array.from(selectedIds) });
-      const results = res?.results || [];
-      const ok = results.filter((r: any) => r.status === "found_single_match").length;
-      const manual = results.filter((r: any) => r.status === "needs_manual_match").length;
-      const none = results.filter((r: any) => r.status === "no_match").length;
-      const errs = results.filter((r: any) => r.status === "error").length;
-      toast({
-        title: `Batch complete: ${results.length} processed`,
-        description: `${ok} matched · ${manual} need manual · ${none} no match · ${errs} errors`,
-      });
-      setSelectedIds(new Set());
-    } catch (e: any) {
-      toast({ title: "Batch failed", description: e.message, variant: "destructive" });
-    } finally {
-      setBatchRunning(false);
-      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
-    }
-  };
+    const progress = new Map<string, "queued" | "running" | "completed" | "failed" | "skipped">();
+    ids.forEach(id => progress.set(id, "queued"));
+    setBatchProgress(new Map(progress));
 
-  const runRowAI = async (id: string) => {
-    setRowRunning(`ai-${id}`);
-    try {
-      const res: any = await invokeAIEnrich({ campus_id: id });
-      const r = res?.results?.[0];
-      if (r?.status === "failed") {
-        toast({ title: "Enrichment failed", description: r.error, variant: "destructive" });
-      } else {
-        toast({ title: "AI enrichment complete", description: `${r?.course_count ?? 0} course mappings` });
+    let completed = 0, failed = 0, skipped = 0;
+    for (const id of ids) {
+      progress.set(id, "running");
+      setBatchProgress(new Map(progress));
+      try {
+        const result = await fn(id);
+        progress.set(id, result);
+        if (result === "completed") completed++;
+        else if (result === "skipped") skipped++;
+        else failed++;
+      } catch {
+        progress.set(id, "failed");
+        failed++;
       }
-    } catch (e: any) {
-      toast({ title: "Enrichment failed", description: e.message, variant: "destructive" });
-    } finally {
-      setRowRunning(null);
-      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
-      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
+      setBatchProgress(new Map(progress));
     }
+
+    setBatchRunning(false);
+    refetchKeys.forEach(k => qc.invalidateQueries({ queryKey: [k] }));
+    toast({
+      title: `${label}: ${ids.length} processed`,
+      description: `${completed} updated · ${skipped} skipped · ${failed} failed`,
+    });
+    // Auto-clear progress after a short delay so user sees it
+    setTimeout(() => setBatchProgress(new Map()), 4000);
   };
 
-  const runBatchAI = async () => {
-    if (!selectedIds.size) return;
-    setBatchRunning(true);
-    try {
-      const res: any = await invokeAIEnrich({ campus_ids: Array.from(selectedIds) });
-      const results = res?.results || [];
-      const ok = results.filter((r: any) => r.status === "enriched").length;
-      const review = results.filter((r: any) => r.status === "needs_review").length;
-      const failed = results.filter((r: any) => r.status === "failed").length;
-      toast({
-        title: `AI batch complete: ${results.length} processed`,
-        description: `${ok} enriched · ${review} need review · ${failed} failed`,
-      });
-      setSelectedIds(new Set());
-    } catch (e: any) {
-      toast({ title: "Batch failed", description: e.message, variant: "destructive" });
-    } finally {
-      setBatchRunning(false);
-      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
-      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
+  // ── HIPOLABS batch (skip completed unless rerun) ────────────────────
+  const runBatchLookup = async (rerun: boolean) => {
+    const ids = Array.from(selectedIds);
+    const targets = ids.filter(id => {
+      const c = campuses.find(cc => cc.id === id);
+      if (!c) return false;
+      const done = c.hipolabs_status === "found_single_match" || c.hipolabs_status === "completed";
+      return rerun || !done;
+    });
+    if (!targets.length) {
+      toast({ title: "Nothing to run", description: "All selected campuses are already matched." });
+      return;
     }
+    await runWithProgress(targets, "HIPOLABS batch", async (id) => {
+      try {
+        const res: any = await invokeHipolabs({ campus_id: id });
+        const r = res?.results?.[0];
+        if (!r || r.status === "error") return "failed";
+        return "completed";
+      } catch { return "failed"; }
+    });
+  };
+
+  // ── AI Enrichment batch (skip live unless rerun, skip insufficient data) ────
+  const runBatchAI = async (rerun: boolean) => {
+    const ids = Array.from(selectedIds);
+    const targets: string[] = [];
+    let skippedLive = 0, skippedInsufficient = 0;
+    ids.forEach(id => {
+      const c = campuses.find(cc => cc.id === id);
+      if (!c) return;
+      const isLive = c.status === "live" || (c.status === "active" && c.is_active);
+      if (isLive && !rerun) { skippedLive++; return; }
+      const hasDomain = !!c.email_domain || (c.domains?.length ?? 0) > 0;
+      const hasNameLoc = !!(c.name || c.institution_name) && !!(c.city || c.state || c.country_code);
+      if (!hasDomain && !hasNameLoc) { skippedInsufficient++; return; }
+      targets.push(id);
+    });
+    if (!targets.length) {
+      toast({
+        title: "Nothing to run",
+        description: `Skipped ${skippedLive} live · ${skippedInsufficient} missing data`,
+      });
+      return;
+    }
+    await runWithProgress(targets, "AI Enrichment", async (id) => {
+      try {
+        const res: any = await invokeAIEnrich({ campus_id: id });
+        const r = res?.results?.[0];
+        if (!r || r.status === "failed") return "failed";
+        return "completed";
+      } catch { return "failed"; }
+    }, ["v2-campus-marketing-campuses", "v2-campus-marketing-campus-courses"]);
+  };
+
+  // ── Recompute scores ────────────────────────────────────────────────
+  const runBatchRecompute = async () => {
+    const ids = Array.from(selectedIds);
+    await runWithProgress(ids, "Recompute scores", async (id) => {
+      const { error } = await (supabase as any).rpc("recompute_campus_priority", { p_campus_id: id });
+      return error ? "failed" : "completed";
+    });
+  };
+
+  // ── Set Landing Hidden ──────────────────────────────────────────────
+  const runBatchHide = async () => {
+    const ids = Array.from(selectedIds);
+    await runWithProgress(ids, "Set landing hidden", async (id) => {
+      const { error } = await (supabase as any)
+        .from("campuses")
+        .update({ status: "hidden", is_active: false })
+        .eq("id", id);
+      return error ? "failed" : "completed";
+    });
+  };
+
+  // ── Mark Ready for Review ───────────────────────────────────────────
+  const runBatchReady = async () => {
+    const ids = Array.from(selectedIds);
+    await runWithProgress(ids, "Mark ready for review", async (id) => {
+      const { error } = await (supabase as any)
+        .from("campuses")
+        .update({ status: "needs_review" })
+        .eq("id", id);
+      return error ? "failed" : "completed";
+    });
+  };
+
+  // ── Export Selected CSV ─────────────────────────────────────────────
+  const exportSelectedCSV = () => {
+    const ids = new Set(Array.from(selectedIds));
+    const rows = campuses.filter(c => ids.has(c.id));
+    if (!rows.length) { toast({ title: "Nothing to export" }); return; }
+    const cols: Array<[string, (c: Campus) => string | number | null | undefined]> = [
+      ["id", c => c.id],
+      ["slug", c => c.slug],
+      ["institution_name", c => c.institution_name || c.name],
+      ["short_name", c => c.short_name],
+      ["city", c => c.city],
+      ["state", c => c.state],
+      ["country_code", c => c.country_code],
+      ["international", c => c.international ? "yes" : "no"],
+      ["institution_type", c => c.institution_type],
+      ["status", c => c.status],
+      ["is_active", c => c.is_active ? "yes" : "no"],
+      ["priority_tier", c => c.priority_tier],
+      ["priority_score", c => c.priority_score],
+      ["market_priority", c => c.market_priority],
+      ["adoption_count_total", c => c.adoption_count_total],
+      ["adoption_count_intro", c => c.adoption_count_intro],
+      ["adoption_count_intermediate", c => c.adoption_count_intermediate],
+      ["hipolabs_status", c => c.hipolabs_status],
+      ["ai_enrichment_status", c => c.ai_enrichment_status],
+      ["outreach_status", c => c.outreach_status],
+      ["email_domain", c => c.email_domain],
+      ["website_url", c => c.website_url],
+    ];
+    const esc = (v: any) => {
+      if (v == null) return "";
+      const s = String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = cols.map(([k]) => k).join(",");
+    const body = rows.map(c => cols.map(([, fn]) => esc(fn(c))).join(",")).join("\n");
+    const blob = new Blob([header + "\n" + body], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `campuses_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: `Exported ${rows.length} campuses` });
+  };
+
+  // ── Confirmation helper ─────────────────────────────────────────────
+  const confirm = (cfg: NonNullable<typeof confirmAction>) => {
+    setConfirmRerun(false);
+    setConfirmAction(cfg);
   };
 
   const campuses = campusesQ.data ?? [];
