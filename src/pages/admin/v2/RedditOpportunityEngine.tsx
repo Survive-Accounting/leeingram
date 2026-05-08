@@ -1252,5 +1252,7 @@ function LiveListenerPanel({ sources, onChanged }: { sources: RedditSource[]; on
         )}
       </CardContent>
     </Card>
+    </div>
   );
 }
+
