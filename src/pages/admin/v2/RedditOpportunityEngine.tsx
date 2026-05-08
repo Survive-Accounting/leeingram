@@ -697,9 +697,27 @@ function OppDetailDialog({
           )}
 
           <Field label="Suggested reply draft (human review only)">
-            <Textarea rows={4} className="text-xs" placeholder="No draft yet — run AI Triage to generate one."
+            <Textarea rows={4} className="text-xs" placeholder="No draft yet — click Draft reply (AI) to generate one."
               value={draft} onChange={e => setDraft(e.target.value)} />
             <div className="flex gap-2 mt-1">
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+                try {
+                  const { data, error } = await supabase.functions.invoke("reddit-content-task-ai", {
+                    body: { mode: "draft_reply", post, opportunity: opp },
+                  });
+                  if (error) throw error;
+                  const reply = (data as any)?.reply || "";
+                  setDraft(reply);
+                  await (supabase as any).from("reddit_opportunities")
+                    .update({ ai_response_draft: reply }).eq("id", opp.id);
+                  toast({ title: "Draft generated" });
+                  onChanged();
+                } catch (e: any) {
+                  toast({ title: "Draft failed", description: e.message, variant: "destructive" });
+                }
+              }}>
+                <Sparkles className="w-3 h-3 mr-1" />Draft reply (AI)
+              </Button>
               <Button size="sm" variant="outline" className="h-7 text-xs" onClick={saveDraftEdit} disabled={!draft}>
                 Save draft
               </Button>
@@ -707,6 +725,9 @@ function OppDetailDialog({
                 <Copy className="w-3 h-3 mr-1" />Copy
               </Button>
             </div>
+            <p className="text-[10px] text-muted-foreground mt-1">
+              Drafts are for manual review only — never auto-posted.
+            </p>
           </Field>
 
           <Field label="Notes">
