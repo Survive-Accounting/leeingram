@@ -1718,7 +1718,35 @@ export default function CampusMarketingDashboard() {
       toast({ title: "Lookup failed", description: e.message, variant: "destructive" });
     } finally {
       setRowRunning(null);
+  const runRowLookup = async (id: string) => {
+    setRowRunning(id);
+    try {
+      await invokeHipolabs({ campus_id: id });
+      toast({ title: "HIPOLABS lookup complete" });
+    } catch (e: any) {
+      toast({ title: "Lookup failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRowRunning(null);
       qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+    }
+  };
+
+  const runRowAI = async (id: string) => {
+    setRowRunning(`ai-${id}`);
+    try {
+      const res: any = await invokeAIEnrich({ campus_id: id });
+      const r = res?.results?.[0];
+      if (r?.status === "failed") {
+        toast({ title: "Enrichment failed", description: r.error, variant: "destructive" });
+      } else {
+        toast({ title: "AI enrichment complete", description: `${r?.course_count ?? 0} course mappings` });
+      }
+    } catch (e: any) {
+      toast({ title: "Enrichment failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRowRunning(null);
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
     }
   };
 
