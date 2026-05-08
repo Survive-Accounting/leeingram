@@ -527,7 +527,8 @@ function OverviewCards({
 // ── Saved view pills ──────────────────────────────────────────────────
 const SAVED_VIEWS: Array<{ key: string; label: string }> = [
   { key: "all", label: "All" },
-  { key: "needs_hipolabs", label: "Needs HIPOLABS" },
+  { key: "hipolabs_not_run", label: "HIPOLABS Not Run" },
+  { key: "missing_domain", label: "Missing Domain" },
   { key: "needs_ai", label: "Needs AI" },
   { key: "missing_courses", label: "Missing Courses" },
   { key: "missing_pricing", label: "Missing Pricing" },
