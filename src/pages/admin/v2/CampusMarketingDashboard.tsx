@@ -1137,37 +1137,12 @@ function CampusDetailDrawer({
           </TabsContent>
 
           <TabsContent value="pricing" className="space-y-3 mt-4">
-            {priceRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No campus-specific pricing — falls back to global.</p>
-            ) : (
-              <div className="border border-slate-200 rounded">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Product</TableHead>
-                      <TableHead>Price</TableHead>
-                      <TableHead>Label</TableHead>
-                      <TableHead>Active</TableHead>
-                      <TableHead>Window</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {priceRows.map(p => (
-                      <TableRow key={p.id}>
-                        <TableCell className="text-xs">{p.product_type}</TableCell>
-                        <TableCell className="text-xs">${(p.price_cents / 100).toFixed(2)}</TableCell>
-                        <TableCell className="text-xs">{p.label || "—"}</TableCell>
-                        <TableCell className="text-xs">{p.is_active ? "Yes" : "No"}</TableCell>
-                        <TableCell className="text-[11px] text-muted-foreground">
-                          {p.valid_from ? new Date(p.valid_from).toLocaleDateString() : "—"} →{" "}
-                          {p.valid_until ? new Date(p.valid_until).toLocaleDateString() : "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
+            <PricingEditor
+              campusId={campus.id}
+              priceRows={priceRows}
+              accessPeriods={accessPeriods}
+              onChanged={onChanged}
+            />
           </TabsContent>
 
           <TabsContent value="approval" className="space-y-5 mt-4">
