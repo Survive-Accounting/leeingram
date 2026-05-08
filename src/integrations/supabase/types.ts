@@ -5983,6 +5983,259 @@ export type Database = {
         }
         Relationships: []
       }
+      reddit_opportunities: {
+        Row: {
+          ai_response_draft: string | null
+          ai_summary: string | null
+          asset_created_url: string | null
+          campus_id: string | null
+          chapter_id: string | null
+          content_task_id: string | null
+          course_id: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          opportunity_score: number
+          opportunity_type: string
+          recommended_action: string | null
+          reddit_post_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          ai_response_draft?: string | null
+          ai_summary?: string | null
+          asset_created_url?: string | null
+          campus_id?: string | null
+          chapter_id?: string | null
+          content_task_id?: string | null
+          course_id?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          opportunity_score?: number
+          opportunity_type: string
+          recommended_action?: string | null
+          reddit_post_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          ai_response_draft?: string | null
+          ai_summary?: string | null
+          asset_created_url?: string | null
+          campus_id?: string | null
+          chapter_id?: string | null
+          content_task_id?: string | null
+          course_id?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          opportunity_score?: number
+          opportunity_type?: string
+          recommended_action?: string | null
+          reddit_post_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reddit_opportunities_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reddit_opportunities_chapter_id_fkey"
+            columns: ["chapter_id"]
+            isOneToOne: false
+            referencedRelation: "chapters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reddit_opportunities_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reddit_opportunities_reddit_post_id_fkey"
+            columns: ["reddit_post_id"]
+            isOneToOne: false
+            referencedRelation: "reddit_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reddit_posts: {
+        Row: {
+          author_hash: string | null
+          body: string | null
+          comment_count: number
+          created_at: string
+          created_utc: string | null
+          id: string
+          matched_campus_id: string | null
+          matched_chapter_id: string | null
+          matched_course_id: string | null
+          matched_keywords: Json
+          matched_topic: string | null
+          permalink: string | null
+          raw_json: Json
+          reddit_post_id: string
+          score: number
+          source_id: string | null
+          source_type: string | null
+          subreddit: string
+          title: string | null
+          updated_at: string
+          url: string | null
+        }
+        Insert: {
+          author_hash?: string | null
+          body?: string | null
+          comment_count?: number
+          created_at?: string
+          created_utc?: string | null
+          id?: string
+          matched_campus_id?: string | null
+          matched_chapter_id?: string | null
+          matched_course_id?: string | null
+          matched_keywords?: Json
+          matched_topic?: string | null
+          permalink?: string | null
+          raw_json?: Json
+          reddit_post_id: string
+          score?: number
+          source_id?: string | null
+          source_type?: string | null
+          subreddit: string
+          title?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          author_hash?: string | null
+          body?: string | null
+          comment_count?: number
+          created_at?: string
+          created_utc?: string | null
+          id?: string
+          matched_campus_id?: string | null
+          matched_chapter_id?: string | null
+          matched_course_id?: string | null
+          matched_keywords?: Json
+          matched_topic?: string | null
+          permalink?: string | null
+          raw_json?: Json
+          reddit_post_id?: string
+          score?: number
+          source_id?: string | null
+          source_type?: string | null
+          subreddit?: string
+          title?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reddit_posts_matched_campus_id_fkey"
+            columns: ["matched_campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reddit_posts_matched_chapter_id_fkey"
+            columns: ["matched_chapter_id"]
+            isOneToOne: false
+            referencedRelation: "chapters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reddit_posts_matched_course_id_fkey"
+            columns: ["matched_course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reddit_posts_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "reddit_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reddit_sources: {
+        Row: {
+          campus_id: string | null
+          course_id: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          last_scanned_at: string | null
+          notes: string | null
+          scan_frequency_minutes: number
+          search_query: string | null
+          source_type: string
+          subreddit_name: string | null
+          updated_at: string
+        }
+        Insert: {
+          campus_id?: string | null
+          course_id?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_scanned_at?: string | null
+          notes?: string | null
+          scan_frequency_minutes?: number
+          search_query?: string | null
+          source_type: string
+          subreddit_name?: string | null
+          updated_at?: string
+        }
+        Update: {
+          campus_id?: string | null
+          course_id?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_scanned_at?: string | null
+          notes?: string | null
+          scan_frequency_minutes?: number
+          search_query?: string | null
+          source_type?: string
+          subreddit_name?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reddit_sources_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reddit_sources_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referral_attributions: {
         Row: {
           created_at: string
