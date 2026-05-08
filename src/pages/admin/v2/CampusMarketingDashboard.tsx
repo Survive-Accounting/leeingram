@@ -2617,7 +2617,20 @@ export default function CampusMarketingDashboard() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50">
-                      <TableHead className="w-8"></TableHead>
+                       <TableHead className="w-8">
+                         <Checkbox
+                           aria-label="Select all filtered"
+                           checked={filtered.length > 0 && filtered.every(c => selectedIds.has(c.id))}
+                           onCheckedChange={(v) => {
+                             setSelectedIds(prev => {
+                               const next = new Set(prev);
+                               if (v) filtered.forEach(c => next.add(c.id));
+                               else filtered.forEach(c => next.delete(c.id));
+                               return next;
+                             });
+                           }}
+                         />
+                       </TableHead>
                       <TableHead>Campus</TableHead>
                       <TableHead>Market</TableHead>
                       <TableHead>Signals</TableHead>
