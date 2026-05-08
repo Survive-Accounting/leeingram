@@ -148,6 +148,7 @@ const PurchasesPage = lazy(() => import("./pages/campus-ops/PurchasesPage"));
 const ProfessorsPage = lazy(() => import("./pages/campus-ops/ProfessorsPage"));
 const CampusAnalyticsPage = lazy(() => import("./pages/campus-ops/AnalyticsPage"));
 const CampusMarketingDashboard = lazy(() => import("./pages/admin/v2/CampusMarketingDashboard"));
+const RedditOpportunityEngine = lazy(() => import("./pages/admin/v2/RedditOpportunityEngine"));
 const CampusLandingPageV2 = lazy(() => import("./pages/admin/v2/CampusLandingPageV2"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
@@ -331,6 +332,7 @@ const AppRoutes = () => {
         <Route path="/admin/analytics/content" element={<ProtectedRoute><ContentAnalytics /></ProtectedRoute>} />
         <Route path="/admin/landing-pages" element={<ProtectedRoute><AdminLandingPages /></ProtectedRoute>} />
         <Route path="/admin/v2/campus-marketing" element={<ProtectedRoute><CampusMarketingDashboard /></ProtectedRoute>} />
+        <Route path="/admin/v2/campus-marketing/reddit" element={<ProtectedRoute><RedditOpportunityEngine /></ProtectedRoute>} />
         <Route path="/admin/auth" element={<ProtectedRoute><AdminAuth /></ProtectedRoute>} />
         <Route path="/admin/greek" element={<ProtectedRoute><AdminGreek /></ProtectedRoute>} />
         <Route path="/admin/legacy-links" element={<ProtectedRoute><LegacyLinks /></ProtectedRoute>} />

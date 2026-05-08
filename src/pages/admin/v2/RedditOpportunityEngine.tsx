@@ -1,0 +1,874 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import {
+  ArrowLeft, ExternalLink, Plus, Radio, Search, Calendar, Eye,
+  CheckCircle2, MessageSquare, Archive, Ban, FilePlus2, Loader2,
+} from "lucide-react";
+
+// ─────────────────────────────────────────────────────────────────────
+// Types
+// ─────────────────────────────────────────────────────────────────────
+type SourceType = "subreddit" | "search_query" | "campus_subreddit";
+type OppType =
+  | "ceq_candidate" | "short_video_candidate" | "free_explainer_candidate"
+  | "reddit_reply_candidate" | "campus_signal" | "course_code_signal"
+  | "textbook_signal" | "ignore";
+type OppStatus = "new" | "saved" | "make_content" | "responded" | "ignored" | "archived";
+
+interface RedditSource {
+  id: string;
+  source_type: SourceType;
+  subreddit_name: string | null;
+  search_query: string | null;
+  campus_id: string | null;
+  course_id: string | null;
+  is_active: boolean;
+  scan_frequency_minutes: number;
+  last_scanned_at: string | null;
+  notes: string | null;
+}
+interface RedditPost {
+  id: string;
+  reddit_post_id: string;
+  subreddit: string;
+  title: string | null;
+  body: string | null;
+  permalink: string | null;
+  url: string | null;
+  created_utc: string | null;
+  score: number;
+  comment_count: number;
+  matched_keywords: any;
+  matched_campus_id: string | null;
+  matched_course_id: string | null;
+  matched_chapter_id: string | null;
+  matched_topic: string | null;
+}
+interface RedditOpportunity {
+  id: string;
+  reddit_post_id: string;
+  campus_id: string | null;
+  course_id: string | null;
+  chapter_id: string | null;
+  opportunity_type: OppType;
+  opportunity_score: number;
+  status: OppStatus;
+  recommended_action: string | null;
+  ai_summary: string | null;
+  ai_response_draft: string | null;
+  asset_created_url: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  notes: string | null;
+}
+interface CampusLite { id: string; institution_name: string | null; name: string | null; }
+interface CourseLite { id: string; code: string | null; name: string | null; }
+interface ChapterLite { id: string; chapter_number: number | null; chapter_name: string | null; }
+
+const OPP_LABEL: Record<OppType, string> = {
+  ceq_candidate: "CEQ candidate",
+  short_video_candidate: "Short video",
+  free_explainer_candidate: "Free explainer",
+  reddit_reply_candidate: "Reply candidate",
+  campus_signal: "Campus signal",
+  course_code_signal: "Course-code signal",
+  textbook_signal: "Textbook signal",
+  ignore: "Ignore",
+};
+const STATUS_LABEL: Record<OppStatus, string> = {
+  new: "New", saved: "Saved", make_content: "Make content",
+  responded: "Responded", ignored: "Ignored", archived: "Archived",
+};
+const STATUS_TONE: Record<OppStatus, string> = {
+  new: "bg-sky-100 text-sky-800 border-sky-200",
+  saved: "bg-amber-100 text-amber-800 border-amber-200",
+  make_content: "bg-violet-100 text-violet-800 border-violet-200",
+  responded: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  ignored: "bg-slate-100 text-slate-600 border-slate-200",
+  archived: "bg-slate-100 text-slate-500 border-slate-200",
+};
+
+// ─────────────────────────────────────────────────────────────────────
+// Page
+// ─────────────────────────────────────────────────────────────────────
+export default function RedditOpportunityEngine() {
+  const { toast } = useToast();
+  const [tab, setTab] = useState("inbox");
+  const [sources, setSources] = useState<RedditSource[]>([]);
+  const [opps, setOpps] = useState<RedditOpportunity[]>([]);
+  const [posts, setPosts] = useState<RedditPost[]>([]);
+  const [campuses, setCampuses] = useState<CampusLite[]>([]);
+  const [courses, setCourses] = useState<CourseLite[]>([]);
+  const [chapters, setChapters] = useState<ChapterLite[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const refetch = async () => {
+    setLoading(true);
+    const [srcRes, oppRes, postRes, campRes, courseRes, chapRes] = await Promise.all([
+      (supabase as any).from("reddit_sources").select("*").order("created_at", { ascending: false }),
+      (supabase as any).from("reddit_opportunities").select("*").order("opportunity_score", { ascending: false }).limit(500),
+      (supabase as any).from("reddit_posts").select("*").order("created_utc", { ascending: false }).limit(500),
+      (supabase as any).from("campuses").select("id,institution_name,name").limit(2000),
+      (supabase as any).from("courses").select("id,code,name").limit(200),
+      (supabase as any).from("chapters").select("id,chapter_number,chapter_name").limit(500),
+    ]);
+    setSources(srcRes.data || []);
+    setOpps(oppRes.data || []);
+    setPosts(postRes.data || []);
+    setCampuses(campRes.data || []);
+    setCourses(courseRes.data || []);
+    setChapters(chapRes.data || []);
+    setLoading(false);
+  };
+  useEffect(() => { refetch(); }, []);
+
+  const postById = useMemo(() => new Map(posts.map(p => [p.id, p])), [posts]);
+  const campusById = useMemo(() => new Map(campuses.map(c => [c.id, c])), [campuses]);
+  const courseById = useMemo(() => new Map(courses.map(c => [c.id, c])), [courses]);
+  const chapterById = useMemo(() => new Map(chapters.map(c => [c.id, c])), [chapters]);
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <div className="max-w-[1400px] mx-auto p-6 space-y-6">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <Link to="/admin/v2/campus-marketing"
+              className="text-xs text-muted-foreground hover:text-slate-900 inline-flex items-center gap-1">
+              <ArrowLeft className="w-3 h-3" /> Back to Campus Marketing
+            </Link>
+            <h1 className="text-2xl font-bold text-slate-900 mt-1">Reddit Opportunity Engine</h1>
+            <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
+              Internal research, content, and outreach intelligence. Never auto-posts.
+              Use approved API/data-provider workflows only — usernames are hashed by default.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200">
+              Read-only ingest
+            </Badge>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <Stat label="Active sources" value={sources.filter(s => s.is_active).length} />
+          <Stat label="Posts ingested" value={posts.length} />
+          <Stat label="New opps" value={opps.filter(o => o.status === "new").length} />
+          <Stat label="Saved" value={opps.filter(o => o.status === "saved").length} />
+          <Stat label="Make content" value={opps.filter(o => o.status === "make_content").length} />
+        </div>
+
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList>
+            <TabsTrigger value="inbox">Opportunities Inbox</TabsTrigger>
+            <TabsTrigger value="sources">Sources</TabsTrigger>
+            <TabsTrigger value="historical">Historical Scan</TabsTrigger>
+            <TabsTrigger value="live">Live Listener</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="inbox" className="mt-4">
+            <OpportunitiesInbox
+              opps={opps} postById={postById} campusById={campusById}
+              courseById={courseById} chapterById={chapterById}
+              loading={loading} onChanged={refetch}
+            />
+          </TabsContent>
+
+          <TabsContent value="sources" className="mt-4">
+            <SourcesPanel
+              sources={sources} campuses={campuses} courses={courses}
+              loading={loading} onChanged={refetch}
+            />
+          </TabsContent>
+
+          <TabsContent value="historical" className="mt-4">
+            <HistoricalScanPanel campuses={campuses} courses={courses} />
+          </TabsContent>
+
+          <TabsContent value="live" className="mt-4">
+            <LiveListenerPanel sources={sources} onChanged={refetch} />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <Card className="border-slate-200">
+      <CardContent className="p-4">
+        <div className="text-2xl font-bold text-slate-900">{value}</div>
+        <div className="text-xs text-muted-foreground mt-0.5">{label}</div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Opportunities Inbox
+// ─────────────────────────────────────────────────────────────────────
+function OpportunitiesInbox({
+  opps, postById, campusById, courseById, chapterById, loading, onChanged,
+}: {
+  opps: RedditOpportunity[];
+  postById: Map<string, RedditPost>;
+  campusById: Map<string, CampusLite>;
+  courseById: Map<string, CourseLite>;
+  chapterById: Map<string, ChapterLite>;
+  loading: boolean;
+  onChanged: () => void;
+}) {
+  const { toast } = useToast();
+  const [statusFilter, setStatusFilter] = useState<OppStatus | "all">("new");
+  const [typeFilter, setTypeFilter] = useState<OppType | "all">("all");
+  const [search, setSearch] = useState("");
+  const [drawer, setDrawer] = useState<RedditOpportunity | null>(null);
+
+  const filtered = useMemo(() => {
+    return opps.filter(o => {
+      if (statusFilter !== "all" && o.status !== statusFilter) return false;
+      if (typeFilter !== "all" && o.opportunity_type !== typeFilter) return false;
+      if (search) {
+        const post = postById.get(o.reddit_post_id);
+        const hay = `${post?.title || ""} ${post?.body || ""} ${post?.subreddit || ""}`.toLowerCase();
+        if (!hay.includes(search.toLowerCase())) return false;
+      }
+      return true;
+    });
+  }, [opps, statusFilter, typeFilter, search, postById]);
+
+  const setStatus = async (id: string, status: OppStatus) => {
+    const { error } = await (supabase as any).from("reddit_opportunities")
+      .update({ status, reviewed_at: new Date().toISOString() }).eq("id", id);
+    if (error) {
+      toast({ title: "Failed", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: `Marked ${STATUS_LABEL[status]}` });
+      onChanged();
+    }
+  };
+
+  return (
+    <Card className="border-slate-200">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center justify-between">
+          <span>Inbox ({filtered.length})</span>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="absolute left-2 top-2 w-3.5 h-3.5 text-muted-foreground" />
+              <Input className="h-8 pl-7 text-xs w-56" placeholder="Search title or body…"
+                value={search} onChange={e => setSearch(e.target.value)} />
+            </div>
+            <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
+              <SelectTrigger className="h-8 text-xs w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {Object.entries(STATUS_LABEL).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>{v}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={typeFilter} onValueChange={(v: any) => setTypeFilter(v)}>
+              <SelectTrigger className="h-8 text-xs w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All types</SelectItem>
+                {Object.entries(OPP_LABEL).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>{v}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            <Loader2 className="w-4 h-4 mx-auto animate-spin mb-2" />Loading…
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="py-16 text-center">
+            <Radio className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+            <div className="text-sm font-medium text-slate-700">No opportunities yet</div>
+            <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+              Opportunities will appear here once Reddit ingestion runs against your active sources.
+              Set up sources and a historical scan first.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Subreddit</TableHead>
+                  <TableHead>Match</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead className="text-center">Score</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map(o => {
+                  const post = postById.get(o.reddit_post_id);
+                  const camp = o.campus_id ? campusById.get(o.campus_id) : null;
+                  const course = o.course_id ? courseById.get(o.course_id) : null;
+                  const chap = o.chapter_id ? chapterById.get(o.chapter_id) : null;
+                  return (
+                    <TableRow key={o.id} className="align-top">
+                      <TableCell className="max-w-[320px]">
+                        <button className="text-left text-sm font-medium text-slate-900 hover:text-sky-700 line-clamp-2"
+                          onClick={() => setDrawer(o)}>
+                          {post?.title || "(no title)"}
+                        </button>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">r/{post?.subreddit}</TableCell>
+                      <TableCell className="text-xs">
+                        <div className="space-y-0.5">
+                          {camp && <div className="text-slate-700">{camp.institution_name || camp.name}</div>}
+                          {course && <div className="text-muted-foreground">{course.code || course.name}</div>}
+                          {chap && <div className="text-muted-foreground">Ch {chap.chapter_number}</div>}
+                          {!camp && !course && !chap && <span className="text-muted-foreground">—</span>}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-[10px]">{OPP_LABEL[o.opportunity_type]}</Badge>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <span className="font-mono text-xs font-semibold">{o.opportunity_score}</span>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {new Date(o.created_at).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={`text-[10px] border ${STATUS_TONE[o.status]}`}>
+                          {STATUS_LABEL[o.status]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          {post?.permalink && (
+                            <Button size="sm" variant="ghost" className="h-7 px-2"
+                              onClick={() => window.open(post.permalink!.startsWith("http") ? post.permalink! : `https://reddit.com${post.permalink}`, "_blank")}>
+                              <ExternalLink className="w-3 h-3" />
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setDrawer(o)}>
+                            <Eye className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+
+      <OppDetailDialog
+        opp={drawer} post={drawer ? postById.get(drawer.reddit_post_id) ?? null : null}
+        onClose={() => setDrawer(null)}
+        onStatus={(s) => drawer && setStatus(drawer.id, s).then(() => setDrawer(null))}
+      />
+    </Card>
+  );
+}
+
+function OppDetailDialog({
+  opp, post, onClose, onStatus,
+}: {
+  opp: RedditOpportunity | null;
+  post: RedditPost | null;
+  onClose: () => void;
+  onStatus: (s: OppStatus) => void;
+}) {
+  if (!opp) return null;
+  const link = post?.permalink
+    ? (post.permalink.startsWith("http") ? post.permalink : `https://reddit.com${post.permalink}`)
+    : post?.url || null;
+  return (
+    <Dialog open={!!opp} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-base">{post?.title || "(untitled post)"}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>r/{post?.subreddit}</span>
+            <span>•</span>
+            <span>Score {post?.score ?? 0}</span>
+            <span>•</span>
+            <span>{post?.comment_count ?? 0} comments</span>
+            {link && (
+              <>
+                <span>•</span>
+                <a href={link} target="_blank" rel="noreferrer"
+                  className="text-sky-700 hover:underline inline-flex items-center gap-1">
+                  Open on Reddit <ExternalLink className="w-3 h-3" />
+                </a>
+              </>
+            )}
+          </div>
+          {post?.body && (
+            <div className="bg-slate-50 border rounded p-3 text-xs whitespace-pre-wrap max-h-64 overflow-auto">
+              {post.body}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <Label className="text-[11px]">Type</Label>
+              <div>{OPP_LABEL[opp.opportunity_type]}</div>
+            </div>
+            <div>
+              <Label className="text-[11px]">Score</Label>
+              <div className="font-mono font-semibold">{opp.opportunity_score}</div>
+            </div>
+          </div>
+          {opp.ai_summary && (
+            <div>
+              <Label className="text-[11px]">AI summary</Label>
+              <div className="text-xs">{opp.ai_summary}</div>
+            </div>
+          )}
+          {opp.ai_response_draft && (
+            <div>
+              <Label className="text-[11px]">Draft reply (human review only)</Label>
+              <Textarea readOnly rows={4} className="text-xs" value={opp.ai_response_draft} />
+            </div>
+          )}
+          {opp.recommended_action && (
+            <div>
+              <Label className="text-[11px]">Recommended action</Label>
+              <div className="text-xs">{opp.recommended_action}</div>
+            </div>
+          )}
+        </div>
+        <DialogFooter className="flex flex-wrap gap-2 sm:justify-start">
+          <Button size="sm" variant="outline" onClick={() => onStatus("saved")}>
+            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />Save
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => onStatus("make_content")}>
+            <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Make content
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => onStatus("responded")}>
+            <MessageSquare className="w-3.5 h-3.5 mr-1.5" />Mark responded
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => onStatus("ignored")}>
+            <Ban className="w-3.5 h-3.5 mr-1.5" />Ignore
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => onStatus("archived")}>
+            <Archive className="w-3.5 h-3.5 mr-1.5" />Archive
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Sources Panel
+// ─────────────────────────────────────────────────────────────────────
+function SourcesPanel({
+  sources, campuses, courses, loading, onChanged,
+}: {
+  sources: RedditSource[];
+  campuses: CampusLite[];
+  courses: CourseLite[];
+  loading: boolean;
+  onChanged: () => void;
+}) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+
+  const toggleActive = async (id: string, val: boolean) => {
+    const { error } = await (supabase as any).from("reddit_sources")
+      .update({ is_active: val }).eq("id", id);
+    if (error) toast({ title: "Failed", description: error.message, variant: "destructive" });
+    else onChanged();
+  };
+  const remove = async (id: string) => {
+    if (!confirm("Delete this source?")) return;
+    const { error } = await (supabase as any).from("reddit_sources").delete().eq("id", id);
+    if (error) toast({ title: "Failed", description: error.message, variant: "destructive" });
+    else { toast({ title: "Source removed" }); onChanged(); }
+  };
+
+  return (
+    <Card className="border-slate-200">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center justify-between">
+          <span>Reddit Sources ({sources.length})</span>
+          <Button size="sm" onClick={() => setOpen(true)}>
+            <Plus className="w-3.5 h-3.5 mr-1.5" /> Add source
+          </Button>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <div className="py-8 text-center text-sm text-muted-foreground">
+            <Loader2 className="w-4 h-4 mx-auto animate-spin" />
+          </div>
+        ) : sources.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-8 text-center">
+            No sources yet. Add a subreddit, search query, or campus subreddit to start monitoring.
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Type</TableHead>
+                <TableHead>Target</TableHead>
+                <TableHead>Campus</TableHead>
+                <TableHead>Course</TableHead>
+                <TableHead>Frequency</TableHead>
+                <TableHead>Last scanned</TableHead>
+                <TableHead className="text-center">Active</TableHead>
+                <TableHead></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sources.map(s => {
+                const camp = s.campus_id ? campuses.find(c => c.id === s.campus_id) : null;
+                const course = s.course_id ? courses.find(c => c.id === s.course_id) : null;
+                return (
+                  <TableRow key={s.id}>
+                    <TableCell>
+                      <Badge variant="outline" className="text-[10px]">{s.source_type.replace(/_/g, " ")}</Badge>
+                    </TableCell>
+                    <TableCell className="text-xs font-mono">
+                      {s.subreddit_name ? `r/${s.subreddit_name}` : s.search_query || "—"}
+                    </TableCell>
+                    <TableCell className="text-xs">{camp?.institution_name || camp?.name || "—"}</TableCell>
+                    <TableCell className="text-xs">{course?.code || course?.name || "—"}</TableCell>
+                    <TableCell className="text-xs">{s.scan_frequency_minutes}m</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {s.last_scanned_at ? new Date(s.last_scanned_at).toLocaleString() : "Never"}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch checked={s.is_active} onCheckedChange={(v) => toggleActive(s.id, v)} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button size="sm" variant="ghost" className="h-7 text-xs text-rose-600"
+                        onClick={() => remove(s.id)}>Delete</Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+
+      <AddSourceDialog open={open} onOpenChange={setOpen}
+        campuses={campuses} courses={courses} onCreated={onChanged} />
+    </Card>
+  );
+}
+
+function AddSourceDialog({
+  open, onOpenChange, campuses, courses, onCreated,
+}: {
+  open: boolean; onOpenChange: (b: boolean) => void;
+  campuses: CampusLite[]; courses: CourseLite[]; onCreated: () => void;
+}) {
+  const { toast } = useToast();
+  const [type, setType] = useState<SourceType>("subreddit");
+  const [subreddit, setSubreddit] = useState("");
+  const [query, setQuery] = useState("");
+  const [campusId, setCampusId] = useState<string>("none");
+  const [courseId, setCourseId] = useState<string>("none");
+  const [frequency, setFrequency] = useState(60);
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const reset = () => {
+    setType("subreddit"); setSubreddit(""); setQuery("");
+    setCampusId("none"); setCourseId("none"); setFrequency(60); setNotes("");
+  };
+
+  const submit = async () => {
+    if (type !== "search_query" && !subreddit.trim()) {
+      toast({ title: "Subreddit required", variant: "destructive" }); return;
+    }
+    if (type === "search_query" && !query.trim()) {
+      toast({ title: "Search query required", variant: "destructive" }); return;
+    }
+    setSaving(true);
+    const { error } = await (supabase as any).from("reddit_sources").insert({
+      source_type: type,
+      subreddit_name: subreddit.trim().replace(/^r\//, "") || null,
+      search_query: query.trim() || null,
+      campus_id: campusId === "none" ? null : campusId,
+      course_id: courseId === "none" ? null : courseId,
+      scan_frequency_minutes: frequency,
+      notes: notes.trim() || null,
+    });
+    setSaving(false);
+    if (error) {
+      toast({ title: "Failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Source added" });
+    reset();
+    onCreated();
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Add Reddit source</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <div>
+            <Label className="text-xs">Source type</Label>
+            <Select value={type} onValueChange={(v: any) => setType(v)}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="subreddit">Subreddit</SelectItem>
+                <SelectItem value="campus_subreddit">Campus subreddit</SelectItem>
+                <SelectItem value="search_query">Search query</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {type !== "search_query" && (
+            <div>
+              <Label className="text-xs">Subreddit name</Label>
+              <Input className="h-9 text-sm" placeholder="Accounting"
+                value={subreddit} onChange={e => setSubreddit(e.target.value)} />
+            </div>
+          )}
+          {type === "search_query" && (
+            <div>
+              <Label className="text-xs">Search query</Label>
+              <Input className="h-9 text-sm" placeholder='e.g. "ACCY 303" OR "intermediate accounting"'
+                value={query} onChange={e => setQuery(e.target.value)} />
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label className="text-xs">Campus (optional)</Label>
+              <Select value={campusId} onValueChange={setCampusId}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  <SelectItem value="none">None</SelectItem>
+                  {campuses.slice(0, 500).map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.institution_name || c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs">Course (optional)</Label>
+              <Select value={courseId} onValueChange={setCourseId}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {courses.map(c => (
+                    <SelectItem key={c.id} value={c.id}>{c.code || c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">Scan frequency (minutes)</Label>
+            <Input type="number" min={5} className="h-9 text-sm" value={frequency}
+              onChange={e => setFrequency(parseInt(e.target.value) || 60)} />
+          </div>
+          <div>
+            <Label className="text-xs">Notes</Label>
+            <Textarea rows={2} className="text-sm" value={notes} onChange={e => setNotes(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={submit} disabled={saving}>
+            {saving && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+            Add source
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Historical Scan Panel (placeholder — queues a job spec)
+// ─────────────────────────────────────────────────────────────────────
+function HistoricalScanPanel({
+  campuses, courses,
+}: { campuses: CampusLite[]; courses: CourseLite[] }) {
+  const { toast } = useToast();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [query, setQuery] = useState("");
+  const [subreddit, setSubreddit] = useState("");
+  const [campusId, setCampusId] = useState("none");
+  const [maxResults, setMaxResults] = useState(500);
+  const [provider, setProvider] = useState("reddit_official");
+  const [notes, setNotes] = useState("");
+
+  const queue = () => {
+    if (!query.trim()) {
+      toast({ title: "Search query required", variant: "destructive" }); return;
+    }
+    // Persists as an inactive source row tagged as historical until a worker picks it up.
+    (supabase as any).from("reddit_sources").insert({
+      source_type: "search_query",
+      search_query: query.trim(),
+      subreddit_name: subreddit.trim() || null,
+      campus_id: campusId === "none" ? null : campusId,
+      is_active: false,
+      scan_frequency_minutes: 0,
+      notes: `[historical scan] ${from || "—"} → ${to || "—"} | max=${maxResults} | provider=${provider}${notes ? ` | ${notes}` : ""}`,
+    }).then(({ error }: any) => {
+      if (error) toast({ title: "Failed", description: error.message, variant: "destructive" });
+      else toast({ title: "Historical scan queued", description: "A worker will pick this up once Reddit ingestion is wired." });
+    });
+  };
+
+  return (
+    <Card className="border-slate-200">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Calendar className="w-4 h-4" /> Historical Scan Setup
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-xs text-muted-foreground">
+          Queue a one-time historical scan. This stores the spec; the actual ingestion runs when the
+          Reddit provider integration is wired in. No raw HTML scraping — approved API/data providers only.
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label className="text-xs">From (UTC)</Label>
+            <Input type="date" className="h-9 text-sm" value={from} onChange={e => setFrom(e.target.value)} />
+          </div>
+          <div>
+            <Label className="text-xs">To (UTC)</Label>
+            <Input type="date" className="h-9 text-sm" value={to} onChange={e => setTo(e.target.value)} />
+          </div>
+        </div>
+        <div>
+          <Label className="text-xs">Search query</Label>
+          <Input className="h-9 text-sm" placeholder='e.g. "intermediate accounting" homework help'
+            value={query} onChange={e => setQuery(e.target.value)} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label className="text-xs">Subreddit (optional)</Label>
+            <Input className="h-9 text-sm" placeholder="Accounting" value={subreddit}
+              onChange={e => setSubreddit(e.target.value)} />
+          </div>
+          <div>
+            <Label className="text-xs">Campus (optional)</Label>
+            <Select value={campusId} onValueChange={setCampusId}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent className="max-h-72">
+                <SelectItem value="none">None</SelectItem>
+                {campuses.slice(0, 500).map(c => (
+                  <SelectItem key={c.id} value={c.id}>{c.institution_name || c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label className="text-xs">Max results</Label>
+            <Input type="number" min={1} className="h-9 text-sm" value={maxResults}
+              onChange={e => setMaxResults(parseInt(e.target.value) || 500)} />
+          </div>
+          <div>
+            <Label className="text-xs">Provider</Label>
+            <Select value={provider} onValueChange={setProvider}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="reddit_official">Reddit Official API</SelectItem>
+                <SelectItem value="pushshift">Pushshift archive</SelectItem>
+                <SelectItem value="manual_export">Manual CSV import</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div>
+          <Label className="text-xs">Notes</Label>
+          <Textarea rows={2} className="text-sm" value={notes} onChange={e => setNotes(e.target.value)} />
+        </div>
+        <Button onClick={queue}>Queue historical scan</Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Live Listener Panel (read-only summary)
+// ─────────────────────────────────────────────────────────────────────
+function LiveListenerPanel({ sources, onChanged }: { sources: RedditSource[]; onChanged: () => void }) {
+  const active = sources.filter(s => s.is_active && s.scan_frequency_minutes > 0);
+  return (
+    <Card className="border-slate-200">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Radio className="w-4 h-4" /> Live Listener
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-xs text-muted-foreground mb-3">
+          Active sources are scanned on their configured schedule by the ingestion worker (when wired).
+          Toggle sources on/off in the Sources tab.
+        </p>
+        {active.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-6 text-center">No active sources scheduled.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Source</TableHead>
+                <TableHead>Frequency</TableHead>
+                <TableHead>Last scanned</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {active.map(s => (
+                <TableRow key={s.id}>
+                  <TableCell className="text-xs font-mono">
+                    {s.subreddit_name ? `r/${s.subreddit_name}` : s.search_query}
+                  </TableCell>
+                  <TableCell className="text-xs">every {s.scan_frequency_minutes}m</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {s.last_scanned_at ? new Date(s.last_scanned_at).toLocaleString() : "Never"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
