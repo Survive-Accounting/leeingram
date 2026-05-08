@@ -780,6 +780,38 @@ function CampusDetailDrawer({
     onChanged();
   };
 
+  const setLandingStatus = async (
+    landing_page_status: "hidden" | "needs_review" | "approved" | "live",
+    extra: Partial<Campus> = {},
+  ) => {
+    setSaving(true);
+    const update: any = {
+      landing_page_status,
+      ...extra,
+    };
+    if (landing_page_status === "live") {
+      update.is_active = true;
+      update.status = "live";
+      update.landing_page_approved_at = new Date().toISOString();
+    } else if (landing_page_status === "hidden") {
+      update.is_active = false;
+    }
+    const { error } = await (supabase as any).from("campuses").update(update).eq("id", campus.id);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Update failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    if (notes.trim()) {
+      await (supabase as any).from("admin_notes").insert({
+        entity_type: "campus", entity_id: campus.id, note: `[landing:${landing_page_status}] ${notes.trim()}`,
+      });
+      setNotes("");
+    }
+    toast({ title: "Landing page updated", description: `Status set to ${landing_page_status}` });
+    onChanged();
+  };
+
   return (
     <Sheet open={!!campus} onOpenChange={(o) => !o && onClose()}>
       <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
