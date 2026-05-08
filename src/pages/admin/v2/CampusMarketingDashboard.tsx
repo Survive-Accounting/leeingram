@@ -1991,6 +1991,7 @@ export default function CampusMarketingDashboard() {
         campusCourses={campusCourses}
         pricing={pricing}
         accessPeriods={accessPeriods}
+        signals={signals}
         onClose={() => setSelected(null)}
         onChanged={refetchAll}
       />
