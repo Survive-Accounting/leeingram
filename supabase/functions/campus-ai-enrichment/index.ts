@@ -173,10 +173,10 @@ function validateTheme(theme: any): { ok: boolean; warnings: string[] } {
   return { ok: warnings.length === 0, warnings };
 }
 
-// ---------- OpenAI call ----------
-async function callOpenAI(campus: any): Promise<any> {
-  const apiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!apiKey) throw new Error("OPENAI_API_KEY not set");
+// ---------- Anthropic call ----------
+async function callAnthropic(campus: any): Promise<any> {
+  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
 
   const ctx = [
     `University name: ${campus.name}`,
@@ -208,33 +208,33 @@ Return ALL fields via the save_campus_enrichment tool. Rules:
 - For course_codes: only include the four SA courses you can confidently map to a real course at this school. Skip any you don't know. Do not invent course numbers. confidence is 0-100.
 - For schools where you don't know specific course codes, return course_codes as an empty array.`;
 
-  const r = await fetch(OPENAI_URL, {
+  const r = await fetch(ANTHROPIC_URL, {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${apiKey}`,
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     },
     body: JSON.stringify({
       model: MODEL,
+      max_tokens: 4096,
       messages: [{ role: "user", content: prompt }],
       tools: [ENRICH_TOOL],
-      tool_choice: { type: "function", function: { name: "save_campus_enrichment" } },
+      tool_choice: { type: "tool", name: "save_campus_enrichment" },
     }),
     signal: AbortSignal.timeout(90000),
   });
 
   if (!r.ok) {
     const t = await r.text();
-    throw new Error(`OpenAI ${r.status}: ${t.slice(0, 300)}`);
+    throw new Error(`Anthropic ${r.status}: ${t.slice(0, 400)}`);
   }
   const data = await r.json();
-  const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
-  if (!toolCall?.function?.arguments) throw new Error("No tool_call in OpenAI response");
-  try {
-    return JSON.parse(toolCall.function.arguments);
-  } catch (e) {
-    throw new Error(`Failed to parse tool args: ${(e as Error).message}`);
+  const toolUse = (data.content || []).find((c: any) => c.type === "tool_use");
+  if (!toolUse?.input) {
+    throw new Error(`No tool_use in Anthropic response: ${JSON.stringify(data).slice(0, 400)}`);
   }
+  return toolUse.input;
 }
 
 // ---------- Main per-campus processor ----------
