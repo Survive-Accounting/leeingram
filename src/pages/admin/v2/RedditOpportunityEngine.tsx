@@ -1505,24 +1505,60 @@ function HistoricalScanPanel({
   const [provider, setProvider] = useState("arctic_shift");
   const [notes, setNotes] = useState("");
 
-  const queue = () => {
-    if (!query.trim()) {
-      toast({ title: "Search query required", variant: "destructive" }); return;
+  const [running, setRunning] = useState(false);
+
+  const insertJob = async () => {
+    const sub = subreddit.trim().replace(/^r\//, "");
+    const search_category = sub ? "subreddit_scan" : "topic";
+    const { data, error } = await (supabase as any)
+      .from("reddit_search_jobs")
+      .insert({
+        provider,
+        search_query: query.trim(),
+        search_category,
+        search_target: "posts",
+        subreddit: sub || null,
+        campus_id: campusId === "none" ? null : campusId,
+        date_start: from || null,
+        date_end: to || null,
+        max_results: maxResults,
+        status: "queued",
+        metadata: notes ? { notes } : {},
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return data.id as string;
+  };
+
+  const queue = async () => {
+    if (!query.trim()) { toast({ title: "Search query required", variant: "destructive" }); return; }
+    try {
+      await insertJob();
+      toast({ title: "Search job queued", description: "Click 'Run now' to execute, or use the Search Runner." });
+      window.dispatchEvent(new CustomEvent("reddit-jobs-changed"));
+    } catch (e: any) {
+      toast({ title: "Failed", description: e.message, variant: "destructive" });
     }
-    (supabase as any).from("reddit_scan_jobs").insert({
-      provider,
-      search_query: query.trim(),
-      subreddit: subreddit.trim() || null,
-      campus_id: campusId === "none" ? null : campusId,
-      date_start: from || null,
-      date_end: to || null,
-      max_results: maxResults,
-      status: "queued",
-      notes: notes || null,
-    }).then(({ error }: any) => {
-      if (error) toast({ title: "Failed", description: error.message, variant: "destructive" });
-      else toast({ title: "Search job queued", description: `Provider: ${provider}. Worker will pick this up when the adapter is available.` });
-    });
+  };
+
+  const queueAndRun = async () => {
+    if (!query.trim()) { toast({ title: "Search query required", variant: "destructive" }); return; }
+    setRunning(true);
+    try {
+      const id = await insertJob();
+      const { data, error } = await supabase.functions.invoke("reddit-search-runner", {
+        body: { jobIds: [id], triggerTriage: true },
+      });
+      if (error) throw new Error(error.message);
+      const imported = data?.imported ?? 0;
+      toast({ title: "Scan complete", description: `Imported ${imported} post(s).` });
+      window.dispatchEvent(new CustomEvent("reddit-jobs-changed"));
+    } catch (e: any) {
+      toast({ title: "Run failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRunning(false);
+    }
   };
 
   return (
