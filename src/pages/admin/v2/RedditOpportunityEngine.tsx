@@ -620,6 +620,55 @@ function OpportunitiesInbox({
         onClose={() => setMakeContentOpp(null)}
         onCreated={() => { setMakeContentOpp(null); onChanged(); }}
       />
+      <Dialog open={byJobOpen} onOpenChange={setByJobOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">Triage posts from search jobs</DialogTitle>
+          </DialogHeader>
+          <div className="text-xs text-muted-foreground">
+            Pick one or more completed search jobs. AI will triage their imported posts (up to 100).
+          </div>
+          <div className="mt-2 max-h-80 overflow-auto rounded border bg-white">
+            {jobOptions.length === 0 && (
+              <div className="p-3 text-xs text-muted-foreground">No jobs with imported posts.</div>
+            )}
+            {jobOptions.map(j => {
+              const checked = selectedJobIds.has(j.id);
+              return (
+                <label key={j.id}
+                  className={`flex items-start gap-2 px-3 py-2 text-xs border-b cursor-pointer ${checked ? "bg-sky-50" : "hover:bg-slate-50"}`}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => {
+                      const s = new Set(selectedJobIds);
+                      checked ? s.delete(j.id) : s.add(j.id);
+                      setSelectedJobIds(s);
+                    }}
+                    className="mt-0.5"
+                  />
+                  <div className="flex-1">
+                    <div className="font-mono">{j.label}</div>
+                    <div className="text-[10px] text-muted-foreground">{j.imported} imported</div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setByJobOpen(false)}>Cancel</Button>
+            <Button size="sm" disabled={triaging || selectedJobIds.size === 0}
+              onClick={async () => {
+                const ids = Array.from(selectedJobIds);
+                setByJobOpen(false);
+                await runTriage("by_job", { search_job_ids: ids });
+              }}>
+              {triaging ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+              Triage {selectedJobIds.size} job(s)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
