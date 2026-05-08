@@ -24,6 +24,7 @@ import {
   Building2, Globe, Sparkles, ShieldCheck, EyeOff, Radio,
   AlertTriangle, DollarSign, ExternalLink, Search, RefreshCw, X,
   Loader2, CheckCircle2, AlertCircle, Zap, Monitor, Smartphone, Copy,
+  Download, Calculator, Eye,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
