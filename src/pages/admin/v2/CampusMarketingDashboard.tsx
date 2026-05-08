@@ -2451,6 +2451,9 @@ export default function CampusMarketingDashboard() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <a href="/admin/v2/campus-marketing/reddit"><Radio className="w-3.5 h-3.5 mr-1.5" /> Reddit Engine</a>
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setPreseedOpen(true)}>
               <Upload className="w-3.5 h-3.5 mr-1.5" /> Preseed Campuses
             </Button>
