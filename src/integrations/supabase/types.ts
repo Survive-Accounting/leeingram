@@ -1733,6 +1733,14 @@ export type Database = {
           priority_score: number
           priority_tier: string
           region: string | null
+          rmp_last_checked_at: string | null
+          rmp_match_confidence: number
+          rmp_match_notes: string | null
+          rmp_match_status: string
+          rmp_raw_matches_json: Json
+          rmp_school_id: string | null
+          rmp_school_name: string | null
+          rmp_school_url: string | null
           school_type: string | null
           semester_end: string | null
           semester_start: string | null
@@ -1804,6 +1812,14 @@ export type Database = {
           priority_score?: number
           priority_tier?: string
           region?: string | null
+          rmp_last_checked_at?: string | null
+          rmp_match_confidence?: number
+          rmp_match_notes?: string | null
+          rmp_match_status?: string
+          rmp_raw_matches_json?: Json
+          rmp_school_id?: string | null
+          rmp_school_name?: string | null
+          rmp_school_url?: string | null
           school_type?: string | null
           semester_end?: string | null
           semester_start?: string | null
@@ -1875,6 +1891,14 @@ export type Database = {
           priority_score?: number
           priority_tier?: string
           region?: string | null
+          rmp_last_checked_at?: string | null
+          rmp_match_confidence?: number
+          rmp_match_notes?: string | null
+          rmp_match_status?: string
+          rmp_raw_matches_json?: Json
+          rmp_school_id?: string | null
+          rmp_school_name?: string | null
+          rmp_school_url?: string | null
           school_type?: string | null
           semester_end?: string | null
           semester_start?: string | null
