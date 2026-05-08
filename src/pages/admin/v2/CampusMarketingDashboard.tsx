@@ -756,7 +756,8 @@ function CampusDetailDrawer({
   const priceRows = pricing.filter(p => p.campus_id === campus.id);
   const courseById = new Map(courses.map(c => [c.id, c]));
 
-  const previewUrl = `${window.location.origin}/${campus.slug}`;
+  const publicUrl = `${window.location.origin}/campus/${campus.slug}`;
+  const previewUrl = `${window.location.origin}/admin/v2/campus-marketing/preview/${campus.slug}`;
 
   const setStatus = async (status: CampusStatus, extra: Partial<Campus> = {}) => {
     setSaving(true);
