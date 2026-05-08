@@ -241,13 +241,15 @@ function Stat({ label, value }: { label: string; value: number }) {
 // Opportunities Inbox
 // ─────────────────────────────────────────────────────────────────────
 function OpportunitiesInbox({
-  opps, postById, campusById, courseById, chapterById, loading, onChanged,
+  opps, postById, campusById, courseById, chapterById, courses, chapters, loading, onChanged,
 }: {
   opps: RedditOpportunity[];
   postById: Map<string, RedditPost>;
   campusById: Map<string, CampusLite>;
   courseById: Map<string, CourseLite>;
   chapterById: Map<string, ChapterLite>;
+  courses: CourseLite[];
+  chapters: ChapterLite[];
   loading: boolean;
   onChanged: () => void;
 }) {
@@ -257,6 +259,7 @@ function OpportunitiesInbox({
   const [quickFilter, setQuickFilter] = useState<"all" | "ceq" | "explainer" | "reply" | "campus" | "high_score" | "ignore">("all");
   const [search, setSearch] = useState("");
   const [drawer, setDrawer] = useState<RedditOpportunity | null>(null);
+  const [makeContentOpp, setMakeContentOpp] = useState<RedditOpportunity | null>(null);
   const [triaging, setTriaging] = useState(false);
 
   const filtered = useMemo(() => {
