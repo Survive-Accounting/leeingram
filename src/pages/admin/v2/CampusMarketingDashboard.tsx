@@ -100,13 +100,33 @@ interface PricingRow {
   campus_id: string | null;
   product_type: string;
   price_cents: number;
+  anchor_price_cents: number | null;
   label: string | null;
   is_active: boolean;
   valid_from: string | null;
   valid_until: string | null;
   discount_percent: number | null;
   discount_label: string | null;
+  pricing_tier: string | null;
+  access_period_key: string | null;
+  checkout_label: string | null;
+  internal_notes: string | null;
 }
+
+interface AccessPeriod {
+  id: string;
+  access_period_key: string;
+  label: string;
+  short_label: string | null;
+  valid_from: string;
+  valid_until: string;
+  default_price_cents: number | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+const PRICING_TIERS = ["beta_free", "founding_student", "standard", "discounted", "custom"] as const;
+type PricingTier = typeof PRICING_TIERS[number];
 
 interface CourseRow { id: string; code: string; course_name: string }
 
