@@ -931,7 +931,7 @@ function OppDetailDialog({
             <p className="text-[10px] text-muted-foreground mt-1">
               Drafts are for manual review only — never auto-posted. Be helpful even if the reader never clicks anything.
             </p>
-          </Field>
+          </div>
 
           <Field label="Notes">
             <Textarea rows={3} className="text-xs" placeholder="Internal notes…"
