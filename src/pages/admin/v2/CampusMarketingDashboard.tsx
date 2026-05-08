@@ -1259,6 +1259,7 @@ export default function CampusMarketingDashboard() {
                             {c.email_domain || c.domains?.[0] || <span className="text-rose-600">—</span>}
                           </TableCell>
                           <TableCell><HipolabsBadge status={c.hipolabs_status} /></TableCell>
+                          <TableCell><AIBadge status={c.ai_enrichment_status} /></TableCell>
                           <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>{c.mascot || "—"}</TableCell>
                           <TableCell className="cursor-pointer" onClick={() => setSelected(c)}><ColorSwatches c={c} /></TableCell>
                           <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
