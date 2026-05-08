@@ -24,95 +24,100 @@ const SA_COURSES: Record<string, string> = {
 
 // ---------- Tool schema for Claude ----------
 const ENRICH_TOOL = {
-  name: "save_campus_enrichment",
-  description: "Return structured enrichment data for a US university campus.",
-  input_schema: {
-    type: "object",
-    properties: {
-      identity: {
-        type: "object",
-        properties: {
-          short_name: { type: "string", description: "Casual name used by students, e.g. 'Ole Miss', 'UT Austin'." },
-          mascot: { type: "string" },
-          cheer: { type: "string", description: "Short school cheer if widely known. Empty string if unknown." },
-          city: { type: "string" },
-          state: { type: "string", description: "Two-letter US state code." },
-          school_type: { type: "string", enum: ["public_university", "private_university", "community_college", "liberal_arts", "technical", "other"] },
-          business_school_name: { type: "string", description: "e.g. 'Patterson School of Accountancy'. Empty if unknown." },
-          accounting_department_name: { type: "string", description: "Empty if unknown." },
-        },
-        required: ["short_name", "mascot", "city", "state", "school_type"],
-      },
-      branding: {
-        type: "object",
-        properties: {
-          color_primary: { type: "string", description: "Hex like #14213D — official primary school color." },
-          color_secondary: { type: "string", description: "Hex." },
-          color_tertiary: { type: "string", description: "Hex." },
-        },
-        required: ["color_primary"],
-      },
-      theme: {
-        type: "object",
-        description:
-          "Survive-Accounting-friendly theme derived from school colors. Do NOT use raw bright school colors as large backgrounds. Prefer school colors as accents, buttons, borders, gradients, badges. Keep text readable. Use dark navy neutrals when school colors are too bright. Avoid yellow/gold as a large background unless darkened.",
-        properties: {
-          brand: {
-            type: "object",
-            properties: {
-              primary: { type: "string" },
-              secondary: { type: "string" },
-              tertiary: { type: "string" },
-            },
-            required: ["primary", "secondary", "tertiary"],
-          },
-          ui: {
-            type: "object",
-            properties: {
-              background: { type: "string", description: "Page background. Usually a dark neutral." },
-              surface: { type: "string", description: "Card surface." },
-              surface_alt: { type: "string" },
-              text_primary: { type: "string" },
-              text_secondary: { type: "string" },
-              cta: { type: "string", description: "Primary CTA button background." },
-              cta_text: { type: "string", description: "Text on CTA — must contrast cta." },
-              border: { type: "string" },
-              accent_soft: { type: "string" },
-            },
-            required: ["background", "surface", "surface_alt", "text_primary", "text_secondary", "cta", "cta_text", "border", "accent_soft"],
-          },
-          theme_mode: { type: "string", enum: ["dark", "light", "hybrid"] },
-          contrast_notes: { type: "string" },
-          safe_to_use: { type: "boolean" },
-        },
-        required: ["brand", "ui", "theme_mode", "contrast_notes", "safe_to_use"],
-      },
-      course_codes: {
-        type: "array",
-        description: "Local course codes/names for the four Survive Accounting courses. Omit any you genuinely don't know — do NOT invent codes.",
-        items: {
+  type: "function" as const,
+  function: {
+    name: "save_campus_enrichment",
+    description: "Return structured enrichment data for a US university campus.",
+    parameters: {
+      type: "object",
+      properties: {
+        identity: {
           type: "object",
           properties: {
-            sa_course: {
-              type: "string",
-              enum: [
-                "intro-accounting-1",
-                "intro-accounting-2",
-                "intermediate-accounting-1",
-                "intermediate-accounting-2",
-              ],
-            },
-            local_course_code: { type: "string", description: "e.g. ACCY 201, ACCT 2010" },
-            local_course_name: { type: "string" },
-            confidence: { type: "integer", minimum: 0, maximum: 100 },
-            notes: { type: "string" },
+            short_name: { type: "string", description: "Casual name used by students, e.g. 'Ole Miss', 'UT Austin'." },
+            mascot: { type: "string" },
+            cheer: { type: "string", description: "Short school cheer if widely known. Empty string if unknown." },
+            city: { type: "string" },
+            state: { type: "string", description: "Two-letter US state code." },
+            school_type: { type: "string", enum: ["public_university", "private_university", "community_college", "liberal_arts", "technical", "other"] },
+            business_school_name: { type: "string", description: "e.g. 'Patterson School of Accountancy'. Empty if unknown." },
+            accounting_department_name: { type: "string", description: "Empty if unknown." },
+            subreddit: { type: "string", description: "The university's primary subreddit name WITHOUT the r/ prefix, e.g. 'olemiss', 'UTAustin', 'aggies'. Return empty string if you are not confident a real subreddit exists." },
+            subreddit_confidence: { type: "integer", minimum: 0, maximum: 100, description: "0-100 confidence the subreddit name is real and active." },
           },
-          required: ["sa_course", "confidence"],
+          required: ["short_name", "mascot", "city", "state", "school_type"],
         },
+        branding: {
+          type: "object",
+          properties: {
+            color_primary: { type: "string", description: "Hex like #14213D — official primary school color." },
+            color_secondary: { type: "string", description: "Hex." },
+            color_tertiary: { type: "string", description: "Hex." },
+          },
+          required: ["color_primary"],
+        },
+        theme: {
+          type: "object",
+          description:
+            "Survive-Accounting-friendly theme derived from school colors. Do NOT use raw bright school colors as large backgrounds. Prefer school colors as accents, buttons, borders, gradients, badges. Keep text readable. Use dark navy neutrals when school colors are too bright. Avoid yellow/gold as a large background unless darkened.",
+          properties: {
+            brand: {
+              type: "object",
+              properties: {
+                primary: { type: "string" },
+                secondary: { type: "string" },
+                tertiary: { type: "string" },
+              },
+              required: ["primary", "secondary", "tertiary"],
+            },
+            ui: {
+              type: "object",
+              properties: {
+                background: { type: "string", description: "Page background. Usually a dark neutral." },
+                surface: { type: "string", description: "Card surface." },
+                surface_alt: { type: "string" },
+                text_primary: { type: "string" },
+                text_secondary: { type: "string" },
+                cta: { type: "string", description: "Primary CTA button background." },
+                cta_text: { type: "string", description: "Text on CTA — must contrast cta." },
+                border: { type: "string" },
+                accent_soft: { type: "string" },
+              },
+              required: ["background", "surface", "surface_alt", "text_primary", "text_secondary", "cta", "cta_text", "border", "accent_soft"],
+            },
+            theme_mode: { type: "string", enum: ["dark", "light", "hybrid"] },
+            contrast_notes: { type: "string" },
+            safe_to_use: { type: "boolean" },
+          },
+          required: ["brand", "ui", "theme_mode", "contrast_notes", "safe_to_use"],
+        },
+        course_codes: {
+          type: "array",
+          description: "Local course codes/names for the four Survive Accounting courses. Omit any you genuinely don't know — do NOT invent codes.",
+          items: {
+            type: "object",
+            properties: {
+              sa_course: {
+                type: "string",
+                enum: [
+                  "intro-accounting-1",
+                  "intro-accounting-2",
+                  "intermediate-accounting-1",
+                  "intermediate-accounting-2",
+                ],
+              },
+              local_course_code: { type: "string", description: "e.g. ACCY 201, ACCT 2010" },
+              local_course_name: { type: "string" },
+              confidence: { type: "integer", minimum: 0, maximum: 100 },
+              notes: { type: "string" },
+            },
+            required: ["sa_course", "confidence"],
+          },
+        },
+        confidence_notes: { type: "string", description: "Notes on overall confidence and anything uncertain." },
       },
-      confidence_notes: { type: "string", description: "Notes on overall confidence and anything uncertain." },
+      required: ["identity", "branding", "theme", "course_codes"],
     },
-    required: ["identity", "branding", "theme", "course_codes"],
   },
 };
 
