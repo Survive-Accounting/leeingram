@@ -176,10 +176,10 @@ function validateTheme(theme: any): { ok: boolean; warnings: string[] } {
   return { ok: warnings.length === 0, warnings };
 }
 
-// ---------- Anthropic call ----------
-async function callAnthropic(campus: any): Promise<any> {
-  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
+// ---------- OpenAI call ----------
+async function callOpenAI(campus: any): Promise<any> {
+  const apiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!apiKey) throw new Error("OPENAI_API_KEY not set");
 
   const ctx = [
     `University name: ${campus.name}`,
@@ -200,6 +200,7 @@ ${ctx}
 Return ALL fields via the save_campus_enrichment tool. Rules:
 - Be honest. If you don't actually know the mascot/cheer/department names, return an empty string rather than guessing.
 - Use the school's real official primary/secondary colors (hex).
+- For SUBREDDIT: suggest the university's primary student subreddit (without the r/ prefix). Examples: University of Mississippi -> "olemiss", University of Texas at Austin -> "UTAustin", Texas A&M -> "aggies", Penn State -> "PennStateUniversity". Only return a name if you are confident the subreddit actually exists and is the main school sub. If unsure, return "" and confidence 0. Do NOT invent subreddit names.
 - For the THEME: do NOT just slap raw school colors everywhere. Build a Survive-Accounting-friendly theme:
   * Dark navy or near-black backgrounds when school colors are too bright (yellow, gold, lime, hot pink, neon).
   * School colors are best used as accents: CTA buttons, borders, badges, gradients, highlights.
@@ -210,31 +211,33 @@ Return ALL fields via the save_campus_enrichment tool. Rules:
 - For course_codes: only include the four SA courses you can confidently map to a real course at this school. Skip any you don't know. Do not invent course numbers. confidence is 0-100.
 - For schools where you don't know specific course codes, return course_codes as an empty array.`;
 
-  const r = await fetch(ANTHROPIC_URL, {
+  const r = await fetch(OPENAI_URL, {
     method: "POST",
     headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
+      "Authorization": `Bearer ${apiKey}`,
       "content-type": "application/json",
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 2000,
-      tools: [ENRICH_TOOL],
-      tool_choice: { type: "tool", name: "save_campus_enrichment" },
       messages: [{ role: "user", content: prompt }],
+      tools: [ENRICH_TOOL],
+      tool_choice: { type: "function", function: { name: "save_campus_enrichment" } },
     }),
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(90000),
   });
 
   if (!r.ok) {
     const t = await r.text();
-    throw new Error(`Anthropic ${r.status}: ${t.slice(0, 300)}`);
+    throw new Error(`OpenAI ${r.status}: ${t.slice(0, 300)}`);
   }
   const data = await r.json();
-  const toolUse = (data.content || []).find((c: any) => c.type === "tool_use");
-  if (!toolUse?.input) throw new Error("No tool_use in Anthropic response");
-  return toolUse.input;
+  const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
+  if (!toolCall?.function?.arguments) throw new Error("No tool_call in OpenAI response");
+  try {
+    return JSON.parse(toolCall.function.arguments);
+  } catch (e) {
+    throw new Error(`Failed to parse tool args: ${(e as Error).message}`);
+  }
 }
 
 // ---------- Main per-campus processor ----------
