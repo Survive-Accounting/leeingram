@@ -26,7 +26,7 @@ import {
 import {
   ArrowLeft, ExternalLink, Plus, Radio, Search, Calendar, Eye,
   CheckCircle2, MessageSquare, Archive, Ban, FilePlus2, Loader2, Sparkles,
-  MoreHorizontal, Copy, Bookmark, ListPlus,
+  MoreHorizontal, Copy, Bookmark, ListPlus, Zap,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────
