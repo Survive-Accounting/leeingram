@@ -986,13 +986,13 @@ function HistoricalScanPanel({
     if (!query.trim()) {
       toast({ title: "Search query required", variant: "destructive" }); return;
     }
-    (supabase as any).from("reddit_search_jobs").insert({
+    (supabase as any).from("reddit_scan_jobs").insert({
       provider,
       search_query: query.trim(),
       subreddit: subreddit.trim() || null,
       campus_id: campusId === "none" ? null : campusId,
-      date_from: from || null,
-      date_to: to || null,
+      date_start: from || null,
+      date_end: to || null,
       max_results: maxResults,
       status: "queued",
       notes: notes || null,
