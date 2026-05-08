@@ -1883,11 +1883,23 @@ export default function CampusMarketingDashboard() {
                             <Checkbox checked={isChecked} onCheckedChange={() => toggleSelect(c.id)} />
                           </TableCell>
                           <TableCell className="font-medium cursor-pointer" onClick={() => setSelected(c)}>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               {c.name}
                               {suspicious && <AlertTriangle className="w-3.5 h-3.5 text-rose-600" aria-label="Suspicious domain" />}
                               {noEdu && !suspicious && <AlertCircle className="w-3.5 h-3.5 text-amber-600" aria-label="No .edu domain" />}
+                              <IntelligenceBadges c={c} />
                             </div>
+                          </TableCell>
+                          <TableCell className="text-center cursor-pointer" onClick={() => setSelected(c)}>
+                            <Badge variant="outline" className={`text-[10px] ${TIER_TONE[c.priority_tier || "tier_4"]}`}>
+                              {(c.priority_tier || "tier_4").replace("tier_", "T")}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
+                            {c.priority_score ?? 0}
+                          </TableCell>
+                          <TableCell className="text-[11px] text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
+                            {(signalCountByCampus.get(c.id) || 0)} signals
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
                             {c.short_name || c.auto_name || c.slug}
