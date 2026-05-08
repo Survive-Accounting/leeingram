@@ -566,7 +566,7 @@ function OpportunitiesInbox({
 }
 
 function OppDetailDialog({
-  opp, post, campus, course, chapter, onClose, onStatus, onAddToCeq, onCopyDraft, onChanged,
+  opp, post, campus, course, chapter, onClose, onStatus, onAddToCeq, onCopyDraft, onMakeContent, onChanged,
 }: {
   opp: RedditOpportunity | null;
   post: RedditPost | null;
@@ -577,6 +577,7 @@ function OppDetailDialog({
   onStatus: (s: OppStatus) => void;
   onAddToCeq: () => void;
   onCopyDraft: () => void;
+  onMakeContent: () => void;
   onChanged: () => void;
 }) {
   const { toast } = useToast();
