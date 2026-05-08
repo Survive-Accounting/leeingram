@@ -84,6 +84,7 @@ interface RedditOpportunity {
   reviewed_at: string | null;
   created_at: string;
   notes: string | null;
+  content_task_id?: string | null;
 }
 interface CampusLite { id: string; institution_name: string | null; name: string | null; }
 interface CourseLite { id: string; code: string | null; name: string | null; }
@@ -100,7 +101,7 @@ const OPP_LABEL: Record<OppType, string> = {
   ignore: "Ignore",
 };
 const STATUS_LABEL: Record<OppStatus, string> = {
-  new: "New", saved: "Saved", make_content: "Make content",
+  new: "New", saved: "Saved", make_content: "Content created",
   responded: "Responded", ignored: "Ignored", archived: "Archived",
 };
 const STATUS_TONE: Record<OppStatus, string> = {
@@ -262,7 +263,7 @@ function OpportunitiesInbox({
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<OppStatus | "all">("new");
   const [typeFilter, setTypeFilter] = useState<OppType | "all">("all");
-  const [quickFilter, setQuickFilter] = useState<"all" | "ceq" | "explainer" | "reply" | "campus" | "high_score" | "ignore">("all");
+  const [quickFilter, setQuickFilter] = useState<"all" | "ceq" | "explainer" | "reply" | "campus" | "high_score" | "ignore" | "has_task" | "needs_content" | "content_created" | "ready_reply">("all");
   const [search, setSearch] = useState("");
   const [drawer, setDrawer] = useState<RedditOpportunity | null>(null);
   const [makeContentOpp, setMakeContentOpp] = useState<RedditOpportunity | null>(null);
@@ -281,6 +282,16 @@ function OpportunitiesInbox({
       if (quickFilter === "campus" && o.opportunity_type !== "campus_signal") return false;
       if (quickFilter === "high_score" && (o.opportunity_score || 0) < 60) return false;
       if (quickFilter === "ignore" && o.opportunity_type !== "ignore") return false;
+      if (quickFilter === "has_task" && !o.content_task_id) return false;
+      if (quickFilter === "needs_content") {
+        const isContentType = ["ceq_candidate", "free_explainer_candidate", "short_video_candidate"].includes(o.opportunity_type);
+        if (!isContentType || o.content_task_id || o.status === "ignored" || o.status === "archived") return false;
+      }
+      if (quickFilter === "content_created" && o.status !== "make_content" && !o.content_task_id) return false;
+      if (quickFilter === "ready_reply") {
+        if (o.opportunity_type !== "reddit_reply_candidate") return false;
+        if (!["new", "saved"].includes(o.status)) return false;
+      }
       if (search) {
         const post = postById.get(o.reddit_post_id);
         const hay = `${post?.title || ""} ${post?.body || ""} ${post?.subreddit || ""}`.toLowerCase();
@@ -435,6 +446,10 @@ function OpportunitiesInbox({
         <div className="flex flex-wrap gap-1 pt-2">
           {([
             ["all", "All"],
+            ["needs_content", "Needs content"],
+            ["has_task", "Has content task"],
+            ["content_created", "Content created"],
+            ["ready_reply", "Ready for reply"],
             ["ceq", "CEQ candidates"],
             ["explainer", "Free explainers"],
             ["reply", "Reply candidates"],
@@ -567,7 +582,7 @@ function OpportunitiesInbox({
                                 <Bookmark className="w-3.5 h-3.5 mr-2" />Save for later
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => setMakeContentOpp(o)}>
-                                <FilePlus2 className="w-3.5 h-3.5 mr-2" />Make content
+                                <FilePlus2 className="w-3.5 h-3.5 mr-2" />Create Content Task
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => addToCeqQueue(o.id)}>
                                 <ListPlus className="w-3.5 h-3.5 mr-2" />Add to CEQ queue
@@ -852,7 +867,7 @@ function OppDetailDialog({
             <Bookmark className="w-3.5 h-3.5 mr-1.5" />Save
           </Button>
           <Button size="sm" variant="outline" onClick={onMakeContent}>
-            <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Make content
+            <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Create Content Task
           </Button>
           <Button size="sm" variant="outline" onClick={onAddToCeq}>
             <ListPlus className="w-3.5 h-3.5 mr-1.5" />Add to CEQ queue
