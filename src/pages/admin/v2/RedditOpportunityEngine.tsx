@@ -767,6 +767,236 @@ function OppDetailDialog({
   );
 }
 
+type ContentType = "CEQ" | "short_video" | "free_explainer" | "worksheet" | "social_clip";
+const CONTENT_TYPES: { value: ContentType; label: string }[] = [
+  { value: "CEQ", label: "CEQ" },
+  { value: "short_video", label: "Short video" },
+  { value: "free_explainer", label: "Free explainer" },
+  { value: "worksheet", label: "Worksheet" },
+  { value: "social_clip", label: "Social clip" },
+];
+
+function MakeContentDialog({
+  opp, post, courses, chapters, onClose, onCreated,
+}: {
+  opp: RedditOpportunity | null;
+  post: RedditPost | null;
+  courses: CourseLite[];
+  chapters: ChapterLite[];
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const { toast } = useToast();
+  const [title, setTitle] = useState("");
+  const [contentType, setContentType] = useState<ContentType>("CEQ");
+  const [courseId, setCourseId] = useState<string>("");
+  const [chapterId, setChapterId] = useState<string>("");
+  const [topic, setTopic] = useState("");
+  const [pain, setPain] = useState("");
+  const [angle, setAngle] = useState("");
+  const [priority, setPriority] = useState<"low" | "medium" | "high" | "urgent">("medium");
+  const [notes, setNotes] = useState("");
+  const [suggesting, setSuggesting] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const permalink = post?.permalink
+    ? (post.permalink.startsWith("http") ? post.permalink : `https://reddit.com${post.permalink}`)
+    : post?.url || "";
+
+  // Map opportunity_type to default content type
+  const defaultType = (t?: string): ContentType => {
+    if (t === "ceq_candidate") return "CEQ";
+    if (t === "short_video_candidate") return "short_video";
+    if (t === "free_explainer_candidate") return "free_explainer";
+    return "CEQ";
+  };
+
+  useEffect(() => {
+    if (!opp) return;
+    setContentType(defaultType(opp.opportunity_type));
+    setCourseId(opp.course_id || "");
+    setChapterId(opp.chapter_id || "");
+    setTopic(post?.matched_topic || "");
+    setPain("");
+    setAngle(opp.recommended_action || "");
+    setPriority((opp.opportunity_score || 0) >= 70 ? "high" : "medium");
+    setNotes("");
+    // Auto-suggest title
+    setTitle("");
+    if (post) {
+      (async () => {
+        setSuggesting(true);
+        try {
+          const { data, error } = await supabase.functions.invoke("reddit-content-task-ai", {
+            body: { mode: "suggest_title", post, opportunity: opp },
+          });
+          if (!error) setTitle((data as any)?.title || "");
+        } finally { setSuggesting(false); }
+      })();
+    }
+  }, [opp?.id]);
+
+  if (!opp) return null;
+
+  const filteredChapters = courseId
+    ? chapters // chapter list isn't course-filtered in source; show all
+    : chapters;
+
+  const regenTitle = async () => {
+    if (!post) return;
+    setSuggesting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("reddit-content-task-ai", {
+        body: { mode: "suggest_title", post, opportunity: opp },
+      });
+      if (error) throw error;
+      setTitle((data as any)?.title || "");
+    } catch (e: any) {
+      toast({ title: "Suggest failed", description: e.message, variant: "destructive" });
+    } finally { setSuggesting(false); }
+  };
+
+  const create = async () => {
+    if (!title.trim()) { toast({ title: "Title required", variant: "destructive" }); return; }
+    setSaving(true);
+    try {
+      const { data: inserted, error: insErr } = await (supabase as any)
+        .from("content_tasks")
+        .insert({
+          title: title.trim(),
+          content_type: contentType,
+          course_id: courseId || null,
+          chapter_id: chapterId || null,
+          topic: topic || null,
+          source_reddit_post_id: opp.reddit_post_id,
+          source_permalink: permalink || null,
+          student_pain_point: pain || null,
+          content_angle: angle || null,
+          priority,
+          notes: notes || null,
+        })
+        .select("id")
+        .single();
+      if (insErr) throw insErr;
+      const { error: updErr } = await (supabase as any)
+        .from("reddit_opportunities")
+        .update({
+          status: "make_content",
+          content_task_id: inserted.id,
+          reviewed_at: new Date().toISOString(),
+        })
+        .eq("id", opp.id);
+      if (updErr) throw updErr;
+      toast({ title: "Content task created", description: title.trim() });
+      onCreated();
+    } catch (e: any) {
+      toast({ title: "Create failed", description: e.message, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <Dialog open={!!opp} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-base">Create content task</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 text-sm">
+          <div className="bg-slate-50 border rounded p-2 text-xs text-muted-foreground">
+            <div className="font-medium text-slate-700">{post?.title || "(untitled)"}</div>
+            <div>r/{post?.subreddit} · {permalink && <a className="text-sky-700 hover:underline" href={permalink} target="_blank" rel="noreferrer">view post</a>}</div>
+          </div>
+
+          <Field label="Title">
+            <div className="flex gap-2">
+              <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. CEQ: Effective Interest Method for Bonds Payable" />
+              <Button size="sm" variant="outline" onClick={regenTitle} disabled={suggesting} className="shrink-0">
+                {suggesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              </Button>
+            </div>
+          </Field>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Content type">
+              <Select value={contentType} onValueChange={v => setContentType(v as ContentType)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {CONTENT_TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Priority">
+              <Select value={priority} onValueChange={v => setPriority(v as any)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="urgent">Urgent</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Course">
+              <Select value={courseId || "none"} onValueChange={v => setCourseId(v === "none" ? "" : v)}>
+                <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">— None —</SelectItem>
+                  {courses.map(c => <SelectItem key={c.id} value={c.id}>{c.code || c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Chapter">
+              <Select value={chapterId || "none"} onValueChange={v => setChapterId(v === "none" ? "" : v)}>
+                <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  <SelectItem value="none">— None —</SelectItem>
+                  {filteredChapters.map(c => (
+                    <SelectItem key={c.id} value={c.id}>
+                      Ch {c.chapter_number} — {c.chapter_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+
+          <Field label="Topic">
+            <Input value={topic} onChange={e => setTopic(e.target.value)} placeholder="e.g. Effective interest method" />
+          </Field>
+
+          <Field label="Student pain point">
+            <Textarea rows={2} value={pain} onChange={e => setPain(e.target.value)}
+              placeholder="What is the student stuck on?" />
+          </Field>
+
+          <Field label="Content angle">
+            <Textarea rows={2} value={angle} onChange={e => setAngle(e.target.value)}
+              placeholder="How will we explain it differently?" />
+          </Field>
+
+          <Field label="Notes">
+            <Textarea rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Internal notes…" />
+          </Field>
+
+          <div className="text-[10px] text-muted-foreground">
+            Source permalink will be saved with the task: {permalink || "—"}
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
+          <Button size="sm" onClick={create} disabled={saving || !title.trim()}>
+            {saving ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <FilePlus2 className="w-3.5 h-3.5 mr-1" />}
+            Create content task
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
