@@ -1338,3 +1338,132 @@ function LiveListenerPanel({ sources, onChanged }: { sources: RedditSource[]; on
   );
 }
 
+
+// ─────────────────────────────────────────────────────────────────────
+// Historical Scan Jobs Panel — list of reddit_scan_jobs
+// ─────────────────────────────────────────────────────────────────────
+type ScanJob = {
+  id: string;
+  provider: "manual_csv" | "arctic_shift" | "apify" | "reddit_api" | "va_research";
+  search_query: string | null;
+  subreddit: string | null;
+  date_start: string | null;
+  date_end: string | null;
+  max_results: number;
+  status: "draft" | "queued" | "running" | "completed" | "failed" | "canceled";
+  results_count: number;
+  imported_count: number;
+  duplicate_count: number;
+  error_message: string | null;
+  notes: string | null;
+  created_at: string;
+  completed_at: string | null;
+};
+
+const PROVIDER_LABEL: Record<ScanJob["provider"], string> = {
+  manual_csv: "Manual CSV",
+  arctic_shift: "Arctic Shift",
+  apify: "Apify",
+  reddit_api: "Reddit API",
+  va_research: "VA Research",
+};
+
+const STATUS_CLS: Record<ScanJob["status"], string> = {
+  draft:     "border-slate-300 text-slate-600",
+  queued:    "border-blue-400 text-blue-700",
+  running:   "border-amber-400 text-amber-700",
+  completed: "border-emerald-500 text-emerald-700",
+  failed:    "border-red-500 text-red-700",
+  canceled:  "border-slate-300 text-slate-500",
+};
+
+function HistoricalScanJobsPanel() {
+  const [jobs, setJobs] = useState<ScanJob[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [providerFilter, setProviderFilter] = useState<string>("all");
+
+  const load = async () => {
+    setLoading(true);
+    let q: any = (supabase as any)
+      .from("reddit_scan_jobs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (providerFilter !== "all") q = q.eq("provider", providerFilter);
+    const { data } = await q;
+    setJobs((data as ScanJob[]) || []);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [providerFilter]);
+
+  return (
+    <Card className="border-slate-200">
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle className="text-base">Historical Scan Jobs</CardTitle>
+        <div className="flex items-center gap-2">
+          <Select value={providerFilter} onValueChange={setProviderFilter}>
+            <SelectTrigger className="h-8 text-xs w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All providers</SelectItem>
+              <SelectItem value="manual_csv">Manual CSV</SelectItem>
+              <SelectItem value="arctic_shift">Arctic Shift</SelectItem>
+              <SelectItem value="apify">Apify</SelectItem>
+              <SelectItem value="reddit_api">Reddit API</SelectItem>
+              <SelectItem value="va_research">VA Research</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button size="sm" variant="outline" onClick={load}>Refresh</Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <p className="text-xs text-muted-foreground py-6 text-center">Loading…</p>
+        ) : jobs.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-6 text-center">
+            No scan jobs yet. Queue one above or create one from the Manual CSV importer.
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Provider</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Query</TableHead>
+                <TableHead>Subreddit</TableHead>
+                <TableHead>Date range</TableHead>
+                <TableHead className="text-right">Results</TableHead>
+                <TableHead className="text-right">Imported</TableHead>
+                <TableHead className="text-right">Dupes</TableHead>
+                <TableHead>Created</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {jobs.map(j => (
+                <TableRow key={j.id}>
+                  <TableCell className="text-xs">{PROVIDER_LABEL[j.provider]}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={STATUS_CLS[j.status]}>{j.status}</Badge>
+                  </TableCell>
+                  <TableCell className="text-xs max-w-[240px] truncate" title={j.search_query || ""}>
+                    {j.search_query || <span className="text-muted-foreground">—</span>}
+                  </TableCell>
+                  <TableCell className="text-xs">{j.subreddit ? `r/${j.subreddit}` : "—"}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {j.date_start || "—"} → {j.date_end || "—"}
+                  </TableCell>
+                  <TableCell className="text-xs text-right">{j.results_count}</TableCell>
+                  <TableCell className="text-xs text-right">{j.imported_count}</TableCell>
+                  <TableCell className="text-xs text-right">{j.duplicate_count}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {new Date(j.created_at).toLocaleString()}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
