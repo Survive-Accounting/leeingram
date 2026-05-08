@@ -1458,6 +1458,7 @@ function CampusDetailDrawer({
   const { toast } = useToast();
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [quickRunning, setQuickRunning] = useState<string | null>(null);
 
   if (!campus) return null;
 
