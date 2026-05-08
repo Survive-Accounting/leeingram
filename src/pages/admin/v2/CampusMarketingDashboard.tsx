@@ -66,6 +66,15 @@ interface Campus {
   enriched_at: string | null;
   hipolabs_status: string | null;
   hipolabs_raw_json: any;
+  ai_enrichment_status: string | null;
+  ai_enrichment_raw_json: any;
+  generated_theme_json: any;
+  enrichment_confidence_notes: string | null;
+  city: string | null;
+  state: string | null;
+  school_type: string | null;
+  business_school_name: string | null;
+  accounting_department_name: string | null;
   semester_start: string | null;
   semester_end: string | null;
   updated_at: string;
