@@ -1150,6 +1150,8 @@ export type Database = {
         Row: {
           campus_id: string
           course_id: string
+          course_match_confidence: number | null
+          course_match_notes: string | null
           created_at: string
           display_order: number | null
           id: string
@@ -1158,10 +1160,13 @@ export type Database = {
           local_course_name: string | null
           override_chapter_price_cents: number | null
           override_semester_price_cents: number | null
+          source: string | null
         }
         Insert: {
           campus_id: string
           course_id: string
+          course_match_confidence?: number | null
+          course_match_notes?: string | null
           created_at?: string
           display_order?: number | null
           id?: string
@@ -1170,10 +1175,13 @@ export type Database = {
           local_course_name?: string | null
           override_chapter_price_cents?: number | null
           override_semester_price_cents?: number | null
+          source?: string | null
         }
         Update: {
           campus_id?: string
           course_id?: string
+          course_match_confidence?: number | null
+          course_match_notes?: string | null
           created_at?: string
           display_order?: number | null
           id?: string
@@ -1182,6 +1190,7 @@ export type Database = {
           local_course_name?: string | null
           override_chapter_price_cents?: number | null
           override_semester_price_cents?: number | null
+          source?: string | null
         }
         Relationships: [
           {
@@ -1229,45 +1238,57 @@ export type Database = {
       }
       campus_pricing: {
         Row: {
+          access_period_key: string | null
           anchor_price_cents: number | null
           campus_id: string | null
+          checkout_label: string | null
           created_at: string
           discount_label: string | null
           discount_percent: number | null
           id: string
+          internal_notes: string | null
           is_active: boolean
           label: string | null
           price_cents: number
+          pricing_tier: string | null
           product_type: string
           updated_at: string
           valid_from: string | null
           valid_until: string | null
         }
         Insert: {
+          access_period_key?: string | null
           anchor_price_cents?: number | null
           campus_id?: string | null
+          checkout_label?: string | null
           created_at?: string
           discount_label?: string | null
           discount_percent?: number | null
           id?: string
+          internal_notes?: string | null
           is_active?: boolean
           label?: string | null
           price_cents: number
+          pricing_tier?: string | null
           product_type: string
           updated_at?: string
           valid_from?: string | null
           valid_until?: string | null
         }
         Update: {
+          access_period_key?: string | null
           anchor_price_cents?: number | null
           campus_id?: string | null
+          checkout_label?: string | null
           created_at?: string
           discount_label?: string | null
           discount_percent?: number | null
           id?: string
+          internal_notes?: string | null
           is_active?: boolean
           label?: string | null
           price_cents?: number
+          pricing_tier?: string | null
           product_type?: string
           updated_at?: string
           valid_from?: string | null
@@ -1323,79 +1344,151 @@ export type Database = {
       }
       campuses: {
         Row: {
+          accounting_department_name: string | null
+          adoption_group: string | null
+          adoption_source: string | null
+          ai_enrichment_raw_json: Json | null
+          ai_enrichment_status: string | null
           auto_name: string | null
+          business_school_name: string | null
           cheer: string | null
+          city: string | null
           color_primary: string | null
           color_secondary: string | null
           color_tertiary: string | null
           confidence_score: number | null
+          country: string | null
+          course_aliases_json: Json | null
           course_codes_json: Json | null
           created_at: string
           domains: string[]
           email_domain: string | null
           enriched_at: string | null
+          enrichment_confidence_notes: string | null
+          generated_theme_json: Json | null
+          hipolabs_raw_json: Json | null
+          hipolabs_status: string | null
           id: string
           is_active: boolean
+          landing_page_approved_at: string | null
+          landing_page_approved_by: string | null
+          landing_page_notes: string | null
+          landing_page_status: string | null
+          marketing_notes: string | null
           mascot: string | null
           mascot_cheer: string | null
           name: string
+          outreach_status: string | null
+          school_type: string | null
           semester_end: string | null
           semester_start: string | null
+          short_name: string | null
           slug: string
+          state: string | null
           status: string
           stripe_coupon_id: string | null
+          textbook_track: string | null
           timezone: string
           updated_at: string
+          website_url: string | null
         }
         Insert: {
+          accounting_department_name?: string | null
+          adoption_group?: string | null
+          adoption_source?: string | null
+          ai_enrichment_raw_json?: Json | null
+          ai_enrichment_status?: string | null
           auto_name?: string | null
+          business_school_name?: string | null
           cheer?: string | null
+          city?: string | null
           color_primary?: string | null
           color_secondary?: string | null
           color_tertiary?: string | null
           confidence_score?: number | null
+          country?: string | null
+          course_aliases_json?: Json | null
           course_codes_json?: Json | null
           created_at?: string
           domains?: string[]
           email_domain?: string | null
           enriched_at?: string | null
+          enrichment_confidence_notes?: string | null
+          generated_theme_json?: Json | null
+          hipolabs_raw_json?: Json | null
+          hipolabs_status?: string | null
           id?: string
           is_active?: boolean
+          landing_page_approved_at?: string | null
+          landing_page_approved_by?: string | null
+          landing_page_notes?: string | null
+          landing_page_status?: string | null
+          marketing_notes?: string | null
           mascot?: string | null
           mascot_cheer?: string | null
           name: string
+          outreach_status?: string | null
+          school_type?: string | null
           semester_end?: string | null
           semester_start?: string | null
+          short_name?: string | null
           slug: string
+          state?: string | null
           status?: string
           stripe_coupon_id?: string | null
+          textbook_track?: string | null
           timezone?: string
           updated_at?: string
+          website_url?: string | null
         }
         Update: {
+          accounting_department_name?: string | null
+          adoption_group?: string | null
+          adoption_source?: string | null
+          ai_enrichment_raw_json?: Json | null
+          ai_enrichment_status?: string | null
           auto_name?: string | null
+          business_school_name?: string | null
           cheer?: string | null
+          city?: string | null
           color_primary?: string | null
           color_secondary?: string | null
           color_tertiary?: string | null
           confidence_score?: number | null
+          country?: string | null
+          course_aliases_json?: Json | null
           course_codes_json?: Json | null
           created_at?: string
           domains?: string[]
           email_domain?: string | null
           enriched_at?: string | null
+          enrichment_confidence_notes?: string | null
+          generated_theme_json?: Json | null
+          hipolabs_raw_json?: Json | null
+          hipolabs_status?: string | null
           id?: string
           is_active?: boolean
+          landing_page_approved_at?: string | null
+          landing_page_approved_by?: string | null
+          landing_page_notes?: string | null
+          landing_page_status?: string | null
+          marketing_notes?: string | null
           mascot?: string | null
           mascot_cheer?: string | null
           name?: string
+          outreach_status?: string | null
+          school_type?: string | null
           semester_end?: string | null
           semester_start?: string | null
+          short_name?: string | null
           slug?: string
+          state?: string | null
           status?: string
           stripe_coupon_id?: string | null
+          textbook_track?: string | null
           timezone?: string
           updated_at?: string
+          website_url?: string | null
         }
         Relationships: []
       }
