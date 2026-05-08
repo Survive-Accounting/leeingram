@@ -16,9 +16,11 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Building2, Globe, Sparkles, ShieldCheck, EyeOff, Radio,
   AlertTriangle, DollarSign, ExternalLink, Search, RefreshCw, X,
+  Loader2, CheckCircle2, AlertCircle, Zap,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -33,13 +35,24 @@ type CampusStatus =
   | "hidden"
   | "rejected";
 
+interface HipolabsMatch {
+  name: string;
+  country?: string;
+  "state-province"?: string | null;
+  domains?: string[];
+  web_pages?: string[];
+  alpha_two_code?: string;
+}
+
 interface Campus {
   id: string;
   name: string;
+  short_name: string | null;
   auto_name: string | null;
   slug: string;
   domains: string[];
   email_domain: string | null;
+  website_url: string | null;
   mascot: string | null;
   cheer: string | null;
   mascot_cheer: string | null;
@@ -51,6 +64,8 @@ interface Campus {
   is_active: boolean;
   confidence_score: number | null;
   enriched_at: string | null;
+  hipolabs_status: string | null;
+  hipolabs_raw_json: any;
   semester_start: string | null;
   semester_end: string | null;
   updated_at: string;
@@ -104,6 +119,57 @@ const STATUS_TONE: Record<string, string> = {
   rejected: "bg-rose-50 text-rose-700 border-rose-200",
   active: "bg-emerald-600 text-white border-emerald-600",
 };
+
+// ── HIPOLABS helpers ──────────────────────────────────────────────────
+const HIPOLABS_LABEL: Record<string, string> = {
+  not_started: "Not started",
+  found_single_match: "Single match",
+  needs_manual_match: "Needs manual match",
+  no_match: "No match",
+  error: "Error",
+};
+const HIPOLABS_TONE: Record<string, string> = {
+  not_started: "bg-slate-100 text-slate-600",
+  found_single_match: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+  needs_manual_match: "bg-amber-50 text-amber-800 border border-amber-200",
+  no_match: "bg-rose-50 text-rose-700 border border-rose-200",
+  error: "bg-rose-100 text-rose-800 border border-rose-300",
+};
+
+function HipolabsBadge({ status }: { status: string | null | undefined }) {
+  const s = status || "not_started";
+  return (
+    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${HIPOLABS_TONE[s] || HIPOLABS_TONE.not_started}`}>
+      {HIPOLABS_LABEL[s] || s}
+    </span>
+  );
+}
+
+function isSuspiciousDomain(domain: string | null | undefined): boolean {
+  if (!domain) return false;
+  const d = domain.toLowerCase();
+  if (!d.includes(".")) return true;
+  if (/(bit\.ly|tinyurl|goo\.gl)/.test(d)) return true;
+  return false;
+}
+
+function isMissingEdu(c: Campus): boolean {
+  if (!c.email_domain && !(c.domains?.length)) return false;
+  const all = [c.email_domain, ...(c.domains || [])].filter(Boolean) as string[];
+  return !all.some(d => d.toLowerCase().endsWith(".edu"));
+}
+
+async function invokeHipolabs(payload: {
+  campus_id?: string;
+  campus_ids?: string[];
+  selected_match?: HipolabsMatch;
+}) {
+  const { data, error } = await supabase.functions.invoke("hipolabs-lookup", {
+    body: payload,
+  });
+  if (error) throw error;
+  return data;
+}
 
 function StatusBadge({ status }: { status: string }) {
   const label = STATUS_LABEL[status] || status;
@@ -372,6 +438,146 @@ function FilterSelect({
   );
 }
 
+// ── HIPOLABS Tab ─────────────────────────────────────────────────────
+function HipolabsTab({ campus, onChanged }: { campus: Campus; onChanged: () => void }) {
+  const { toast } = useToast();
+  const [running, setRunning] = useState(false);
+  const [selecting, setSelecting] = useState<string | null>(null);
+
+  const raw = (campus.hipolabs_raw_json || {}) as {
+    matches?: HipolabsMatch[]; query_name?: string; fetched_at?: string; match_count?: number;
+  };
+  const matches = raw.matches || [];
+  const status = campus.hipolabs_status || "not_started";
+
+  const runLookup = async () => {
+    setRunning(true);
+    try {
+      await invokeHipolabs({ campus_id: campus.id });
+      toast({ title: "HIPOLABS lookup complete" });
+      onChanged();
+    } catch (e: any) {
+      toast({ title: "Lookup failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const selectMatch = async (m: HipolabsMatch) => {
+    setSelecting(m.name);
+    try {
+      await invokeHipolabs({ campus_id: campus.id, selected_match: m });
+      toast({ title: "Match saved", description: m.name });
+      onChanged();
+    } catch (e: any) {
+      toast({ title: "Save failed", description: e.message, variant: "destructive" });
+    } finally {
+      setSelecting(null);
+    }
+  };
+
+  return (
+    <TabsContent value="hipolabs" className="space-y-4 mt-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Status</p>
+          <HipolabsBadge status={status} />
+          {raw.fetched_at && (
+            <p className="text-[10px] text-muted-foreground mt-1">
+              Last run: {new Date(raw.fetched_at).toLocaleString()}
+              {raw.match_count != null && ` · ${raw.match_count} match${raw.match_count === 1 ? "" : "es"}`}
+            </p>
+          )}
+        </div>
+        <Button size="sm" onClick={runLookup} disabled={running}>
+          {running ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Zap className="w-3.5 h-3.5 mr-1.5" />}
+          {raw.matches ? "Re-run lookup" : "Run HIPOLABS lookup"}
+        </Button>
+      </div>
+
+      {status === "no_match" && (
+        <div className="p-3 rounded border border-rose-200 bg-rose-50 text-xs text-rose-800 flex gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            No HIPOLABS results for <strong>{raw.query_name || campus.name}</strong>.
+            Try editing the short name in Identity, then re-run.
+          </div>
+        </div>
+      )}
+
+      {status === "needs_manual_match" && (
+        <div className="p-3 rounded border border-amber-200 bg-amber-50 text-xs text-amber-900 flex gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>Multiple matches found. Pick the correct university below.</div>
+        </div>
+      )}
+
+      {matches.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            Matches ({matches.length})
+          </p>
+          {matches.map((m, i) => {
+            const eduDomain = (m.domains || []).find(d => d.toLowerCase().endsWith(".edu"));
+            const isSelected = !!campus.email_domain && (m.domains || []).includes(campus.email_domain);
+            return (
+              <div key={i}
+                className={`border rounded p-3 text-xs ${isSelected ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-white"}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1">
+                    <div className="font-semibold text-sm flex items-center gap-2">
+                      {m.name}
+                      {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      {m["state-province"] || "—"} · {m.country || "—"}
+                    </div>
+                    {(m.domains?.length ?? 0) > 0 && (
+                      <div className="mt-1.5 space-x-1">
+                        {m.domains!.map(d => (
+                          <span key={d}
+                            className={`inline-block px-1.5 py-0.5 rounded text-[10px] border ${
+                              d.toLowerCase().endsWith(".edu")
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : "border-amber-200 bg-amber-50 text-amber-800"
+                            }`}>
+                            {d}
+                          </span>
+                        ))}
+                        {!eduDomain && (
+                          <span className="inline-flex items-center gap-1 text-[10px] text-amber-700">
+                            <AlertTriangle className="w-3 h-3" /> no .edu
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {(m.web_pages?.length ?? 0) > 0 && (
+                      <div className="mt-1 text-[11px] text-blue-600">{m.web_pages![0]}</div>
+                    )}
+                  </div>
+                  {matches.length > 1 && (
+                    <Button size="sm" variant={isSelected ? "secondary" : "outline"}
+                      disabled={!!selecting} onClick={() => selectMatch(m)}>
+                      {selecting === m.name ? <Loader2 className="w-3 h-3 animate-spin" /> : "Use this"}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {status === "not_started" && !matches.length && (
+        <p className="text-xs text-muted-foreground">
+          Run a lookup to fetch domains and website from HIPOLABS using the campus name
+          {campus.short_name ? ` ("${campus.short_name}")` : ""}.
+        </p>
+      )}
+    </TabsContent>
+  );
+}
+
 // ── Detail Drawer ─────────────────────────────────────────────────────
 function CampusDetailDrawer({
   campus, courses, campusCourses, pricing, onClose, onChanged,
@@ -430,12 +636,16 @@ function CampusDetailDrawer({
         </SheetHeader>
 
         <Tabs defaultValue="identity" className="mt-5">
-          <TabsList className="grid grid-cols-4 w-full">
+          <TabsList className="grid grid-cols-5 w-full">
             <TabsTrigger value="identity">Identity</TabsTrigger>
+            <TabsTrigger value="hipolabs">HIPOLABS</TabsTrigger>
             <TabsTrigger value="courses">Courses</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
             <TabsTrigger value="approval">Approval</TabsTrigger>
           </TabsList>
+
+          <HipolabsTab campus={campus} onChanged={onChanged} />
+
 
           <TabsContent value="identity" className="space-y-4 mt-4">
             <DetailField label="Email domain" value={campus.email_domain} />
@@ -600,6 +810,55 @@ export default function CampusMarketingDashboard() {
   const { campusesQ, coursesQ, campusCoursesQ, pricingQ } = useCampusData();
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<Campus | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [batchRunning, setBatchRunning] = useState(false);
+  const [rowRunning, setRowRunning] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const runRowLookup = async (id: string) => {
+    setRowRunning(id);
+    try {
+      await invokeHipolabs({ campus_id: id });
+      toast({ title: "HIPOLABS lookup complete" });
+    } catch (e: any) {
+      toast({ title: "Lookup failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRowRunning(null);
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+    }
+  };
+
+  const runBatchLookup = async () => {
+    if (!selectedIds.size) return;
+    setBatchRunning(true);
+    try {
+      const res: any = await invokeHipolabs({ campus_ids: Array.from(selectedIds) });
+      const results = res?.results || [];
+      const ok = results.filter((r: any) => r.status === "found_single_match").length;
+      const manual = results.filter((r: any) => r.status === "needs_manual_match").length;
+      const none = results.filter((r: any) => r.status === "no_match").length;
+      const errs = results.filter((r: any) => r.status === "error").length;
+      toast({
+        title: `Batch complete: ${results.length} processed`,
+        description: `${ok} matched · ${manual} need manual · ${none} no match · ${errs} errors`,
+      });
+      setSelectedIds(new Set());
+    } catch (e: any) {
+      toast({ title: "Batch failed", description: e.message, variant: "destructive" });
+    } finally {
+      setBatchRunning(false);
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+    }
+  };
+
 
   const campuses = campusesQ.data ?? [];
   const courses = coursesQ.data ?? [];
@@ -718,6 +977,25 @@ export default function CampusMarketingDashboard() {
 
         <FiltersBar filters={filters} setFilters={setFilters} courseCodes={courseCodes} />
 
+        {selectedIds.size > 0 && (
+          <div className="bg-slate-900 text-white rounded-lg p-3 flex items-center justify-between">
+            <div className="text-sm">
+              <strong>{selectedIds.size}</strong> campus{selectedIds.size === 1 ? "" : "es"} selected
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" className="text-white hover:bg-slate-800"
+                onClick={() => setSelectedIds(new Set())}>Clear</Button>
+              <Button size="sm" onClick={runBatchLookup} disabled={batchRunning}
+                className="bg-emerald-600 hover:bg-emerald-700">
+                {batchRunning
+                  ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                  : <Zap className="w-3.5 h-3.5 mr-1.5" />}
+                Run HIPOLABS for selected
+              </Button>
+            </div>
+          </div>
+        )}
+
         <Card className="border-slate-200">
           <CardContent className="p-0">
             {loading ? (
@@ -729,15 +1007,16 @@ export default function CampusMarketingDashboard() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50">
+                      <TableHead className="w-8"></TableHead>
                       <TableHead>University</TableHead>
                       <TableHead>Short / auto</TableHead>
                       <TableHead>Domain</TableHead>
+                      <TableHead>HIPOLABS</TableHead>
                       <TableHead>Mascot</TableHead>
                       <TableHead>Colors</TableHead>
                       <TableHead className="text-center">Courses</TableHead>
                       <TableHead>Pricing</TableHead>
                       <TableHead>Landing</TableHead>
-                      <TableHead>Enrichment</TableHead>
                       <TableHead className="text-center">Conf</TableHead>
                       <TableHead>Updated</TableHead>
                       <TableHead></TableHead>
@@ -749,43 +1028,60 @@ export default function CampusMarketingDashboard() {
                       const priceList = (priceByCampus.get(c.id) || []).filter(p => p.is_active);
                       const tier = priceList.find(p => p.label)?.label
                         || (priceList[0]?.product_type ?? "—");
+                      const noDomain = !c.email_domain && !(c.domains?.length);
+                      const suspicious = isSuspiciousDomain(c.email_domain);
+                      const noEdu = isMissingEdu(c);
+                      const isChecked = selectedIds.has(c.id);
                       return (
-                        <TableRow key={c.id} className="hover:bg-slate-50 cursor-pointer"
-                          onClick={() => setSelected(c)}>
-                          <TableCell className="font-medium">{c.name}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {c.auto_name || c.slug}
+                        <TableRow key={c.id} className="hover:bg-slate-50">
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <Checkbox checked={isChecked} onCheckedChange={() => toggleSelect(c.id)} />
                           </TableCell>
-                          <TableCell className="text-xs">
+                          <TableCell className="font-medium cursor-pointer" onClick={() => setSelected(c)}>
+                            <div className="flex items-center gap-1.5">
+                              {c.name}
+                              {suspicious && <AlertTriangle className="w-3.5 h-3.5 text-rose-600" aria-label="Suspicious domain" />}
+                              {noEdu && !suspicious && <AlertCircle className="w-3.5 h-3.5 text-amber-600" aria-label="No .edu domain" />}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
+                            {c.short_name || c.auto_name || c.slug}
+                          </TableCell>
+                          <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>
                             {c.email_domain || c.domains?.[0] || <span className="text-rose-600">—</span>}
                           </TableCell>
-                          <TableCell className="text-xs">{c.mascot || "—"}</TableCell>
-                          <TableCell><ColorSwatches c={c} /></TableCell>
-                          <TableCell className="text-center text-xs">
+                          <TableCell><HipolabsBadge status={c.hipolabs_status} /></TableCell>
+                          <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>{c.mascot || "—"}</TableCell>
+                          <TableCell className="cursor-pointer" onClick={() => setSelected(c)}><ColorSwatches c={c} /></TableCell>
+                          <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
                             {ccList.length > 0 ? (
                               <Badge variant="outline" className="text-[10px]">{ccList.length}</Badge>
                             ) : <span className="text-rose-600">0</span>}
                           </TableCell>
-                          <TableCell className="text-xs">{tier}</TableCell>
-                          <TableCell><StatusBadge status={c.status} /></TableCell>
-                          <TableCell className="text-xs">
-                            {c.enriched_at ? (
-                              <span className="text-emerald-700">Enriched</span>
-                            ) : (
-                              <span className="text-muted-foreground">Not yet</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center text-xs">
+                          <TableCell className="text-xs cursor-pointer" onClick={() => setSelected(c)}>{tier}</TableCell>
+                          <TableCell className="cursor-pointer" onClick={() => setSelected(c)}><StatusBadge status={c.status} /></TableCell>
+                          <TableCell className="text-center text-xs cursor-pointer" onClick={() => setSelected(c)}>
                             {c.confidence_score ?? "—"}
                           </TableCell>
-                          <TableCell className="text-[11px] text-muted-foreground">
+                          <TableCell className="text-[11px] text-muted-foreground cursor-pointer" onClick={() => setSelected(c)}>
                             {new Date(c.updated_at).toLocaleDateString()}
                           </TableCell>
                           <TableCell>
-                            <Button variant="ghost" size="sm" className="h-7 px-2"
-                              onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
-                              Open
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              {noDomain && (
+                                <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]"
+                                  disabled={rowRunning === c.id}
+                                  onClick={(e) => { e.stopPropagation(); runRowLookup(c.id); }}>
+                                  {rowRunning === c.id
+                                    ? <Loader2 className="w-3 h-3 animate-spin" />
+                                    : <><Zap className="w-3 h-3 mr-1" />HIPOLABS</>}
+                                </Button>
+                              )}
+                              <Button variant="ghost" size="sm" className="h-7 px-2"
+                                onClick={(e) => { e.stopPropagation(); setSelected(c); }}>
+                                Open
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
