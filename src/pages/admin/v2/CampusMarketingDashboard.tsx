@@ -489,12 +489,18 @@ interface Filters {
   visibility: string;
   courseCode: string;
   outreach: string;
+  priorityTier: string;
+  adoptionTrack: string;
+  intl: string;
+  institutionType: string;
+  sortBy: string;
 }
 
 const DEFAULT_FILTERS: Filters = {
   search: "", status: "all", enrichment: "all", pricingTier: "all",
   missing: "all", approved: "all", visibility: "all", courseCode: "all",
-  outreach: "all",
+  outreach: "all", priorityTier: "all", adoptionTrack: "all",
+  intl: "all", institutionType: "all", sortBy: "updated",
 };
 
 function FiltersBar({
