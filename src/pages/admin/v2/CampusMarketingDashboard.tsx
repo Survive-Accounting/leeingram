@@ -1310,13 +1310,14 @@ function PricingEditor({
 }
 
 function CampusDetailDrawer({
-  campus, courses, campusCourses, pricing, accessPeriods, onClose, onChanged,
+  campus, courses, campusCourses, pricing, accessPeriods, signals, onClose, onChanged,
 }: {
   campus: Campus | null;
   courses: CourseRow[];
   campusCourses: CampusCourseRow[];
   pricing: PricingRow[];
   accessPeriods: AccessPeriod[];
+  signals: CampusSignal[];
   onClose: () => void;
   onChanged: () => void;
 }) {
