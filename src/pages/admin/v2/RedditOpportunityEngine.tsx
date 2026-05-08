@@ -282,6 +282,16 @@ function OpportunitiesInbox({
       if (quickFilter === "campus" && o.opportunity_type !== "campus_signal") return false;
       if (quickFilter === "high_score" && (o.opportunity_score || 0) < 60) return false;
       if (quickFilter === "ignore" && o.opportunity_type !== "ignore") return false;
+      if (quickFilter === "has_task" && !o.content_task_id) return false;
+      if (quickFilter === "needs_content") {
+        const isContentType = ["ceq_candidate", "free_explainer_candidate", "short_video_candidate"].includes(o.opportunity_type);
+        if (!isContentType || o.content_task_id || o.status === "ignored" || o.status === "archived") return false;
+      }
+      if (quickFilter === "content_created" && o.status !== "make_content" && !o.content_task_id) return false;
+      if (quickFilter === "ready_reply") {
+        if (o.opportunity_type !== "reddit_reply_candidate") return false;
+        if (!["new", "saved"].includes(o.status)) return false;
+      }
       if (search) {
         const post = postById.get(o.reddit_post_id);
         const hay = `${post?.title || ""} ${post?.body || ""} ${post?.subreddit || ""}`.toLowerCase();
