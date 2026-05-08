@@ -1,0 +1,1 @@
+ALTER TABLE public.campuses ADD COLUMN IF NOT EXISTS subreddit text, ADD COLUMN IF NOT EXISTS subreddit_confidence integer;
