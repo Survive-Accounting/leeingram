@@ -6179,6 +6179,59 @@ export type Database = {
           },
         ]
       }
+      reddit_scan_logs: {
+        Row: {
+          details: Json
+          duplicates_skipped: number
+          duration_ms: number | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          opportunities_created: number
+          posts_inserted: number
+          posts_scanned: number
+          source_id: string | null
+          started_at: string
+          triaged_count: number
+        }
+        Insert: {
+          details?: Json
+          duplicates_skipped?: number
+          duration_ms?: number | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          opportunities_created?: number
+          posts_inserted?: number
+          posts_scanned?: number
+          source_id?: string | null
+          started_at?: string
+          triaged_count?: number
+        }
+        Update: {
+          details?: Json
+          duplicates_skipped?: number
+          duration_ms?: number | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          opportunities_created?: number
+          posts_inserted?: number
+          posts_scanned?: number
+          source_id?: string | null
+          started_at?: string
+          triaged_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reddit_scan_logs_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "reddit_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reddit_sources: {
         Row: {
           campus_id: string | null
@@ -6186,6 +6239,8 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
+          last_scan_error: string | null
+          last_scan_stats: Json | null
           last_scanned_at: string | null
           notes: string | null
           scan_frequency_minutes: number
@@ -6200,6 +6255,8 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          last_scan_error?: string | null
+          last_scan_stats?: Json | null
           last_scanned_at?: string | null
           notes?: string | null
           scan_frequency_minutes?: number
@@ -6214,6 +6271,8 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          last_scan_error?: string | null
+          last_scan_stats?: Json | null
           last_scanned_at?: string | null
           notes?: string | null
           scan_frequency_minutes?: number
