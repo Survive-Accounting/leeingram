@@ -2021,6 +2021,7 @@ export default function CampusMarketingDashboard() {
   const qc = useQueryClient();
   const { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ, signalsQ } = useCampusData();
   const [batchPriceOpen, setBatchPriceOpen] = useState(false);
+  const [preseedOpen, setPreseedOpen] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selected, setSelected] = useState<Campus | null>(null);
