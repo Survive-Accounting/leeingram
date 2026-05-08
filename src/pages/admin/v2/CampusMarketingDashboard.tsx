@@ -2203,7 +2203,24 @@ export default function CampusMarketingDashboard() {
     });
   };
 
-  // ── Find RMP School IDs ─────────────────────────────────────────────
+  // ── TAM Estimation batch ────────────────────────────────────────────
+  const runBatchTAM = async (rerun: boolean) => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    await runWithProgress(ids, "Estimate TAM", async (id) => {
+      try {
+        const { data, error } = await (supabase as any).functions.invoke("campus-tam-estimate", {
+          body: { campus_id: id, force: rerun },
+        });
+        if (error) return "failed";
+        const r = data?.results?.[0];
+        if (!r) return "failed";
+        if (r.status === "skipped") return "skipped";
+        if (r.status === "failed") return "failed";
+        return "completed";
+      } catch { return "failed"; }
+    });
+  };
   const runBatchRmpResolve = async () => {
     const ids = Array.from(selectedIds);
     await runWithProgress(ids, "Find RMP School IDs", async (id) => {
