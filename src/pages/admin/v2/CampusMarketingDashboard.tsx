@@ -82,9 +82,37 @@ interface Campus {
   landing_page_approved_at: string | null;
   semester_start: string | null;
   semester_end: string | null;
+  outreach_status: string | null;
+  best_contact_type: string | null;
+  warm_connection_notes: string | null;
+  outreach_notes: string | null;
+  last_outreach_at: string | null;
+  next_action: string | null;
+  priority: string | null;
   updated_at: string;
   created_at: string;
 }
+
+const OUTREACH_STATUSES = [
+  "not_started", "research_needed", "professor_lead_found", "bap_lead_found",
+  "greek_leads_needed", "ready_for_manual_outreach", "in_campaign", "paused",
+] as const;
+
+const OUTREACH_LABEL: Record<string, string> = {
+  not_started: "Not started",
+  research_needed: "Research needed",
+  professor_lead_found: "Professor lead found",
+  bap_lead_found: "BAP lead found",
+  greek_leads_needed: "Greek leads needed",
+  ready_for_manual_outreach: "Ready for outreach",
+  in_campaign: "In campaign",
+  paused: "Paused",
+};
+
+const CONTACT_TYPES = [
+  "BAP advisor", "accounting professor", "department chair",
+  "Greek org", "student ambassador", "unknown",
+] as const;
 
 interface CampusCourseRow {
   id: string;
