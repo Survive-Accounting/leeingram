@@ -89,9 +89,53 @@ interface Campus {
   last_outreach_at?: string | null;
   next_action?: string | null;
   priority?: string | null;
+  // Campus Intelligence
+  adoption_tracks?: string[] | null;
+  adoption_sources?: any;
+  adoption_count_total?: number | null;
+  adoption_count_intro?: number | null;
+  adoption_count_intermediate?: number | null;
+  adoption_rank_intro?: number | null;
+  adoption_rank_intermediate?: number | null;
+  market_priority?: string | null;
+  priority_score?: number | null;
+  priority_tier?: string | null;
+  institution_type?: string | null;
+  international?: boolean | null;
+  country_code?: string | null;
+  region?: string | null;
   updated_at: string;
   created_at: string;
 }
+
+interface CampusSignal {
+  id: string;
+  campus_id: string;
+  signal_type: string;
+  signal_source: string | null;
+  signal_value: number | null;
+  confidence_score: number | null;
+  metadata: any;
+  created_at: string;
+}
+
+const INSTITUTION_TYPES = [
+  "university", "community_college", "college", "polytechnic",
+  "technical", "system", "unknown",
+] as const;
+
+const SIGNAL_TYPES = [
+  "opensyllabus_intro", "opensyllabus_intermediate", "mcgrawhill_adoption",
+  "reddit_mentions", "reddit_accounting_mentions", "existing_signups",
+  "greek_presence", "bap_presence",
+] as const;
+
+const TIER_TONE: Record<string, string> = {
+  tier_1: "bg-emerald-600 text-white border-emerald-600",
+  tier_2: "bg-blue-600 text-white border-blue-600",
+  tier_3: "bg-amber-100 text-amber-900 border-amber-300",
+  tier_4: "bg-slate-100 text-slate-600 border-slate-200",
+};
 
 const OUTREACH_STATUSES = [
   "not_started", "research_needed", "professor_lead_found", "bap_lead_found",
