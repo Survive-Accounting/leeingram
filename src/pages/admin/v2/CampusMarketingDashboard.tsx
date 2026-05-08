@@ -388,7 +388,19 @@ function useCampusData() {
     },
   });
 
-  return { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ };
+  const signalsQ = useQuery({
+    queryKey: ["v2-campus-marketing-signals"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("campus_signals")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as CampusSignal[];
+    },
+  });
+
+  return { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ, signalsQ };
 }
 
 // ── Overview Cards ────────────────────────────────────────────────────
