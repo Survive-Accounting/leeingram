@@ -11,8 +11,8 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
-const MODEL = "gpt-5";
+const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
+const MODEL = "claude-sonnet-4-20250514";
 
 // ---------- Course mapping (slug -> our canonical SA label) ----------
 const SA_COURSES: Record<string, string> = {
@@ -22,102 +22,99 @@ const SA_COURSES: Record<string, string> = {
   "intermediate-accounting-2": "Intermediate Accounting II",
 };
 
-// ---------- Tool schema for Claude ----------
+// ---------- Tool schema for Anthropic ----------
 const ENRICH_TOOL = {
-  type: "function" as const,
-  function: {
-    name: "save_campus_enrichment",
-    description: "Return structured enrichment data for a US university campus.",
-    parameters: {
-      type: "object",
-      properties: {
-        identity: {
-          type: "object",
-          properties: {
-            short_name: { type: "string", description: "Casual name used by students, e.g. 'Ole Miss', 'UT Austin'." },
-            mascot: { type: "string" },
-            cheer: { type: "string", description: "Short school cheer if widely known. Empty string if unknown." },
-            city: { type: "string" },
-            state: { type: "string", description: "Two-letter US state code." },
-            school_type: { type: "string", enum: ["public_university", "private_university", "community_college", "liberal_arts", "technical", "other"] },
-            business_school_name: { type: "string", description: "e.g. 'Patterson School of Accountancy'. Empty if unknown." },
-            accounting_department_name: { type: "string", description: "Empty if unknown." },
-            subreddit: { type: "string", description: "The university's primary subreddit name WITHOUT the r/ prefix, e.g. 'olemiss', 'UTAustin', 'aggies'. Return empty string if you are not confident a real subreddit exists." },
-            subreddit_confidence: { type: "integer", minimum: 0, maximum: 100, description: "0-100 confidence the subreddit name is real and active." },
-          },
-          required: ["short_name", "mascot", "city", "state", "school_type"],
+  name: "save_campus_enrichment",
+  description: "Return structured enrichment data for a US university campus.",
+  input_schema: {
+    type: "object",
+    properties: {
+      identity: {
+        type: "object",
+        properties: {
+          short_name: { type: "string", description: "Casual name used by students, e.g. 'Ole Miss', 'UT Austin'." },
+          mascot: { type: "string" },
+          cheer: { type: "string", description: "Short school cheer if widely known. Empty string if unknown." },
+          city: { type: "string" },
+          state: { type: "string", description: "Two-letter US state code." },
+          school_type: { type: "string", enum: ["public_university", "private_university", "community_college", "liberal_arts", "technical", "other"] },
+          business_school_name: { type: "string", description: "e.g. 'Patterson School of Accountancy'. Empty if unknown." },
+          accounting_department_name: { type: "string", description: "Empty if unknown." },
+          subreddit: { type: "string", description: "The university's primary subreddit name WITHOUT the r/ prefix, e.g. 'olemiss', 'UTAustin', 'aggies'. Return empty string if you are not confident a real subreddit exists." },
+          subreddit_confidence: { type: "integer", minimum: 0, maximum: 100, description: "0-100 confidence the subreddit name is real and active." },
         },
-        branding: {
-          type: "object",
-          properties: {
-            color_primary: { type: "string", description: "Hex like #14213D — official primary school color." },
-            color_secondary: { type: "string", description: "Hex." },
-            color_tertiary: { type: "string", description: "Hex." },
-          },
-          required: ["color_primary"],
+        required: ["short_name", "mascot", "city", "state", "school_type"],
+      },
+      branding: {
+        type: "object",
+        properties: {
+          color_primary: { type: "string", description: "Hex like #14213D — official primary school color." },
+          color_secondary: { type: "string", description: "Hex." },
+          color_tertiary: { type: "string", description: "Hex." },
         },
-        theme: {
-          type: "object",
-          description:
-            "Survive-Accounting-friendly theme derived from school colors. Do NOT use raw bright school colors as large backgrounds. Prefer school colors as accents, buttons, borders, gradients, badges. Keep text readable. Use dark navy neutrals when school colors are too bright. Avoid yellow/gold as a large background unless darkened.",
-          properties: {
-            brand: {
-              type: "object",
-              properties: {
-                primary: { type: "string" },
-                secondary: { type: "string" },
-                tertiary: { type: "string" },
-              },
-              required: ["primary", "secondary", "tertiary"],
-            },
-            ui: {
-              type: "object",
-              properties: {
-                background: { type: "string", description: "Page background. Usually a dark neutral." },
-                surface: { type: "string", description: "Card surface." },
-                surface_alt: { type: "string" },
-                text_primary: { type: "string" },
-                text_secondary: { type: "string" },
-                cta: { type: "string", description: "Primary CTA button background." },
-                cta_text: { type: "string", description: "Text on CTA — must contrast cta." },
-                border: { type: "string" },
-                accent_soft: { type: "string" },
-              },
-              required: ["background", "surface", "surface_alt", "text_primary", "text_secondary", "cta", "cta_text", "border", "accent_soft"],
-            },
-            theme_mode: { type: "string", enum: ["dark", "light", "hybrid"] },
-            contrast_notes: { type: "string" },
-            safe_to_use: { type: "boolean" },
-          },
-          required: ["brand", "ui", "theme_mode", "contrast_notes", "safe_to_use"],
-        },
-        course_codes: {
-          type: "array",
-          description: "Local course codes/names for the four Survive Accounting courses. Omit any you genuinely don't know — do NOT invent codes.",
-          items: {
+        required: ["color_primary"],
+      },
+      theme: {
+        type: "object",
+        description:
+          "Survive-Accounting-friendly theme derived from school colors. Do NOT use raw bright school colors as large backgrounds. Prefer school colors as accents, buttons, borders, gradients, badges. Keep text readable. Use dark navy neutrals when school colors are too bright. Avoid yellow/gold as a large background unless darkened.",
+        properties: {
+          brand: {
             type: "object",
             properties: {
-              sa_course: {
-                type: "string",
-                enum: [
-                  "intro-accounting-1",
-                  "intro-accounting-2",
-                  "intermediate-accounting-1",
-                  "intermediate-accounting-2",
-                ],
-              },
-              local_course_code: { type: "string", description: "e.g. ACCY 201, ACCT 2010" },
-              local_course_name: { type: "string" },
-              confidence: { type: "integer", minimum: 0, maximum: 100 },
-              notes: { type: "string" },
+              primary: { type: "string" },
+              secondary: { type: "string" },
+              tertiary: { type: "string" },
             },
-            required: ["sa_course", "confidence"],
+            required: ["primary", "secondary", "tertiary"],
           },
+          ui: {
+            type: "object",
+            properties: {
+              background: { type: "string", description: "Page background. Usually a dark neutral." },
+              surface: { type: "string", description: "Card surface." },
+              surface_alt: { type: "string" },
+              text_primary: { type: "string" },
+              text_secondary: { type: "string" },
+              cta: { type: "string", description: "Primary CTA button background." },
+              cta_text: { type: "string", description: "Text on CTA — must contrast cta." },
+              border: { type: "string" },
+              accent_soft: { type: "string" },
+            },
+            required: ["background", "surface", "surface_alt", "text_primary", "text_secondary", "cta", "cta_text", "border", "accent_soft"],
+          },
+          theme_mode: { type: "string", enum: ["dark", "light", "hybrid"] },
+          contrast_notes: { type: "string" },
+          safe_to_use: { type: "boolean" },
         },
-        confidence_notes: { type: "string", description: "Notes on overall confidence and anything uncertain." },
+        required: ["brand", "ui", "theme_mode", "contrast_notes", "safe_to_use"],
       },
-      required: ["identity", "branding", "theme", "course_codes"],
+      course_codes: {
+        type: "array",
+        description: "Local course codes/names for the four Survive Accounting courses. Omit any you genuinely don't know — do NOT invent codes.",
+        items: {
+          type: "object",
+          properties: {
+            sa_course: {
+              type: "string",
+              enum: [
+                "intro-accounting-1",
+                "intro-accounting-2",
+                "intermediate-accounting-1",
+                "intermediate-accounting-2",
+              ],
+            },
+            local_course_code: { type: "string", description: "e.g. ACCY 201, ACCT 2010" },
+            local_course_name: { type: "string" },
+            confidence: { type: "integer", minimum: 0, maximum: 100 },
+            notes: { type: "string" },
+          },
+          required: ["sa_course", "confidence"],
+        },
+      },
+      confidence_notes: { type: "string", description: "Notes on overall confidence and anything uncertain." },
     },
+    required: ["identity", "branding", "theme", "course_codes"],
   },
 };
 
@@ -176,10 +173,10 @@ function validateTheme(theme: any): { ok: boolean; warnings: string[] } {
   return { ok: warnings.length === 0, warnings };
 }
 
-// ---------- OpenAI call ----------
-async function callOpenAI(campus: any): Promise<any> {
-  const apiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!apiKey) throw new Error("OPENAI_API_KEY not set");
+// ---------- Anthropic call ----------
+async function callAnthropic(campus: any): Promise<any> {
+  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
 
   const ctx = [
     `University name: ${campus.name}`,
@@ -211,33 +208,33 @@ Return ALL fields via the save_campus_enrichment tool. Rules:
 - For course_codes: only include the four SA courses you can confidently map to a real course at this school. Skip any you don't know. Do not invent course numbers. confidence is 0-100.
 - For schools where you don't know specific course codes, return course_codes as an empty array.`;
 
-  const r = await fetch(OPENAI_URL, {
+  const r = await fetch(ANTHROPIC_URL, {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${apiKey}`,
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     },
     body: JSON.stringify({
       model: MODEL,
+      max_tokens: 4096,
       messages: [{ role: "user", content: prompt }],
       tools: [ENRICH_TOOL],
-      tool_choice: { type: "function", function: { name: "save_campus_enrichment" } },
+      tool_choice: { type: "tool", name: "save_campus_enrichment" },
     }),
     signal: AbortSignal.timeout(90000),
   });
 
   if (!r.ok) {
     const t = await r.text();
-    throw new Error(`OpenAI ${r.status}: ${t.slice(0, 300)}`);
+    throw new Error(`Anthropic ${r.status}: ${t.slice(0, 400)}`);
   }
   const data = await r.json();
-  const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
-  if (!toolCall?.function?.arguments) throw new Error("No tool_call in OpenAI response");
-  try {
-    return JSON.parse(toolCall.function.arguments);
-  } catch (e) {
-    throw new Error(`Failed to parse tool args: ${(e as Error).message}`);
+  const toolUse = (data.content || []).find((c: any) => c.type === "tool_use");
+  if (!toolUse?.input) {
+    throw new Error(`No tool_use in Anthropic response: ${JSON.stringify(data).slice(0, 400)}`);
   }
+  return toolUse.input;
 }
 
 // ---------- Main per-campus processor ----------
@@ -251,7 +248,7 @@ async function processOne(supabase: any, campusId: string) {
 
   let result: any;
   try {
-    result = await callOpenAI(campus);
+    result = await callAnthropic(campus);
   } catch (e) {
     await supabase.from("campuses").update({
       ai_enrichment_status: "failed",
