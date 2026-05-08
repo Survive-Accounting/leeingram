@@ -979,25 +979,26 @@ function HistoricalScanPanel({
   const [subreddit, setSubreddit] = useState("");
   const [campusId, setCampusId] = useState("none");
   const [maxResults, setMaxResults] = useState(500);
-  const [provider, setProvider] = useState("reddit_official");
+  const [provider, setProvider] = useState("arctic_shift");
   const [notes, setNotes] = useState("");
 
   const queue = () => {
     if (!query.trim()) {
       toast({ title: "Search query required", variant: "destructive" }); return;
     }
-    // Persists as an inactive source row tagged as historical until a worker picks it up.
-    (supabase as any).from("reddit_sources").insert({
-      source_type: "search_query",
+    (supabase as any).from("reddit_search_jobs").insert({
+      provider,
       search_query: query.trim(),
-      subreddit_name: subreddit.trim() || null,
+      subreddit: subreddit.trim() || null,
       campus_id: campusId === "none" ? null : campusId,
-      is_active: false,
-      scan_frequency_minutes: 0,
-      notes: `[historical scan] ${from || "—"} → ${to || "—"} | max=${maxResults} | provider=${provider}${notes ? ` | ${notes}` : ""}`,
+      date_from: from || null,
+      date_to: to || null,
+      max_results: maxResults,
+      status: "queued",
+      notes: notes || null,
     }).then(({ error }: any) => {
       if (error) toast({ title: "Failed", description: error.message, variant: "destructive" });
-      else toast({ title: "Historical scan queued", description: "A worker will pick this up once Reddit ingestion is wired." });
+      else toast({ title: "Search job queued", description: `Provider: ${provider}. Worker will pick this up when the adapter is available.` });
     });
   };
 
