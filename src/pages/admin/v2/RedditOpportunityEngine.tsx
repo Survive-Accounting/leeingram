@@ -21,7 +21,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, ExternalLink, Plus, Radio, Search, Calendar, Eye,
-  CheckCircle2, MessageSquare, Archive, Ban, FilePlus2, Loader2,
+  CheckCircle2, MessageSquare, Archive, Ban, FilePlus2, Loader2, Sparkles,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────
