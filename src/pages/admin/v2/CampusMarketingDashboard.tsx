@@ -957,7 +957,220 @@ function PublishingPanel({
   );
 }
 
-// ── Detail Drawer ─────────────────────────────────────────────────────
+
+// ── Pricing Editor (drawer) ───────────────────────────────────────────
+const EMPTY_PRICE = {
+  pricing_tier: "standard" as PricingTier,
+  product_type: "semester_pass",
+  access_period_key: "",
+  price_dollars: "",
+  anchor_dollars: "",
+  discount_label: "",
+  checkout_label: "",
+  internal_notes: "",
+  is_active: true,
+};
+
+function PricingEditor({
+  campusId, priceRows, accessPeriods, onChanged,
+}: {
+  campusId: string;
+  priceRows: PricingRow[];
+  accessPeriods: AccessPeriod[];
+  onChanged: () => void;
+}) {
+  const { toast } = useToast();
+  const [draft, setDraft] = useState(EMPTY_PRICE);
+  const [saving, setSaving] = useState(false);
+
+  const periodByKey = useMemo(
+    () => new Map(accessPeriods.map(p => [p.access_period_key, p])),
+    [accessPeriods],
+  );
+
+  const onPickPeriod = (key: string) => {
+    const p = periodByKey.get(key);
+    setDraft(d => ({
+      ...d,
+      access_period_key: key,
+      price_dollars: p?.default_price_cents != null
+        ? (p.default_price_cents / 100).toString()
+        : d.price_dollars,
+    }));
+  };
+
+  const addPricing = async () => {
+    if (!draft.access_period_key) {
+      toast({ title: "Pick an access period", variant: "destructive" });
+      return;
+    }
+    const period = periodByKey.get(draft.access_period_key);
+    if (!period) return;
+    const priceCents = Math.round(parseFloat(draft.price_dollars || "0") * 100);
+    const anchorCents = draft.anchor_dollars
+      ? Math.round(parseFloat(draft.anchor_dollars) * 100)
+      : null;
+    setSaving(true);
+    const { error } = await (supabase as any).from("campus_pricing").insert({
+      campus_id: campusId,
+      product_type: draft.product_type,
+      pricing_tier: draft.pricing_tier,
+      access_period_key: draft.access_period_key,
+      price_cents: priceCents,
+      anchor_price_cents: anchorCents,
+      discount_label: draft.discount_label || null,
+      checkout_label: draft.checkout_label || null,
+      label: period.label,
+      internal_notes: draft.internal_notes || null,
+      valid_from: period.valid_from,
+      valid_until: period.valid_until,
+      is_active: draft.is_active,
+    });
+    setSaving(false);
+    if (error) {
+      toast({ title: "Failed to save", description: error.message, variant: "destructive" });
+      return;
+    }
+    setDraft(EMPTY_PRICE);
+    onChanged();
+    toast({ title: "Pricing added" });
+  };
+
+  const togglePriceActive = async (id: string, next: boolean) => {
+    const { error } = await (supabase as any)
+      .from("campus_pricing").update({ is_active: next }).eq("id", id);
+    if (error) {
+      toast({ title: "Failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    onChanged();
+  };
+
+  const deletePrice = async (id: string) => {
+    if (!confirm("Delete this pricing row?")) return;
+    const { error } = await (supabase as any).from("campus_pricing").delete().eq("id", id);
+    if (error) {
+      toast({ title: "Failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    onChanged();
+  };
+
+  return (
+    <div className="space-y-4">
+      {priceRows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No campus-specific pricing yet.</p>
+      ) : (
+        <div className="border border-slate-200 rounded">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Tier</TableHead>
+                <TableHead>Period</TableHead>
+                <TableHead>Price</TableHead>
+                <TableHead>Anchor</TableHead>
+                <TableHead>Discount label</TableHead>
+                <TableHead>Window</TableHead>
+                <TableHead className="text-center">Active</TableHead>
+                <TableHead></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {priceRows.map(p => (
+                <TableRow key={p.id}>
+                  <TableCell className="text-xs">{p.pricing_tier || "—"}</TableCell>
+                  <TableCell className="text-xs">{p.access_period_key || "—"}</TableCell>
+                  <TableCell className="text-xs">${(p.price_cents / 100).toFixed(0)}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {p.anchor_price_cents != null ? `$${(p.anchor_price_cents / 100).toFixed(0)}` : "—"}
+                  </TableCell>
+                  <TableCell className="text-xs">{p.discount_label || "—"}</TableCell>
+                  <TableCell className="text-[11px] text-muted-foreground">
+                    {p.valid_from ? new Date(p.valid_from).toLocaleDateString() : "—"} →{" "}
+                    {p.valid_until ? new Date(p.valid_until).toLocaleDateString() : "—"}
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Switch checked={p.is_active}
+                      onCheckedChange={(v) => togglePriceActive(p.id, v)} />
+                  </TableCell>
+                  <TableCell>
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-rose-600"
+                      onClick={() => deletePrice(p.id)}>Delete</Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      <div className="border border-dashed border-slate-300 rounded p-3 space-y-3 bg-slate-50">
+        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Add pricing</p>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <Label className="text-[11px]">Access period</Label>
+            <Select value={draft.access_period_key} onValueChange={onPickPeriod}>
+              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Pick period" /></SelectTrigger>
+              <SelectContent>
+                {accessPeriods.map(p => (
+                  <SelectItem key={p.access_period_key} value={p.access_period_key}>
+                    {p.short_label || p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-[11px]">Pricing tier</Label>
+            <Select value={draft.pricing_tier}
+              onValueChange={(v) => setDraft(d => ({ ...d, pricing_tier: v as PricingTier }))}>
+              <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PRICING_TIERS.map(t => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-[11px]">Price ($)</Label>
+            <Input className="h-8 text-xs" type="number" min="0" step="1"
+              value={draft.price_dollars}
+              onChange={(e) => setDraft(d => ({ ...d, price_dollars: e.target.value }))} />
+          </div>
+          <div>
+            <Label className="text-[11px]">Anchor price ($, optional)</Label>
+            <Input className="h-8 text-xs" type="number" min="0" step="1"
+              value={draft.anchor_dollars}
+              onChange={(e) => setDraft(d => ({ ...d, anchor_dollars: e.target.value }))} />
+          </div>
+          <div>
+            <Label className="text-[11px]">Discount label</Label>
+            <Input className="h-8 text-xs" placeholder="50% off"
+              value={draft.discount_label}
+              onChange={(e) => setDraft(d => ({ ...d, discount_label: e.target.value }))} />
+          </div>
+          <div>
+            <Label className="text-[11px]">Checkout label</Label>
+            <Input className="h-8 text-xs" placeholder="Fall 2026 Pass"
+              value={draft.checkout_label}
+              onChange={(e) => setDraft(d => ({ ...d, checkout_label: e.target.value }))} />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Switch checked={draft.is_active}
+            onCheckedChange={(v) => setDraft(d => ({ ...d, is_active: v }))} />
+          <span className="text-xs">Active</span>
+          <div className="ml-auto">
+            <Button size="sm" disabled={saving} onClick={addPricing}>
+              {saving ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
+              Add pricing
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CampusDetailDrawer({
   campus, courses, campusCourses, pricing, accessPeriods, onClose, onChanged,
 }: {
