@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -1499,8 +1499,9 @@ function CampusDetailDrawer({
             />
           </TabsContent>
 
-          <TabsContent value="intel" className="mt-4">
+          <TabsContent value="intel" className="mt-4 space-y-4">
             <IntelligenceCard campus={campus} signals={signals.filter(s => s.campus_id === campus.id)} onChanged={onChanged} />
+            <RmpSignalPanel campus={campus} onChanged={onChanged} />
           </TabsContent>
 
           <TabsContent value="outreach" className="mt-4">
@@ -2472,6 +2473,189 @@ function IntelligenceCard({
           </div>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+// ── RMP (Rate My Professor) Signal Panel ─────────────────────────────
+const RMP_STATUS_TONE: Record<string, string> = {
+  not_started: "bg-slate-100 text-slate-700 border-slate-200",
+  needs_lookup: "bg-amber-50 text-amber-800 border-amber-200",
+  matched: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  needs_manual_match: "bg-amber-100 text-amber-800 border-amber-300",
+  unavailable: "bg-rose-50 text-rose-700 border-rose-200",
+  failed: "bg-rose-100 text-rose-800 border-rose-200",
+};
+
+const RMP_STATUSES = [
+  "not_started", "needs_lookup", "matched", "needs_manual_match", "unavailable", "failed",
+] as const;
+
+interface RmpSignal {
+  id: string;
+  campus_id: string;
+  source: string;
+  source_school_id: string | null;
+  source_school_url: string | null;
+  department_filter: string | null;
+  professor_count: number | null;
+  avg_overall_rating: number | null;
+  avg_num_ratings: number | null;
+  low_rating_count: number | null;
+  high_rating_count: number | null;
+  match_confidence: number | null;
+  status: string;
+  last_checked_at: string | null;
+}
+
+function RmpSignalPanel({ campus, onChanged }: { campus: Campus; onChanged: () => void }) {
+  const { toast } = useToast();
+  const [row, setRow] = useState<RmpSignal | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState({
+    source_school_id: "",
+    source_school_url: "",
+    status: "not_started",
+  });
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    (supabase as any).from("campus_professor_signals")
+      .select("*")
+      .eq("campus_id", campus.id)
+      .eq("source", "ratemyprofessor")
+      .maybeSingle()
+      .then(({ data }: any) => {
+        if (!alive) return;
+        if (data) {
+          setRow(data);
+          setDraft({
+            source_school_id: data.source_school_id || "",
+            source_school_url: data.source_school_url || "",
+            status: data.status || "not_started",
+          });
+        }
+        setLoading(false);
+      });
+    return () => { alive = false; };
+  }, [campus.id]);
+
+  const save = async () => {
+    setSaving(true);
+    const payload = {
+      campus_id: campus.id,
+      source: "ratemyprofessor",
+      source_school_id: draft.source_school_id || null,
+      source_school_url: draft.source_school_url || null,
+      status: draft.status,
+    };
+    const { data, error } = await (supabase as any)
+      .from("campus_professor_signals")
+      .upsert(payload, { onConflict: "campus_id,source" })
+      .select()
+      .maybeSingle();
+    setSaving(false);
+    if (error) {
+      toast({ title: "Save failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    if (data) setRow(data);
+    onChanged();
+    toast({ title: "RMP signal saved" });
+  };
+
+  const status = row?.status || draft.status || "not_started";
+
+  return (
+    <Card className="border-slate-200">
+      <CardContent className="p-4 space-y-4">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Rate My Professor</h3>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Internal soft signal. Never shown to students. Lookup not automated yet.
+            </p>
+          </div>
+          <Badge variant="outline" className={`text-[10px] ${RMP_STATUS_TONE[status] || RMP_STATUS_TONE.not_started}`}>
+            {status.replace(/_/g, " ")}
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label className="text-[11px]">RMP school ID</Label>
+            <Input className="h-9 text-xs" value={draft.source_school_id}
+              placeholder="e.g. 1234"
+              onChange={(e) => setDraft(d => ({ ...d, source_school_id: e.target.value }))} />
+          </div>
+          <div>
+            <Label className="text-[11px]">Status</Label>
+            <Select value={draft.status} onValueChange={(v) => setDraft(d => ({ ...d, status: v }))}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {RMP_STATUSES.map(s => (
+                  <SelectItem key={s} value={s}>{s.replace(/_/g, " ")}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div>
+          <Label className="text-[11px]">RMP school URL</Label>
+          <Input className="h-9 text-xs" value={draft.source_school_url}
+            placeholder="https://www.ratemyprofessors.com/school/..."
+            onChange={(e) => setDraft(d => ({ ...d, source_school_url: e.target.value }))} />
+        </div>
+
+        {loading ? (
+          <p className="text-xs text-muted-foreground">Loading…</p>
+        ) : row ? (
+          <div className="grid grid-cols-3 gap-2 text-xs">
+            <Metric label="Professors" value={row.professor_count ?? 0} />
+            <Metric label="Avg rating" value={row.avg_overall_rating?.toFixed(1) ?? "—"} />
+            <Metric label="Avg # ratings" value={row.avg_num_ratings?.toFixed(0) ?? "—"} />
+            <Metric label="Low ratings" value={row.low_rating_count ?? 0} />
+            <Metric label="High ratings" value={row.high_rating_count ?? 0} />
+            <Metric label="Match conf." value={`${row.match_confidence ?? 0}%`} />
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground italic">No RMP data yet.</p>
+        )}
+
+        {row?.last_checked_at && (
+          <p className="text-[11px] text-muted-foreground">
+            Last checked: {new Date(row.last_checked_at).toLocaleString()}
+          </p>
+        )}
+
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={save} disabled={saving}>
+            {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
+            Save
+          </Button>
+          <Button size="sm" variant="outline" disabled
+            title="RMP lookup automation not built yet">
+            Run RMP Lookup (coming soon)
+          </Button>
+        </div>
+
+        <p className="text-[10px] text-muted-foreground italic leading-relaxed">
+          Rules: Internal only. Never publish professor names or ratings on landing pages.
+          Treat RMP as a soft signal, not truth. If no API or scrape fails → status = unavailable.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded border border-slate-200 px-2 py-1.5">
+      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-sm font-semibold text-slate-900">{value}</div>
     </div>
   );
 }
