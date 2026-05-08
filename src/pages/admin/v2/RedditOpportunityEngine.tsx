@@ -960,7 +960,7 @@ function OppDetailDialog({
             <ListPlus className="w-3.5 h-3.5 mr-1.5" />Add to CEQ queue
           </Button>
           <Button size="sm" variant="outline" onClick={onCopyDraft}>
-            <Copy className="w-3.5 h-3.5 mr-1.5" />Draft reply
+            <Copy className="w-3.5 h-3.5 mr-1.5" />Copy draft
           </Button>
           <Button size="sm" variant="outline" onClick={() => onStatus("responded")}>
             <MessageSquare className="w-3.5 h-3.5 mr-1.5" />Mark responded
