@@ -211,8 +211,9 @@ export default function RedditOpportunityEngine() {
             />
           </TabsContent>
 
-          <TabsContent value="historical" className="mt-4">
+          <TabsContent value="historical" className="mt-4 space-y-4">
             <HistoricalScanPanel campuses={campuses} courses={courses} />
+            <HistoricalScanJobsPanel />
           </TabsContent>
 
           <TabsContent value="live" className="mt-4">
