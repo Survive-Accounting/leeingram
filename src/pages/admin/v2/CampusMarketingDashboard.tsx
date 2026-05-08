@@ -16,9 +16,11 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Building2, Globe, Sparkles, ShieldCheck, EyeOff, Radio,
   AlertTriangle, DollarSign, ExternalLink, Search, RefreshCw, X,
+  Loader2, CheckCircle2, AlertCircle, Zap,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
