@@ -287,6 +287,27 @@ function OpportunitiesInbox({
     }
   };
 
+  const addToCeqQueue = async (id: string) => {
+    const { error } = await (supabase as any).from("reddit_opportunities")
+      .update({
+        opportunity_type: "ceq_candidate",
+        status: "make_content",
+        reviewed_at: new Date().toISOString(),
+      }).eq("id", id);
+    if (error) toast({ title: "Failed", description: error.message, variant: "destructive" });
+    else { toast({ title: "Added to CEQ queue" }); onChanged(); }
+  };
+
+  const copyDraft = async (text: string | null) => {
+    if (!text) { toast({ title: "No draft yet", description: "Run AI Triage to generate a draft." }); return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: "Draft copied to clipboard" });
+    } catch {
+      toast({ title: "Copy failed", variant: "destructive" });
+    }
+  };
+
   const runTriage = async () => {
     setTriaging(true);
     try {
