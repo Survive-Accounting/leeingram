@@ -2394,6 +2394,9 @@ export default function CampusMarketingDashboard() {
       if (filters.missing === "missing_domain") {
         if (c.email_domain || (c.domains && c.domains.length > 0)) return false;
       }
+      if (filters.missing === "hipolabs_not_run") {
+        if (c.hipolabs_status && c.hipolabs_status !== "not_started") return false;
+      }
 
       if (filters.outreach !== "all") {
         const o = c.outreach_status || "not_started";
