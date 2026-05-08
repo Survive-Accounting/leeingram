@@ -110,6 +110,7 @@ interface Campus {
   preview_slug?: string | null;
   international?: boolean | null;
   country_code?: string | null;
+  country?: string | null;
   region?: string | null;
   updated_at: string;
   created_at: string;
