@@ -1785,3 +1785,159 @@ export default function CampusMarketingDashboard() {
     </div>
   );
 }
+
+// ── Batch Pricing Dialog ─────────────────────────────────────────────
+function BatchPricingDialog({
+  open, onOpenChange, campusIds, accessPeriods, onApplied,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  campusIds: string[];
+  accessPeriods: AccessPeriod[];
+  onApplied: () => void;
+}) {
+  const { toast } = useToast();
+  const [periodKey, setPeriodKey] = useState("");
+  const [tier, setTier] = useState<PricingTier>("standard");
+  const [productType, setProductType] = useState("semester_pass");
+  const [priceDollars, setPriceDollars] = useState("");
+  const [anchorDollars, setAnchorDollars] = useState("");
+  const [discountLabel, setDiscountLabel] = useState("");
+  const [checkoutLabel, setCheckoutLabel] = useState("");
+  const [isActive, setIsActive] = useState(true);
+  const [replaceExisting, setReplaceExisting] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const periodByKey = useMemo(
+    () => new Map(accessPeriods.map(p => [p.access_period_key, p])),
+    [accessPeriods],
+  );
+
+  const onPickPeriod = (key: string) => {
+    setPeriodKey(key);
+    const p = periodByKey.get(key);
+    if (p?.default_price_cents != null && !priceDollars) {
+      setPriceDollars((p.default_price_cents / 100).toString());
+    }
+  };
+
+  const apply = async () => {
+    if (!periodKey || campusIds.length === 0) {
+      toast({ title: "Pick a period", variant: "destructive" });
+      return;
+    }
+    const period = periodByKey.get(periodKey);
+    if (!period) return;
+    setSaving(true);
+
+    if (replaceExisting) {
+      await (supabase as any).from("campus_pricing")
+        .delete()
+        .in("campus_id", campusIds)
+        .eq("access_period_key", periodKey);
+    }
+
+    const priceCents = Math.round(parseFloat(priceDollars || "0") * 100);
+    const anchorCents = anchorDollars ? Math.round(parseFloat(anchorDollars) * 100) : null;
+    const rows = campusIds.map(id => ({
+      campus_id: id,
+      product_type: productType,
+      pricing_tier: tier,
+      access_period_key: periodKey,
+      price_cents: priceCents,
+      anchor_price_cents: anchorCents,
+      discount_label: discountLabel || null,
+      checkout_label: checkoutLabel || null,
+      label: period.label,
+      valid_from: period.valid_from,
+      valid_until: period.valid_until,
+      is_active: isActive,
+    }));
+    const { error } = await (supabase as any).from("campus_pricing").insert(rows);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: `Applied to ${campusIds.length} campus${campusIds.length === 1 ? "" : "es"}` });
+    onApplied();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Apply pricing to {campusIds.length} campus{campusIds.length === 1 ? "" : "es"}</DialogTitle>
+          <DialogDescription>
+            Inserts a new pricing row for the selected access period on each selected campus.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2">
+            <Label className="text-xs">Access period</Label>
+            <Select value={periodKey} onValueChange={onPickPeriod}>
+              <SelectTrigger className="h-9"><SelectValue placeholder="Pick a period" /></SelectTrigger>
+              <SelectContent>
+                {accessPeriods.map(p => (
+                  <SelectItem key={p.access_period_key} value={p.access_period_key}>
+                    {p.label} ({new Date(p.valid_from).toLocaleDateString()} → {new Date(p.valid_until).toLocaleDateString()})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Pricing tier</Label>
+            <Select value={tier} onValueChange={(v) => setTier(v as PricingTier)}>
+              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PRICING_TIERS.map(t => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Product type</Label>
+            <Input className="h-9" value={productType} onChange={(e) => setProductType(e.target.value)} />
+          </div>
+          <div>
+            <Label className="text-xs">Price ($)</Label>
+            <Input className="h-9" type="number" value={priceDollars}
+              onChange={(e) => setPriceDollars(e.target.value)} />
+          </div>
+          <div>
+            <Label className="text-xs">Anchor price ($)</Label>
+            <Input className="h-9" type="number" value={anchorDollars}
+              onChange={(e) => setAnchorDollars(e.target.value)} />
+          </div>
+          <div>
+            <Label className="text-xs">Discount label</Label>
+            <Input className="h-9" value={discountLabel}
+              onChange={(e) => setDiscountLabel(e.target.value)} placeholder="50% off" />
+          </div>
+          <div>
+            <Label className="text-xs">Checkout label</Label>
+            <Input className="h-9" value={checkoutLabel}
+              onChange={(e) => setCheckoutLabel(e.target.value)} />
+          </div>
+          <div className="col-span-2 flex items-center gap-4 pt-1">
+            <div className="flex items-center gap-2">
+              <Switch checked={isActive} onCheckedChange={setIsActive} />
+              <span className="text-xs">Active</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch checked={replaceExisting} onCheckedChange={setReplaceExisting} />
+              <span className="text-xs">Replace existing rows for this period</span>
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={apply} disabled={saving}>
+            {saving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
+            Apply pricing
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
