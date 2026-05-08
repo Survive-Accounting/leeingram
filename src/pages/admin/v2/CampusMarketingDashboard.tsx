@@ -444,8 +444,11 @@ function OverviewCards({
     });
 
     const total = campuses.length;
-    const needsHipolabs = campuses.filter(c =>
+    const missingDomain = campuses.filter(c =>
       !c.domains?.length && !c.email_domain && c.status !== "rejected"
+    ).length;
+    const hipolabsNotRun = campuses.filter(c =>
+      (!c.hipolabs_status || c.hipolabs_status === "not_started") && c.status !== "rejected"
     ).length;
     const needsEnrichment = campuses.filter(c =>
       !c.enriched_at && c.status !== "rejected"
