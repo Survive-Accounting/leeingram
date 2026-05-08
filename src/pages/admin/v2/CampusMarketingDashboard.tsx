@@ -1639,6 +1639,21 @@ export default function CampusMarketingDashboard() {
         if (c.email_domain || (c.domains && c.domains.length > 0)) return false;
       }
 
+      if (filters.outreach !== "all") {
+        const o = c.outreach_status || "not_started";
+        if (filters.outreach === "needs_professor_lead") {
+          if (o !== "research_needed" && o !== "not_started") return false;
+          if (c.best_contact_type === "accounting professor" && o === "professor_lead_found") return false;
+        } else if (filters.outreach === "needs_bap_lead") {
+          if (o !== "research_needed" && o !== "not_started") return false;
+          if (c.best_contact_type === "BAP advisor" && o === "bap_lead_found") return false;
+        } else if (filters.outreach === "high_priority") {
+          if ((c.priority || "").toLowerCase() !== "high") return false;
+        } else if (o !== filters.outreach) {
+          return false;
+        }
+      }
+
       return true;
     });
   }, [campuses, filters, ccByCampus, priceByCampus, courses]);
