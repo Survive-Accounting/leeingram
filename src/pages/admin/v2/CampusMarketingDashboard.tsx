@@ -1018,8 +1018,48 @@ export default function CampusMarketingDashboard() {
     }
   };
 
+  const runRowAI = async (id: string) => {
+    setRowRunning(`ai-${id}`);
+    try {
+      const res: any = await invokeAIEnrich({ campus_id: id });
+      const r = res?.results?.[0];
+      if (r?.status === "failed") {
+        toast({ title: "Enrichment failed", description: r.error, variant: "destructive" });
+      } else {
+        toast({ title: "AI enrichment complete", description: `${r?.course_count ?? 0} course mappings` });
+      }
+    } catch (e: any) {
+      toast({ title: "Enrichment failed", description: e.message, variant: "destructive" });
+    } finally {
+      setRowRunning(null);
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
+    }
+  };
 
-  const campuses = campusesQ.data ?? [];
+  const runBatchAI = async () => {
+    if (!selectedIds.size) return;
+    setBatchRunning(true);
+    try {
+      const res: any = await invokeAIEnrich({ campus_ids: Array.from(selectedIds) });
+      const results = res?.results || [];
+      const ok = results.filter((r: any) => r.status === "enriched").length;
+      const review = results.filter((r: any) => r.status === "needs_review").length;
+      const failed = results.filter((r: any) => r.status === "failed").length;
+      toast({
+        title: `AI batch complete: ${results.length} processed`,
+        description: `${ok} enriched · ${review} need review · ${failed} failed`,
+      });
+      setSelectedIds(new Set());
+    } catch (e: any) {
+      toast({ title: "Batch failed", description: e.message, variant: "destructive" });
+    } finally {
+      setBatchRunning(false);
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
+      qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
+    }
+  };
+
   const courses = coursesQ.data ?? [];
   const campusCourses = campusCoursesQ.data ?? [];
   const pricing = pricingQ.data ?? [];
