@@ -111,12 +111,12 @@ export default function RedditSearchRunner() {
     setWorking(true);
     try {
       const { data, error } = await supabase.functions.invoke("reddit-search-runner", {
-        body: { action, jobIds: ids },
+        body: { action, jobIds: ids, triggerTriage: action === "run" ? triggerTriage : false },
       });
       if (error) throw error;
       toast({
         title: action === "run" ? "Jobs running" : action === "pause" ? "Jobs paused" : "Jobs requeued",
-        description: JSON.stringify(data).slice(0, 160),
+        description: JSON.stringify(data).slice(0, 200),
       });
       setSelected(new Set());
       await load();
