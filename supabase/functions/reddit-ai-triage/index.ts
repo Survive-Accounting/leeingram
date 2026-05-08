@@ -151,29 +151,53 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json().catch(() => ({}));
-    const { reddit_post_ids, limit } = body as { reddit_post_ids?: string[]; limit?: number };
+    const {
+      reddit_post_ids,
+      search_job_ids,
+      limit,
+      mode,
+    } = body as {
+      reddit_post_ids?: string[];
+      search_job_ids?: string[];
+      limit?: number;
+      mode?: "selected" | "unreviewed" | "by_job";
+    };
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const sbHeaders = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` };
 
-    // Fetch posts to triage
-    let postsUrl = `${SUPABASE_URL}/rest/v1/reddit_posts?select=*`;
-    if (reddit_post_ids && reddit_post_ids.length) {
-      postsUrl += `&id=in.(${reddit_post_ids.map((i) => `"${i}"`).join(",")})`;
-    } else {
-      // fallback: untriaged opps
-      const untriaged = await fetch(
-        `${SUPABASE_URL}/rest/v1/reddit_opportunities?select=reddit_post_id&ai_summary=is.null&limit=${limit || 25}`,
-        { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } }
+    const cap = Math.max(1, Math.min(limit || 25, 100));
+
+    // Resolve target post IDs
+    let targetIds: string[] = [];
+
+    if (reddit_post_ids?.length) {
+      targetIds = reddit_post_ids.slice(0, cap);
+    } else if (search_job_ids?.length) {
+      // Posts created by these search jobs (source_type='search_job', source_id in jobs)
+      const idList = search_job_ids.map((i) => `"${i}"`).join(",");
+      const rows = await fetch(
+        `${SUPABASE_URL}/rest/v1/reddit_posts?select=id&source_type=eq.search_job&source_id=in.(${idList})&limit=${cap}`,
+        { headers: sbHeaders },
       ).then((r) => r.json());
-      const ids = untriaged.map((u: any) => u.reddit_post_id);
-      if (!ids.length) {
-        return new Response(JSON.stringify({ processed: 0, message: "Nothing to triage" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      postsUrl += `&id=in.(${ids.map((i: string) => `"${i}"`).join(",")})`;
+      targetIds = rows.map((r: any) => r.id);
+    } else {
+      // unreviewed: opportunities with no AI summary yet
+      const untriaged = await fetch(
+        `${SUPABASE_URL}/rest/v1/reddit_opportunities?select=reddit_post_id&ai_summary=is.null&limit=${cap}`,
+        { headers: sbHeaders },
+      ).then((r) => r.json());
+      targetIds = untriaged.map((u: any) => u.reddit_post_id);
     }
+
+    if (!targetIds.length) {
+      return new Response(JSON.stringify({ processed: 0, message: "Nothing to triage" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const postsUrl = `${SUPABASE_URL}/rest/v1/reddit_posts?select=*&id=in.(${targetIds.map((i) => `"${i}"`).join(",")})`;
 
     const posts = await fetch(postsUrl, {
       headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
