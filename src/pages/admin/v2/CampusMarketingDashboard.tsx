@@ -2520,6 +2520,7 @@ export default function CampusMarketingDashboard() {
                   })}>
                   <Search className="w-3.5 h-3.5 mr-1" /> Find RMP IDs
                 </Button>
+                <Button size="sm" disabled={batchRunning} className="bg-amber-600 hover:bg-amber-700 h-8"
                   onClick={() => setBatchPriceOpen(true)}>
                   <DollarSign className="w-3.5 h-3.5 mr-1" /> Apply Pricing
                 </Button>
