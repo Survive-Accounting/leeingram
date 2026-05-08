@@ -1645,6 +1645,11 @@ export default function CampusMarketingDashboard() {
                   : <Sparkles className="w-3.5 h-3.5 mr-1.5" />}
                 Run AI Enrichment for selected
               </Button>
+              <Button size="sm" onClick={() => setBatchPriceOpen(true)}
+                className="bg-amber-600 hover:bg-amber-700">
+                <DollarSign className="w-3.5 h-3.5 mr-1.5" />
+                Apply pricing to selected
+              </Button>
             </div>
           </div>
         )}
