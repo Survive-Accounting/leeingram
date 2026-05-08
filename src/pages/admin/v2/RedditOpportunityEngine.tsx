@@ -68,6 +68,8 @@ interface RedditPost {
   matched_chapter_id: string | null;
   matched_topic: string | null;
 }
+type ReplyStatus = "not_started" | "drafted" | "copied" | "posted" | "skipped";
+
 interface RedditOpportunity {
   id: string;
   reddit_post_id: string;
@@ -85,6 +87,9 @@ interface RedditOpportunity {
   created_at: string;
   notes: string | null;
   content_task_id?: string | null;
+  reply_status?: ReplyStatus | null;
+  replied_at?: string | null;
+  reply_notes?: string | null;
 }
 interface CampusLite { id: string; institution_name: string | null; name: string | null; }
 interface CourseLite { id: string; code: string | null; name: string | null; }
@@ -111,6 +116,20 @@ const STATUS_TONE: Record<OppStatus, string> = {
   responded: "bg-emerald-100 text-emerald-800 border-emerald-200",
   ignored: "bg-slate-100 text-slate-600 border-slate-200",
   archived: "bg-slate-100 text-slate-500 border-slate-200",
+};
+const REPLY_STATUS_LABEL: Record<ReplyStatus, string> = {
+  not_started: "Reply: not started",
+  drafted: "Reply: drafted",
+  copied: "Reply: copied",
+  posted: "Reply: posted",
+  skipped: "Reply: skipped",
+};
+const REPLY_STATUS_TONE: Record<ReplyStatus, string> = {
+  not_started: "bg-slate-100 text-slate-600 border-slate-200",
+  drafted: "bg-sky-100 text-sky-800 border-sky-200",
+  copied: "bg-indigo-100 text-indigo-800 border-indigo-200",
+  posted: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  skipped: "bg-amber-100 text-amber-800 border-amber-200",
 };
 
 // ─────────────────────────────────────────────────────────────────────
@@ -556,9 +575,16 @@ function OpportunitiesInbox({
                         {post?.comment_count ?? 0}
                       </TableCell>
                       <TableCell>
-                        <Badge className={`text-[10px] border ${STATUS_TONE[o.status]}`}>
-                          {STATUS_LABEL[o.status]}
-                        </Badge>
+                        <div className="flex flex-col gap-1">
+                          <Badge className={`text-[10px] border ${STATUS_TONE[o.status]}`}>
+                            {STATUS_LABEL[o.status]}
+                          </Badge>
+                          {o.reply_status && o.reply_status !== "not_started" && (
+                            <Badge className={`text-[10px] border ${REPLY_STATUS_TONE[o.reply_status as ReplyStatus]}`}>
+                              {REPLY_STATUS_LABEL[o.reply_status as ReplyStatus]}
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -706,12 +732,31 @@ function OppDetailDialog({
   const { toast } = useToast();
   const [notes, setNotes] = useState(opp?.notes || "");
   const [draft, setDraft] = useState(opp?.ai_response_draft || "");
+  const [replyNotes, setReplyNotes] = useState(opp?.reply_notes || "");
+  const [replyStatus, setReplyStatus] = useState<ReplyStatus>((opp?.reply_status as ReplyStatus) || "not_started");
   const [savingNotes, setSavingNotes] = useState(false);
+  const [draftBusy, setDraftBusy] = useState(false);
 
   useEffect(() => {
     setNotes(opp?.notes || "");
     setDraft(opp?.ai_response_draft || "");
+    setReplyNotes(opp?.reply_notes || "");
+    setReplyStatus((opp?.reply_status as ReplyStatus) || "not_started");
   }, [opp?.id]);
+
+  const updateReply = async (patch: Record<string, any>) => {
+    if (!opp) return;
+    const { error } = await (supabase as any).from("reddit_opportunities")
+      .update(patch).eq("id", opp.id);
+    if (error) { toast({ title: "Save failed", description: error.message, variant: "destructive" }); return false; }
+    onChanged();
+    return true;
+  };
+
+  const setReplyStatusAndSave = async (s: ReplyStatus, extra: Record<string, any> = {}) => {
+    setReplyStatus(s);
+    await updateReply({ reply_status: s, ...extra });
+  };
 
   if (!opp) return null;
   const link = post?.permalink
@@ -819,11 +864,25 @@ function OppDetailDialog({
             </Field>
           )}
 
-          <Field label="Suggested reply draft (human review only)">
-            <Textarea rows={4} className="text-xs" placeholder="No draft yet — click Draft reply (AI) to generate one."
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+                Suggested reply draft (human review only)
+              </span>
+              <Badge className={`text-[10px] border ${REPLY_STATUS_TONE[replyStatus]}`}>
+                {REPLY_STATUS_LABEL[replyStatus]}
+              </Badge>
+              {opp.replied_at && (
+                <span className="text-[10px] text-muted-foreground">
+                  · {new Date(opp.replied_at).toLocaleString()}
+                </span>
+              )}
+            </div>
+            <Textarea rows={5} className="text-xs" placeholder="No draft yet — click Draft reply (AI) to generate one."
               value={draft} onChange={e => setDraft(e.target.value)} />
-            <div className="flex gap-2 mt-1">
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+            <div className="flex flex-wrap gap-2 mt-1">
+              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={draftBusy} onClick={async () => {
+                setDraftBusy(true);
                 try {
                   const { data, error } = await supabase.functions.invoke("reddit-content-task-ai", {
                     body: { mode: "draft_reply", post, opportunity: opp },
@@ -831,27 +890,55 @@ function OppDetailDialog({
                   if (error) throw error;
                   const reply = (data as any)?.reply || "";
                   setDraft(reply);
+                  const isSkip = /^SKIP:/i.test(reply.trim());
+                  const newStatus: ReplyStatus = isSkip ? "skipped" : "drafted";
+                  setReplyStatus(newStatus);
                   await (supabase as any).from("reddit_opportunities")
-                    .update({ ai_response_draft: reply }).eq("id", opp.id);
-                  toast({ title: "Draft generated" });
+                    .update({ ai_response_draft: reply, reply_status: newStatus }).eq("id", opp.id);
+                  toast({ title: isSkip ? "AI skipped this post" : "Draft generated" });
                   onChanged();
                 } catch (e: any) {
                   toast({ title: "Draft failed", description: e.message, variant: "destructive" });
+                } finally {
+                  setDraftBusy(false);
                 }
               }}>
-                <Sparkles className="w-3 h-3 mr-1" />Draft reply (AI)
+                {draftBusy ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                Draft reply (AI)
               </Button>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={saveDraftEdit} disabled={!draft}>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+                await updateReply({ ai_response_draft: draft });
+                toast({ title: "Draft saved" });
+              }} disabled={!draft}>
                 Save draft
               </Button>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCopyDraft} disabled={!draft}>
+              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!draft} onClick={async () => {
+                try { await navigator.clipboard.writeText(draft); } catch {}
+                await setReplyStatusAndSave("copied");
+                toast({ title: "Copied to clipboard" });
+              }}>
                 <Copy className="w-3 h-3 mr-1" />Copy
               </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+                await setReplyStatusAndSave("posted", { replied_at: new Date().toISOString() });
+                toast({ title: "Marked as posted" });
+              }}>
+                <MessageSquare className="w-3 h-3 mr-1" />Mark posted
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+                await setReplyStatusAndSave("skipped");
+                toast({ title: "Marked as skipped" });
+              }}>
+                <Ban className="w-3 h-3 mr-1" />Skip reply
+              </Button>
             </div>
+            <Textarea rows={2} className="text-xs mt-2" placeholder="Reply notes (why posted/skipped, edits made, etc.)"
+              value={replyNotes} onChange={e => setReplyNotes(e.target.value)}
+              onBlur={() => { if ((opp.reply_notes || "") !== replyNotes) updateReply({ reply_notes: replyNotes }); }} />
             <p className="text-[10px] text-muted-foreground mt-1">
-              Drafts are for manual review only — never auto-posted.
+              Drafts are for manual review only — never auto-posted. Be helpful even if the reader never clicks anything.
             </p>
-          </Field>
+          </div>
 
           <Field label="Notes">
             <Textarea rows={3} className="text-xs" placeholder="Internal notes…"
@@ -873,7 +960,7 @@ function OppDetailDialog({
             <ListPlus className="w-3.5 h-3.5 mr-1.5" />Add to CEQ queue
           </Button>
           <Button size="sm" variant="outline" onClick={onCopyDraft}>
-            <Copy className="w-3.5 h-3.5 mr-1.5" />Draft reply
+            <Copy className="w-3.5 h-3.5 mr-1.5" />Copy draft
           </Button>
           <Button size="sm" variant="outline" onClick={() => onStatus("responded")}>
             <MessageSquare className="w-3.5 h-3.5 mr-1.5" />Mark responded

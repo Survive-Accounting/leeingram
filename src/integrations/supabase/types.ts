@@ -6232,6 +6232,9 @@ export type Database = {
           opportunity_type: string
           recommended_action: string | null
           reddit_post_id: string
+          replied_at: string | null
+          reply_notes: string | null
+          reply_status: string
           reviewed_at: string | null
           reviewed_by: string | null
           status: string
@@ -6252,6 +6255,9 @@ export type Database = {
           opportunity_type: string
           recommended_action?: string | null
           reddit_post_id: string
+          replied_at?: string | null
+          reply_notes?: string | null
+          reply_status?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
@@ -6272,6 +6278,9 @@ export type Database = {
           opportunity_type?: string
           recommended_action?: string | null
           reddit_post_id?: string
+          replied_at?: string | null
+          reply_notes?: string | null
+          reply_status?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string

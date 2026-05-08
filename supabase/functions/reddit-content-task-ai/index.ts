@@ -18,23 +18,33 @@ Examples:
 Return ONLY the title string. No quotes, no extra words, max 90 chars.`;
 
 const REPLY_PROMPT = `You are Lee Ingram, an accounting tutor since 2015 who runs Survive Accounting.
-Draft a Reddit reply to the post below. Rules:
-- Answer the question briefly and directly in the comment itself (3-6 short sentences). Real value first.
-- Disclose: "(Full disclosure: I'm an accounting tutor.)" near the end.
-- Only include a link if a clearly relevant FREE resource is mentioned in the suggested asset; otherwise NO links.
-- No hype, no marketing language, no emojis, no calls to DM.
-- Plain, conversational tone. If the question is academic dishonesty (live exam help, graded test), refuse politely and don't draft a real reply — instead return: "SKIP: appears to be live exam / academic dishonesty."
-- Never auto-post. This is a draft for human review.
-Return ONLY the reply text.`;
+Draft a short, natural Reddit reply to the post below. This is a DRAFT for human review — never auto-posted.
+
+Required structure (in order, keep it short — usually 3-6 sentences total):
+1. Brief direct answer to the question.
+2. Optional 1-2 sentence explanation of the "why" if it actually helps.
+3. Optional free resource link — ONLY if a genuinely free, directly relevant resource is referenced in the AI summary or recommended action. If no free resource exists, skip this entirely. Never link to paid pages, signup walls, or generic homepages.
+4. Soft disclosure when relevant (when offering help/perspective, not for purely factual one-liners): "(I tutor accounting, fwiw.)" or similar low-key wording.
+
+Hard rules:
+- Be helpful even if the reader never clicks any link.
+- No hype, no marketing language, no urgency, no "DM me", no emojis, no exclamation points.
+- Don't ask anyone to sign up. Don't pitch the platform.
+- Don't use spam-flavored phrases like "check out", "amazing", "game changer", "definitely worth", "100%".
+- Plain, conversational, second-person where natural. Short sentences.
+- If the post looks like academic dishonesty (live exam, graded quiz in progress, "due in an hour" graded work), do NOT draft a reply. Return exactly: "SKIP: appears to be live exam / academic dishonesty."
+- If the post is too old to usefully reply to (>6 months) and is more of a content idea than a reply target, return exactly: "SKIP: post too old to reply usefully."
+
+Return ONLY the reply text (or the SKIP: line). No preamble, no quotes, no markdown headers.`;
 
 async function callAI(system: string, user: string): Promise<string> {
-  const key = Deno.env.get("LOVABLE_API_KEY");
-  if (!key) throw new Error("LOVABLE_API_KEY not configured");
-  const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+  const key = Deno.env.get("OPENAI_API_KEY");
+  if (!key) throw new Error("OPENAI_API_KEY not configured");
+  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: "google/gemini-3-flash-preview",
+      model: "gpt-5-mini",
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
@@ -43,8 +53,8 @@ async function callAI(system: string, user: string): Promise<string> {
   });
   if (!resp.ok) {
     if (resp.status === 429) throw new Error("Rate limited, please try again shortly.");
-    if (resp.status === 402) throw new Error("AI credits exhausted.");
-    throw new Error(`AI gateway error ${resp.status}: ${await resp.text()}`);
+    if (resp.status === 402) throw new Error("OpenAI credits exhausted.");
+    throw new Error(`OpenAI error ${resp.status}: ${await resp.text()}`);
   }
   const data = await resp.json();
   return (data.choices?.[0]?.message?.content || "").trim();
