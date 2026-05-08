@@ -3501,6 +3501,23 @@ function Metric({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+function PlaceholderTile({ label, value, hint }: { label: string; value: number | null; hint: string }) {
+  const hasValue = value !== null && value !== undefined;
+  return (
+    <div className={`rounded border px-2 py-1.5 ${hasValue ? "border-slate-200 bg-white" : "border-dashed border-slate-300 bg-slate-50"}`}>
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
+        {hasValue ? (
+          <span className="text-xs font-semibold text-slate-900">{value}</span>
+        ) : (
+          <span className="text-[10px] text-muted-foreground italic">pending</span>
+        )}
+      </div>
+      <div className="text-[10px] text-muted-foreground mt-0.5">{hint}</div>
+    </div>
+  );
+}
+
 // ── Campus Intelligence Section (strategic prioritization view) ──────
 function CampusIntelligenceSection({
   campuses, signals, onPick, onChanged,
