@@ -68,6 +68,7 @@ export default function RedditSearchRunner() {
   const [providerFilter, setProviderFilter] = useState("any");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [logJob, setLogJob] = useState<JobRow | null>(null);
+  const [triggerTriage, setTriggerTriage] = useState(true);
 
   const load = async () => {
     setLoading(true);
