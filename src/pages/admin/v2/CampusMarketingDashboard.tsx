@@ -432,11 +432,13 @@ interface Filters {
   approved: string;
   visibility: string;
   courseCode: string;
+  outreach: string;
 }
 
 const DEFAULT_FILTERS: Filters = {
   search: "", status: "all", enrichment: "all", pricingTier: "all",
   missing: "all", approved: "all", visibility: "all", courseCode: "all",
+  outreach: "all",
 };
 
 function FiltersBar({
