@@ -1991,6 +1991,7 @@ export default function CampusMarketingDashboard() {
         campusCourses={campusCourses}
         pricing={pricing}
         accessPeriods={accessPeriods}
+        signals={signals}
         onClose={() => setSelected(null)}
         onChanged={refetchAll}
       />
@@ -2285,5 +2286,192 @@ function OutreachPanel({ campus, onChanged }: { campus: Campus; onChanged: () =>
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+// ── Intelligence Badges (table row) ──────────────────────────────────
+function IntelligenceBadges({ c }: { c: Campus }) {
+  const intro = (c.adoption_count_intro || 0) > 0;
+  const inter = (c.adoption_count_intermediate || 0) > 0;
+  const both = intro && inter;
+  const badges: Array<{ label: string; tone: string }> = [];
+
+  if (both) badges.push({ label: "Both Tracks", tone: "bg-violet-100 text-violet-800 border-violet-200" });
+  else if (intro) badges.push({ label: "Intro Heavy", tone: "bg-sky-100 text-sky-800 border-sky-200" });
+  else if (inter) badges.push({ label: "Intermediate Heavy", tone: "bg-indigo-100 text-indigo-800 border-indigo-200" });
+
+  if (c.international) badges.push({ label: "International", tone: "bg-amber-50 text-amber-800 border-amber-200" });
+  if (c.institution_type === "community_college") {
+    badges.push({ label: "Community College", tone: "bg-teal-50 text-teal-800 border-teal-200" });
+  }
+  if ((c.priority_tier || "") === "tier_1") {
+    badges.push({ label: "High Priority", tone: "bg-rose-600 text-white border-rose-600" });
+  }
+
+  if (badges.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {badges.map(b => (
+        <Badge key={b.label} variant="outline" className={`text-[10px] ${b.tone}`}>{b.label}</Badge>
+      ))}
+    </div>
+  );
+}
+
+// ── Intelligence Card (detail drawer) ────────────────────────────────
+function IntelligenceCard({
+  campus, signals, onChanged,
+}: {
+  campus: Campus;
+  signals: CampusSignal[];
+  onChanged: () => void;
+}) {
+  const { toast } = useToast();
+  const [recomputing, setRecomputing] = useState(false);
+
+  const recompute = async () => {
+    setRecomputing(true);
+    const { error } = await (supabase as any).rpc("recompute_campus_priority", { p_campus_id: campus.id });
+    setRecomputing(false);
+    if (error) {
+      toast({ title: "Recompute failed", description: error.message, variant: "destructive" });
+      return;
+    }
+    onChanged();
+    toast({ title: "Priority recomputed" });
+  };
+
+  const tier = campus.priority_tier || "tier_4";
+  const score = campus.priority_score ?? 0;
+  const tracks = (campus.adoption_tracks || []) as string[];
+
+  const signalsByType = useMemo(() => {
+    const m = new Map<string, CampusSignal>();
+    signals.forEach(s => {
+      const cur = m.get(s.signal_type);
+      if (!cur || new Date(s.created_at) > new Date(cur.created_at)) m.set(s.signal_type, s);
+    });
+    return m;
+  }, [signals]);
+
+  return (
+    <div className="space-y-4">
+      <Card className="border-slate-200">
+        <CardContent className="p-4 space-y-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">Campus Intelligence</h3>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Foundational scoring for outreach prioritization.
+              </p>
+            </div>
+            <Button size="sm" variant="outline" onClick={recompute} disabled={recomputing}>
+              {recomputing ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null}
+              Recompute
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-md border border-slate-200 p-3">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Priority score</p>
+              <p className="text-2xl font-semibold text-slate-900 mt-1">{score}</p>
+            </div>
+            <div className="rounded-md border border-slate-200 p-3">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Tier</p>
+              <Badge variant="outline" className={`mt-1 text-xs ${TIER_TONE[tier]}`}>
+                {tier.replace("tier_", "Tier ")}
+              </Badge>
+            </div>
+            <div className="rounded-md border border-slate-200 p-3">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Institution</p>
+              <p className="text-sm font-medium text-slate-900 mt-1 capitalize">
+                {(campus.institution_type || "unknown").replace(/_/g, " ")}
+              </p>
+              {campus.international && (
+                <Badge variant="outline" className="mt-1 text-[10px] bg-amber-50 text-amber-800 border-amber-200">
+                  International
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Adoption</p>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="rounded border border-slate-200 px-2 py-1.5">
+                <span className="text-muted-foreground">Total: </span>
+                <span className="font-semibold">{campus.adoption_count_total ?? 0}</span>
+              </div>
+              <div className="rounded border border-slate-200 px-2 py-1.5">
+                <span className="text-muted-foreground">Intro: </span>
+                <span className="font-semibold">{campus.adoption_count_intro ?? 0}</span>
+              </div>
+              <div className="rounded border border-slate-200 px-2 py-1.5">
+                <span className="text-muted-foreground">Intermediate: </span>
+                <span className="font-semibold">{campus.adoption_count_intermediate ?? 0}</span>
+              </div>
+            </div>
+            {tracks.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-2">
+                {tracks.map(t => (
+                  <Badge key={t} variant="outline" className="text-[10px]">{t}</Badge>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
+              Active signals ({signalsByType.size})
+            </p>
+            {signalsByType.size === 0 ? (
+              <p className="text-xs text-muted-foreground italic">No signals recorded yet.</p>
+            ) : (
+              <div className="space-y-1">
+                {Array.from(signalsByType.values()).map(s => (
+                  <div key={s.id} className="flex items-center justify-between rounded border border-slate-200 px-2 py-1.5 text-xs">
+                    <div>
+                      <span className="font-medium">{s.signal_type.replace(/_/g, " ")}</span>
+                      {s.signal_source && (
+                        <span className="text-muted-foreground ml-1">· {s.signal_source}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold">{s.signal_value ?? "—"}</span>
+                      {s.confidence_score != null && (
+                        <span className="text-[10px] text-muted-foreground">
+                          {Math.round((s.confidence_score || 0) * 100)}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-md border border-slate-200 p-3">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Outreach readiness</p>
+              <p className="text-sm font-medium mt-1">
+                {OUTREACH_LABEL[campus.outreach_status || "not_started"] || "Not started"}
+              </p>
+              {campus.next_action && (
+                <p className="text-[11px] text-muted-foreground mt-1">Next: {campus.next_action}</p>
+              )}
+            </div>
+            <div className="rounded-md border border-slate-200 p-3">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Future opportunities</p>
+              <ul className="text-[11px] text-slate-700 mt-1 space-y-0.5 list-disc list-inside">
+                {!tracks.includes("intro") && <li>Add Intro track adoption</li>}
+                {!tracks.includes("intermediate") && <li>Add Intermediate track adoption</li>}
+                {!signalsByType.has("greek_presence") && <li>Research Greek presence</li>}
+                {!signalsByType.has("bap_presence") && <li>Confirm BAP chapter</li>}
+              </ul>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
