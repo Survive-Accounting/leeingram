@@ -169,6 +169,9 @@ export default function RedditOpportunityEngine() {
           </div>
           <div className="flex items-center gap-2">
             <Button asChild size="sm" variant="outline">
+              <Link to="/admin/v2/campus-marketing/reddit/search-planner">AI Search Planner</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
               <Link to="/admin/v2/campus-marketing/reddit/import">Import CSV</Link>
             </Button>
             <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200">
