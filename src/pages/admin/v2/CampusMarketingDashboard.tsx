@@ -1748,14 +1748,41 @@ export default function CampusMarketingDashboard() {
         }
       }
 
+      // Campus intelligence filters
+      if (filters.priorityTier !== "all" && (c.priority_tier || "tier_4") !== filters.priorityTier) return false;
+      if (filters.intl === "us" && c.international) return false;
+      if (filters.intl === "international" && !c.international) return false;
+      if (filters.institutionType !== "all" && (c.institution_type || "unknown") !== filters.institutionType) return false;
+      if (filters.adoptionTrack !== "all") {
+        const intro = (c.adoption_count_intro || 0) > 0;
+        const inter = (c.adoption_count_intermediate || 0) > 0;
+        if (filters.adoptionTrack === "intro" && !(intro && !inter)) return false;
+        if (filters.adoptionTrack === "intermediate" && !(inter && !intro)) return false;
+        if (filters.adoptionTrack === "both" && !(intro && inter)) return false;
+        if (filters.adoptionTrack === "none" && (intro || inter)) return false;
+      }
+
       return true;
     });
+    // Sort
+    const sorted = [...result];
+    if (filters.sortBy === "priority") {
+      sorted.sort((a, b) => (b.priority_score || 0) - (a.priority_score || 0));
+    } else if (filters.sortBy === "name") {
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (filters.sortBy === "adoption_total") {
+      sorted.sort((a, b) => (b.adoption_count_total || 0) - (a.adoption_count_total || 0));
+    } else {
+      sorted.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+    }
+    return sorted;
   }, [campuses, filters, ccByCampus, priceByCampus, courses]);
 
   const refetchAll = () => {
     qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campuses"] });
     qc.invalidateQueries({ queryKey: ["v2-campus-marketing-campus-courses"] });
     qc.invalidateQueries({ queryKey: ["v2-campus-marketing-pricing"] });
+    qc.invalidateQueries({ queryKey: ["v2-campus-marketing-signals"] });
   };
 
   const loading = campusesQ.isLoading || coursesQ.isLoading;
