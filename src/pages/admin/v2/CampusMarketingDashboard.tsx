@@ -1459,6 +1459,7 @@ function CampusDetailDrawer({
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [quickRunning, setQuickRunning] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("summary");
 
   if (!campus) return null;
 
