@@ -3723,6 +3723,51 @@ export type Database = {
         }
         Relationships: []
       }
+      dashboard_notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          kind: string
+          link_url: string | null
+          metadata: Json
+          read_at: string | null
+          severity: string
+          source_id: string | null
+          source_table: string | null
+          title: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          kind: string
+          link_url?: string | null
+          metadata?: Json
+          read_at?: string | null
+          severity?: string
+          source_id?: string | null
+          source_table?: string | null
+          title: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          kind?: string
+          link_url?: string | null
+          metadata?: Json
+          read_at?: string | null
+          severity?: string
+          source_id?: string | null
+          source_table?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       dissector_problems: {
         Row: {
           chapter_id: string | null
