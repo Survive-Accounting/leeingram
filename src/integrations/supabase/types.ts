@@ -1387,11 +1387,59 @@ export type Database = {
           },
         ]
       }
+      campus_signals: {
+        Row: {
+          campus_id: string
+          confidence_score: number | null
+          created_at: string
+          id: string
+          metadata: Json
+          signal_source: string | null
+          signal_type: string
+          signal_value: number | null
+        }
+        Insert: {
+          campus_id: string
+          confidence_score?: number | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          signal_source?: string | null
+          signal_type: string
+          signal_value?: number | null
+        }
+        Update: {
+          campus_id?: string
+          confidence_score?: number | null
+          created_at?: string
+          id?: string
+          metadata?: Json
+          signal_source?: string | null
+          signal_type?: string
+          signal_value?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campus_signals_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campuses: {
         Row: {
           accounting_department_name: string | null
+          adoption_count_intermediate: number
+          adoption_count_intro: number
+          adoption_count_total: number
           adoption_group: string | null
+          adoption_rank_intermediate: number | null
+          adoption_rank_intro: number | null
           adoption_source: string | null
+          adoption_sources: Json
+          adoption_tracks: Json
           ai_enrichment_raw_json: Json | null
           ai_enrichment_status: string | null
           auto_name: string | null
@@ -1404,6 +1452,7 @@ export type Database = {
           color_tertiary: string | null
           confidence_score: number | null
           country: string | null
+          country_code: string | null
           course_aliases_json: Json | null
           course_codes_json: Json | null
           created_at: string
@@ -1415,12 +1464,15 @@ export type Database = {
           hipolabs_raw_json: Json | null
           hipolabs_status: string | null
           id: string
+          institution_type: string | null
+          international: boolean
           is_active: boolean
           landing_page_approved_at: string | null
           landing_page_approved_by: string | null
           landing_page_notes: string | null
           landing_page_status: string | null
           last_outreach_at: string | null
+          market_priority: string
           marketing_notes: string | null
           mascot: string | null
           mascot_cheer: string | null
@@ -1428,6 +1480,9 @@ export type Database = {
           next_action: string | null
           outreach_notes: string | null
           outreach_status: string | null
+          priority_score: number
+          priority_tier: string
+          region: string | null
           school_type: string | null
           semester_end: string | null
           semester_start: string | null
@@ -1444,8 +1499,15 @@ export type Database = {
         }
         Insert: {
           accounting_department_name?: string | null
+          adoption_count_intermediate?: number
+          adoption_count_intro?: number
+          adoption_count_total?: number
           adoption_group?: string | null
+          adoption_rank_intermediate?: number | null
+          adoption_rank_intro?: number | null
           adoption_source?: string | null
+          adoption_sources?: Json
+          adoption_tracks?: Json
           ai_enrichment_raw_json?: Json | null
           ai_enrichment_status?: string | null
           auto_name?: string | null
@@ -1458,6 +1520,7 @@ export type Database = {
           color_tertiary?: string | null
           confidence_score?: number | null
           country?: string | null
+          country_code?: string | null
           course_aliases_json?: Json | null
           course_codes_json?: Json | null
           created_at?: string
@@ -1469,12 +1532,15 @@ export type Database = {
           hipolabs_raw_json?: Json | null
           hipolabs_status?: string | null
           id?: string
+          institution_type?: string | null
+          international?: boolean
           is_active?: boolean
           landing_page_approved_at?: string | null
           landing_page_approved_by?: string | null
           landing_page_notes?: string | null
           landing_page_status?: string | null
           last_outreach_at?: string | null
+          market_priority?: string
           marketing_notes?: string | null
           mascot?: string | null
           mascot_cheer?: string | null
@@ -1482,6 +1548,9 @@ export type Database = {
           next_action?: string | null
           outreach_notes?: string | null
           outreach_status?: string | null
+          priority_score?: number
+          priority_tier?: string
+          region?: string | null
           school_type?: string | null
           semester_end?: string | null
           semester_start?: string | null
@@ -1498,8 +1567,15 @@ export type Database = {
         }
         Update: {
           accounting_department_name?: string | null
+          adoption_count_intermediate?: number
+          adoption_count_intro?: number
+          adoption_count_total?: number
           adoption_group?: string | null
+          adoption_rank_intermediate?: number | null
+          adoption_rank_intro?: number | null
           adoption_source?: string | null
+          adoption_sources?: Json
+          adoption_tracks?: Json
           ai_enrichment_raw_json?: Json | null
           ai_enrichment_status?: string | null
           auto_name?: string | null
@@ -1512,6 +1588,7 @@ export type Database = {
           color_tertiary?: string | null
           confidence_score?: number | null
           country?: string | null
+          country_code?: string | null
           course_aliases_json?: Json | null
           course_codes_json?: Json | null
           created_at?: string
@@ -1523,12 +1600,15 @@ export type Database = {
           hipolabs_raw_json?: Json | null
           hipolabs_status?: string | null
           id?: string
+          institution_type?: string | null
+          international?: boolean
           is_active?: boolean
           landing_page_approved_at?: string | null
           landing_page_approved_by?: string | null
           landing_page_notes?: string | null
           landing_page_status?: string | null
           last_outreach_at?: string | null
+          market_priority?: string
           marketing_notes?: string | null
           mascot?: string | null
           mascot_cheer?: string | null
@@ -1536,6 +1616,9 @@ export type Database = {
           next_action?: string | null
           outreach_notes?: string | null
           outreach_status?: string | null
+          priority_score?: number
+          priority_tier?: string
+          region?: string | null
           school_type?: string | null
           semester_end?: string | null
           semester_start?: string | null
@@ -8733,6 +8816,13 @@ export type Database = {
       increment_survive_helpful: {
         Args: { p_asset_id: string; p_prompt_type: string }
         Returns: undefined
+      }
+      recompute_campus_priority: {
+        Args: { p_campus_id: string }
+        Returns: {
+          score: number
+          tier: string
+        }[]
       }
     }
     Enums: {
