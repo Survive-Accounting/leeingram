@@ -2,7 +2,7 @@
 // Public path:   /campus/:campusSlug   (gated by landing_page_status='live' AND is_active=true)
 // Admin preview: /admin/v2/campus-marketing/preview/:campusSlug   (always renders)
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 
 interface ThemeUI {
