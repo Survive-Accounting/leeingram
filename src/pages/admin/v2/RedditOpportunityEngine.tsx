@@ -1230,6 +1230,34 @@ function SourcesPanel({
 }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const [scanningAll, setScanningAll] = useState(false);
+  const [scanningId, setScanningId] = useState<string | null>(null);
+
+  const runScan = async (sourceIds?: string[]) => {
+    const isAll = !sourceIds || sourceIds.length === 0;
+    if (isAll) setScanningAll(true); else setScanningId(sourceIds![0]);
+    try {
+      const { data, error } = await (supabase as any).functions.invoke("reddit-live-scan", {
+        body: sourceIds && sourceIds.length > 0 ? { source_ids: sourceIds, force: true } : { limit: 25 },
+      });
+      if (error) throw error;
+      const results = (data?.results ?? []) as any[];
+      const totals = results.reduce((acc, r) => ({
+        inserted: acc.inserted + (r.inserted ?? 0),
+        opps: acc.opps + (r.opportunities ?? 0),
+        triaged: acc.triaged + (r.triaged ?? 0),
+      }), { inserted: 0, opps: 0, triaged: 0 });
+      toast({
+        title: isAll ? "Live scan complete" : "Source scanned",
+        description: `${results.length} source(s) • ${totals.inserted} new posts • ${totals.opps} opps • ${totals.triaged} triaged`,
+      });
+      onChanged();
+    } catch (e: any) {
+      toast({ title: "Scan failed", description: e.message ?? String(e), variant: "destructive" });
+    } finally {
+      setScanningAll(false); setScanningId(null);
+    }
+  };
 
   const toggleActive = async (id: string, val: boolean) => {
     const { error } = await (supabase as any).from("reddit_sources")
