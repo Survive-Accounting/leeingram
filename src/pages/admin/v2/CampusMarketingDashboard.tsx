@@ -2185,7 +2185,20 @@ export default function CampusMarketingDashboard() {
     });
   };
 
-  // ── Set Landing Hidden ──────────────────────────────────────────────
+  // ── Find RMP School IDs ─────────────────────────────────────────────
+  const runBatchRmpResolve = async () => {
+    const ids = Array.from(selectedIds);
+    await runWithProgress(ids, "Find RMP School IDs", async (id) => {
+      try {
+        const { data, error } = await (supabase as any).functions.invoke("rmp-resolve-school", {
+          body: { campus_id: id },
+        });
+        if (error) return "failed";
+        if (data?.status === "unavailable" || data?.status === "error") return "failed";
+        return "completed";
+      } catch { return "failed"; }
+    }, ["v2-campus-marketing-campuses"]);
+  };
   const runBatchHide = async () => {
     const ids = Array.from(selectedIds);
     await runWithProgress(ids, "Set landing hidden", async (id) => {
