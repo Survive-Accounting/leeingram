@@ -1680,7 +1680,7 @@ export default function CampusMarketingDashboard() {
 
   const filtered = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
-    return campuses.filter(c => {
+    const result = campuses.filter(c => {
       if (q) {
         const hay = [
           c.name, c.auto_name, c.slug, c.email_domain,
