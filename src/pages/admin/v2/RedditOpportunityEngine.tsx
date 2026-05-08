@@ -20,8 +20,13 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   ArrowLeft, ExternalLink, Plus, Radio, Search, Calendar, Eye,
   CheckCircle2, MessageSquare, Archive, Ban, FilePlus2, Loader2, Sparkles,
+  MoreHorizontal, Copy, Bookmark, ListPlus,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────────────────────────────
