@@ -515,6 +515,18 @@ function FiltersBar({
             { value: "live", label: "Live" },
             { value: "hidden", label: "Hidden" },
           ]} />
+        <FilterSelect label="Outreach" value={filters.outreach} onChange={(v) => update("outreach", v)}
+          options={[
+            { value: "all", label: "Any" },
+            { value: "ready_for_manual_outreach", label: "Ready for outreach" },
+            { value: "needs_professor_lead", label: "Needs professor lead" },
+            { value: "needs_bap_lead", label: "Needs BAP lead" },
+            { value: "greek_leads_needed", label: "Needs Greek research" },
+            { value: "high_priority", label: "High priority" },
+            { value: "in_campaign", label: "In campaign" },
+            { value: "paused", label: "Paused" },
+            { value: "not_started", label: "Not started" },
+          ]} />
       </div>
     </div>
   );
