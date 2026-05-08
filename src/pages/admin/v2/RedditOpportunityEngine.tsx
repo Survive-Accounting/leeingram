@@ -535,35 +535,81 @@ function OpportunitiesInbox({
       </CardContent>
 
       <OppDetailDialog
-        opp={drawer} post={drawer ? postById.get(drawer.reddit_post_id) ?? null : null}
+        opp={drawer}
+        post={drawer ? postById.get(drawer.reddit_post_id) ?? null : null}
+        campus={drawer?.campus_id ? campusById.get(drawer.campus_id) ?? null : null}
+        course={drawer?.course_id ? courseById.get(drawer.course_id) ?? null : null}
+        chapter={drawer?.chapter_id ? chapterById.get(drawer.chapter_id) ?? null : null}
         onClose={() => setDrawer(null)}
         onStatus={(s) => drawer && setStatus(drawer.id, s).then(() => setDrawer(null))}
+        onAddToCeq={() => drawer && addToCeqQueue(drawer.id).then(() => setDrawer(null))}
+        onCopyDraft={() => drawer && copyDraft(drawer.ai_response_draft)}
+        onChanged={onChanged}
       />
     </Card>
   );
 }
 
 function OppDetailDialog({
-  opp, post, onClose, onStatus,
+  opp, post, campus, course, chapter, onClose, onStatus, onAddToCeq, onCopyDraft, onChanged,
 }: {
   opp: RedditOpportunity | null;
   post: RedditPost | null;
+  campus: CampusLite | null;
+  course: CourseLite | null;
+  chapter: ChapterLite | null;
   onClose: () => void;
   onStatus: (s: OppStatus) => void;
+  onAddToCeq: () => void;
+  onCopyDraft: () => void;
+  onChanged: () => void;
 }) {
+  const { toast } = useToast();
+  const [notes, setNotes] = useState(opp?.notes || "");
+  const [draft, setDraft] = useState(opp?.ai_response_draft || "");
+  const [savingNotes, setSavingNotes] = useState(false);
+
+  useEffect(() => {
+    setNotes(opp?.notes || "");
+    setDraft(opp?.ai_response_draft || "");
+  }, [opp?.id]);
+
   if (!opp) return null;
   const link = post?.permalink
     ? (post.permalink.startsWith("http") ? post.permalink : `https://reddit.com${post.permalink}`)
     : post?.url || null;
+  const created = post?.created_utc || opp.created_at;
+  const matchedKw = Array.isArray(post?.matched_keywords) ? post!.matched_keywords as any[] : [];
+  const assetMatch = opp.ai_summary?.match(/\*\*Asset idea:\*\*\s*([^\n]+)/i);
+  const suggestedAsset = assetMatch?.[1]?.trim() || null;
+
+  const saveNotes = async () => {
+    setSavingNotes(true);
+    const { error } = await (supabase as any).from("reddit_opportunities")
+      .update({ notes }).eq("id", opp.id);
+    setSavingNotes(false);
+    if (error) toast({ title: "Save failed", description: error.message, variant: "destructive" });
+    else { toast({ title: "Notes saved" }); onChanged(); }
+  };
+
+  const saveDraftEdit = async () => {
+    const { error } = await (supabase as any).from("reddit_opportunities")
+      .update({ ai_response_draft: draft }).eq("id", opp.id);
+    if (error) toast({ title: "Save failed", description: error.message, variant: "destructive" });
+    else { toast({ title: "Draft updated" }); onChanged(); }
+  };
+
   return (
     <Dialog open={!!opp} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-base">{post?.title || "(untitled post)"}</DialogTitle>
+          <DialogTitle className="text-base pr-8">{post?.title || "(untitled post)"}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3 text-sm">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div className="space-y-4 text-sm">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span>r/{post?.subreddit}</span>
+            <span>•</span>
+            <span>Posted {new Date(created).toLocaleDateString()}</span>
             <span>•</span>
             <span>Score {post?.score ?? 0}</span>
             <span>•</span>
@@ -578,46 +624,96 @@ function OppDetailDialog({
               </>
             )}
           </div>
+
           {post?.body && (
             <div className="bg-slate-50 border rounded p-3 text-xs whitespace-pre-wrap max-h-64 overflow-auto">
               {post.body}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <Label className="text-[11px]">Type</Label>
-              <div>{OPP_LABEL[opp.opportunity_type]}</div>
-            </div>
-            <div>
-              <Label className="text-[11px]">Score</Label>
-              <div className="font-mono font-semibold">{opp.opportunity_score}</div>
-            </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <Field label="Type"><Badge variant="outline" className="text-[10px]">{OPP_LABEL[opp.opportunity_type]}</Badge></Field>
+            <Field label="Score"><span className="font-mono font-semibold">{opp.opportunity_score}</span></Field>
+            <Field label="Status"><Badge className={`text-[10px] border ${STATUS_TONE[opp.status]}`}>{STATUS_LABEL[opp.status]}</Badge></Field>
+            <Field label="Reply risk">
+              <span className="text-muted-foreground">
+                {opp.ai_summary?.match(/\*\*Reply risk:\*\*\s*(\w+)/i)?.[1] || "—"}
+              </span>
+            </Field>
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <Field label="Campus">{campus ? (campus.institution_name || campus.name) : <span className="text-muted-foreground">—</span>}</Field>
+            <Field label="Course">{course ? (course.code || course.name) : <span className="text-muted-foreground">—</span>}</Field>
+            <Field label="Chapter / topic">
+              {chapter ? `Ch ${chapter.chapter_number} — ${chapter.chapter_name}` : (post?.matched_topic || <span className="text-muted-foreground">—</span>)}
+            </Field>
+          </div>
+
+          {matchedKw.length > 0 && (
+            <Field label="Matched keywords">
+              <div className="flex flex-wrap gap-1 mt-1">
+                {matchedKw.map((k: any, i: number) => (
+                  <Badge key={i} variant="outline" className="text-[10px]">
+                    {k.type}: {k.value}
+                  </Badge>
+                ))}
+              </div>
+            </Field>
+          )}
+
           {opp.ai_summary && (
-            <div>
-              <Label className="text-[11px]">AI summary</Label>
-              <div className="text-xs">{opp.ai_summary}</div>
-            </div>
+            <Field label="AI summary">
+              <div className="text-xs whitespace-pre-wrap bg-slate-50 border rounded p-3">{opp.ai_summary}</div>
+            </Field>
           )}
-          {opp.ai_response_draft && (
-            <div>
-              <Label className="text-[11px]">Draft reply (human review only)</Label>
-              <Textarea readOnly rows={4} className="text-xs" value={opp.ai_response_draft} />
-            </div>
+
+          {suggestedAsset && (
+            <Field label="Suggested content asset">
+              <div className="text-xs font-medium text-slate-900">{suggestedAsset}</div>
+            </Field>
           )}
+
           {opp.recommended_action && (
-            <div>
-              <Label className="text-[11px]">Recommended action</Label>
+            <Field label="Recommended action">
               <div className="text-xs">{opp.recommended_action}</div>
-            </div>
+            </Field>
           )}
+
+          <Field label="Suggested reply draft (human review only)">
+            <Textarea rows={4} className="text-xs" placeholder="No draft yet — run AI Triage to generate one."
+              value={draft} onChange={e => setDraft(e.target.value)} />
+            <div className="flex gap-2 mt-1">
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={saveDraftEdit} disabled={!draft}>
+                Save draft
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCopyDraft} disabled={!draft}>
+                <Copy className="w-3 h-3 mr-1" />Copy
+              </Button>
+            </div>
+          </Field>
+
+          <Field label="Notes">
+            <Textarea rows={3} className="text-xs" placeholder="Internal notes…"
+              value={notes} onChange={e => setNotes(e.target.value)} />
+            <Button size="sm" variant="outline" className="h-7 text-xs mt-1" onClick={saveNotes} disabled={savingNotes}>
+              {savingNotes ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}Save notes
+            </Button>
+          </Field>
         </div>
-        <DialogFooter className="flex flex-wrap gap-2 sm:justify-start">
+
+        <DialogFooter className="flex flex-wrap gap-2 sm:justify-start border-t pt-3">
           <Button size="sm" variant="outline" onClick={() => onStatus("saved")}>
-            <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />Save
+            <Bookmark className="w-3.5 h-3.5 mr-1.5" />Save
           </Button>
           <Button size="sm" variant="outline" onClick={() => onStatus("make_content")}>
             <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Make content
+          </Button>
+          <Button size="sm" variant="outline" onClick={onAddToCeq}>
+            <ListPlus className="w-3.5 h-3.5 mr-1.5" />Add to CEQ queue
+          </Button>
+          <Button size="sm" variant="outline" onClick={onCopyDraft}>
+            <Copy className="w-3.5 h-3.5 mr-1.5" />Draft reply
           </Button>
           <Button size="sm" variant="outline" onClick={() => onStatus("responded")}>
             <MessageSquare className="w-3.5 h-3.5 mr-1.5" />Mark responded
@@ -631,6 +727,15 @@ function OppDetailDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <Label className="text-[11px] text-muted-foreground">{label}</Label>
+      <div className="mt-0.5">{children}</div>
+    </div>
   );
 }
 
