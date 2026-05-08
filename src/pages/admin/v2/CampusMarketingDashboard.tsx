@@ -101,6 +101,9 @@ interface Campus {
   priority_score?: number | null;
   priority_tier?: string | null;
   institution_type?: string | null;
+  institution_name?: string | null;
+  canonical_name?: string | null;
+  preview_slug?: string | null;
   international?: boolean | null;
   country_code?: string | null;
   region?: string | null;
