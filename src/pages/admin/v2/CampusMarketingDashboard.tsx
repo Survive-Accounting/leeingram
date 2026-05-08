@@ -2799,6 +2799,17 @@ export default function CampusMarketingDashboard() {
         accessPeriods={accessPeriods}
         onApplied={() => { setBatchPriceOpen(false); refetchAll(); }}
       />
+
+      <PreseedCampusesDialog
+        open={preseedOpen}
+        onOpenChange={setPreseedOpen}
+        existingCampuses={campuses}
+        onImported={() => { refetchAll(); }}
+        onPickSavedView={(view) => {
+          setPreseedOpen(false);
+          setFilters({ ...applySavedView(view), search: filters.search, sortBy: filters.sortBy });
+        }}
+      />
     </div>
   );
 }
