@@ -101,7 +101,7 @@ const OPP_LABEL: Record<OppType, string> = {
   ignore: "Ignore",
 };
 const STATUS_LABEL: Record<OppStatus, string> = {
-  new: "New", saved: "Saved", make_content: "Make content",
+  new: "New", saved: "Saved", make_content: "Content created",
   responded: "Responded", ignored: "Ignored", archived: "Archived",
 };
 const STATUS_TONE: Record<OppStatus, string> = {
@@ -582,7 +582,7 @@ function OpportunitiesInbox({
                                 <Bookmark className="w-3.5 h-3.5 mr-2" />Save for later
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => setMakeContentOpp(o)}>
-                                <FilePlus2 className="w-3.5 h-3.5 mr-2" />Make content
+                                <FilePlus2 className="w-3.5 h-3.5 mr-2" />Create Content Task
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => addToCeqQueue(o.id)}>
                                 <ListPlus className="w-3.5 h-3.5 mr-2" />Add to CEQ queue
@@ -867,7 +867,7 @@ function OppDetailDialog({
             <Bookmark className="w-3.5 h-3.5 mr-1.5" />Save
           </Button>
           <Button size="sm" variant="outline" onClick={onMakeContent}>
-            <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Make content
+            <FilePlus2 className="w-3.5 h-3.5 mr-1.5" />Create Content Task
           </Button>
           <Button size="sm" variant="outline" onClick={onAddToCeq}>
             <ListPlus className="w-3.5 h-3.5 mr-1.5" />Add to CEQ queue
