@@ -446,6 +446,10 @@ function OpportunitiesInbox({
         <div className="flex flex-wrap gap-1 pt-2">
           {([
             ["all", "All"],
+            ["needs_content", "Needs content"],
+            ["has_task", "Has content task"],
+            ["content_created", "Content created"],
+            ["ready_reply", "Ready for reply"],
             ["ceq", "CEQ candidates"],
             ["explainer", "Free explainers"],
             ["reply", "Reply candidates"],
