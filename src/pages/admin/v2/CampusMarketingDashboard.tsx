@@ -504,7 +504,7 @@ function OverviewCards({
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3">
         {primary.map(renderCard)}
       </div>
       <div>
