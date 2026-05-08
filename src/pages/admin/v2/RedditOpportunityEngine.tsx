@@ -410,10 +410,26 @@ function OpportunitiesInbox({
                 ))}
               </SelectContent>
             </Select>
-            <Button size="sm" variant="default" className="h-8 text-xs" onClick={runTriage} disabled={triaging}>
-              {triaging ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
-              {triaging ? "Triaging…" : "Run AI Triage"}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="default" className="h-8 text-xs" disabled={triaging}>
+                  {triaging ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                  {triaging ? "Triaging…" : "Run AI Triage"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuItem onClick={() => runTriage("visible_unreviewed")}>
+                  Triage visible unreviewed (≤50)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => runTriage("all_unreviewed")}>
+                  Triage all unreviewed (project-wide)
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={openByJob}>
+                  Triage posts from search jobs…
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </CardTitle>
         <div className="flex flex-wrap gap-1 pt-2">
