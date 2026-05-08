@@ -549,7 +549,17 @@ function OpportunitiesInbox({
         onStatus={(s) => drawer && setStatus(drawer.id, s).then(() => setDrawer(null))}
         onAddToCeq={() => drawer && addToCeqQueue(drawer.id).then(() => setDrawer(null))}
         onCopyDraft={() => drawer && copyDraft(drawer.ai_response_draft)}
+        onMakeContent={() => { if (drawer) { setMakeContentOpp(drawer); setDrawer(null); } }}
         onChanged={onChanged}
+      />
+
+      <MakeContentDialog
+        opp={makeContentOpp}
+        post={makeContentOpp ? postById.get(makeContentOpp.reddit_post_id) ?? null : null}
+        courses={courses}
+        chapters={chapters}
+        onClose={() => setMakeContentOpp(null)}
+        onCreated={() => { setMakeContentOpp(null); onChanged(); }}
       />
     </Card>
   );
