@@ -1653,6 +1653,22 @@ export default function CampusMarketingDashboard() {
   const campusCourses = campusCoursesQ.data ?? [];
   const pricing = pricingQ.data ?? [];
   const accessPeriods = accessPeriodsQ.data ?? [];
+  const signals = signalsQ.data ?? [];
+
+  const signalCountByCampus = useMemo(() => {
+    const m = new Map<string, number>();
+    signals.forEach(s => m.set(s.campus_id, (m.get(s.campus_id) || 0) + 1));
+    return m;
+  }, [signals]);
+
+  const signalsByCampus = useMemo(() => {
+    const m = new Map<string, CampusSignal[]>();
+    signals.forEach(s => {
+      const arr = m.get(s.campus_id) || [];
+      arr.push(s); m.set(s.campus_id, arr);
+    });
+    return m;
+  }, [signals]);
 
   const courseCodes = useMemo(
     () => Array.from(new Set(courses.map(c => c.code).filter(Boolean))).sort(),
