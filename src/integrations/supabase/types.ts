@@ -1335,6 +1335,10 @@ export type Database = {
           source_raw_name: string | null
           source_raw_rank: number | null
           state: string | null
+          tam_confidence_label: string
+          tam_score: number
+          tam_tier: string
+          tam_total_base: number
           updated_at: string
           warm_connection_notes: string | null
         }
@@ -1391,6 +1395,10 @@ export type Database = {
           source_raw_name?: string | null
           source_raw_rank?: number | null
           state?: string | null
+          tam_confidence_label?: string
+          tam_score?: number
+          tam_tier?: string
+          tam_total_base?: number
           updated_at?: string
           warm_connection_notes?: string | null
         }
@@ -1447,6 +1455,10 @@ export type Database = {
           source_raw_name?: string | null
           source_raw_rank?: number | null
           state?: string | null
+          tam_confidence_label?: string
+          tam_score?: number
+          tam_tier?: string
+          tam_total_base?: number
           updated_at?: string
           warm_connection_notes?: string | null
         }
@@ -1668,6 +1680,164 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "campus_signals_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campus_tam_estimates: {
+        Row: {
+          accounting_completions: number | null
+          accounting_major_estimate: number | null
+          adoption_count_intermediate: number
+          adoption_count_intro: number
+          adoption_count_total: number
+          adoption_sources: Json
+          adoption_tracks: Json
+          ai_summary: string | null
+          assumptions_json: Json
+          business_completions: number | null
+          business_school_enrollment: number | null
+          campus_id: string
+          confidence_label: string
+          confidence_score: number
+          created_at: string
+          estimated_at: string
+          id: string
+          manual_intermediate1_estimate: number | null
+          manual_intermediate2_estimate: number | null
+          manual_intro1_estimate: number | null
+          manual_intro2_estimate: number | null
+          manual_notes: string | null
+          raw_source_json: Json
+          source_type: string
+          source_url: string | null
+          source_year: string | null
+          tam_intermediate1_base: number
+          tam_intermediate1_high: number
+          tam_intermediate1_low: number
+          tam_intermediate2_base: number
+          tam_intermediate2_high: number
+          tam_intermediate2_low: number
+          tam_intro1_base: number
+          tam_intro1_high: number
+          tam_intro1_low: number
+          tam_intro2_base: number
+          tam_intro2_high: number
+          tam_intro2_low: number
+          tam_notes: string | null
+          tam_score: number
+          tam_tier: string
+          tam_total_base: number
+          tam_total_high: number
+          tam_total_low: number
+          total_enrollment: number | null
+          undergraduate_enrollment: number | null
+          updated_at: string
+        }
+        Insert: {
+          accounting_completions?: number | null
+          accounting_major_estimate?: number | null
+          adoption_count_intermediate?: number
+          adoption_count_intro?: number
+          adoption_count_total?: number
+          adoption_sources?: Json
+          adoption_tracks?: Json
+          ai_summary?: string | null
+          assumptions_json?: Json
+          business_completions?: number | null
+          business_school_enrollment?: number | null
+          campus_id: string
+          confidence_label?: string
+          confidence_score?: number
+          created_at?: string
+          estimated_at?: string
+          id?: string
+          manual_intermediate1_estimate?: number | null
+          manual_intermediate2_estimate?: number | null
+          manual_intro1_estimate?: number | null
+          manual_intro2_estimate?: number | null
+          manual_notes?: string | null
+          raw_source_json?: Json
+          source_type?: string
+          source_url?: string | null
+          source_year?: string | null
+          tam_intermediate1_base?: number
+          tam_intermediate1_high?: number
+          tam_intermediate1_low?: number
+          tam_intermediate2_base?: number
+          tam_intermediate2_high?: number
+          tam_intermediate2_low?: number
+          tam_intro1_base?: number
+          tam_intro1_high?: number
+          tam_intro1_low?: number
+          tam_intro2_base?: number
+          tam_intro2_high?: number
+          tam_intro2_low?: number
+          tam_notes?: string | null
+          tam_score?: number
+          tam_tier?: string
+          tam_total_base?: number
+          tam_total_high?: number
+          tam_total_low?: number
+          total_enrollment?: number | null
+          undergraduate_enrollment?: number | null
+          updated_at?: string
+        }
+        Update: {
+          accounting_completions?: number | null
+          accounting_major_estimate?: number | null
+          adoption_count_intermediate?: number
+          adoption_count_intro?: number
+          adoption_count_total?: number
+          adoption_sources?: Json
+          adoption_tracks?: Json
+          ai_summary?: string | null
+          assumptions_json?: Json
+          business_completions?: number | null
+          business_school_enrollment?: number | null
+          campus_id?: string
+          confidence_label?: string
+          confidence_score?: number
+          created_at?: string
+          estimated_at?: string
+          id?: string
+          manual_intermediate1_estimate?: number | null
+          manual_intermediate2_estimate?: number | null
+          manual_intro1_estimate?: number | null
+          manual_intro2_estimate?: number | null
+          manual_notes?: string | null
+          raw_source_json?: Json
+          source_type?: string
+          source_url?: string | null
+          source_year?: string | null
+          tam_intermediate1_base?: number
+          tam_intermediate1_high?: number
+          tam_intermediate1_low?: number
+          tam_intermediate2_base?: number
+          tam_intermediate2_high?: number
+          tam_intermediate2_low?: number
+          tam_intro1_base?: number
+          tam_intro1_high?: number
+          tam_intro1_low?: number
+          tam_intro2_base?: number
+          tam_intro2_high?: number
+          tam_intro2_low?: number
+          tam_notes?: string | null
+          tam_score?: number
+          tam_tier?: string
+          tam_total_base?: number
+          tam_total_high?: number
+          tam_total_low?: number
+          total_enrollment?: number | null
+          undergraduate_enrollment?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campus_tam_estimates_campus_id_fkey"
             columns: ["campus_id"]
             isOneToOne: false
             referencedRelation: "campuses"

@@ -2203,7 +2203,24 @@ export default function CampusMarketingDashboard() {
     });
   };
 
-  // ── Find RMP School IDs ─────────────────────────────────────────────
+  // ── TAM Estimation batch ────────────────────────────────────────────
+  const runBatchTAM = async (rerun: boolean) => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    await runWithProgress(ids, "Estimate TAM", async (id) => {
+      try {
+        const { data, error } = await (supabase as any).functions.invoke("campus-tam-estimate", {
+          body: { campus_id: id, force: rerun },
+        });
+        if (error) return "failed";
+        const r = data?.results?.[0];
+        if (!r) return "failed";
+        if (r.status === "skipped") return "skipped";
+        if (r.status === "failed") return "failed";
+        return "completed";
+      } catch { return "failed"; }
+    });
+  };
   const runBatchRmpResolve = async () => {
     const ids = Array.from(selectedIds);
     await runWithProgress(ids, "Find RMP School IDs", async (id) => {
@@ -2544,9 +2561,15 @@ export default function CampusMarketingDashboard() {
                   })}>
                   <Search className="w-3.5 h-3.5 mr-1" /> Find RMP IDs
                 </Button>
-                <Button size="sm" disabled={batchRunning} className="bg-amber-600 hover:bg-amber-700 h-8"
-                  onClick={() => setBatchPriceOpen(true)}>
-                  <DollarSign className="w-3.5 h-3.5 mr-1" /> Apply Pricing
+                <Button size="sm" disabled={batchRunning} className="bg-teal-600 hover:bg-teal-700 h-8"
+                  onClick={() => confirm({
+                    title: "Estimate TAM",
+                    description: `Estimate annual student volume (Intro 1/2, Intermediate 1/2) for ${selectedIds.size} campus(es). Existing estimates are skipped unless you choose to rerun.`,
+                    confirmLabel: "Estimate TAM",
+                    rerunOptionLabel: "Rerun campuses with existing estimates",
+                    onConfirm: (rerun) => runBatchTAM(rerun),
+                  })}>
+                  <Calculator className="w-3.5 h-3.5 mr-1" /> Estimate TAM
                 </Button>
                 <Button size="sm" disabled={batchRunning} className="bg-slate-700 hover:bg-slate-600 h-8"
                   onClick={() => confirm({
