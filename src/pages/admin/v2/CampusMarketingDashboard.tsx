@@ -1458,6 +1458,7 @@ function CampusDetailDrawer({
   const { toast } = useToast();
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [quickRunning, setQuickRunning] = useState<string | null>(null);
 
   if (!campus) return null;
 
@@ -1522,7 +1523,7 @@ function CampusDetailDrawer({
   };
 
   // ── Quick action runners (used by Launch Summary + action rail) ─────
-  const [quickRunning, setQuickRunning] = useState<string | null>(null);
+
   const runHipolabs = async () => {
     setQuickRunning("hipo");
     try { await invokeHipolabs({ campus_id: campus.id }); toast({ title: "HIPOLABS complete" }); onChanged(); }
