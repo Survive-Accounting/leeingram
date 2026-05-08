@@ -542,7 +542,8 @@ const SAVED_VIEWS: Array<{ key: string; label: string }> = [
 function applySavedView(view: string): Filters {
   const base = { ...DEFAULT_FILTERS };
   switch (view) {
-    case "needs_hipolabs": base.missing = "missing_domain"; break;
+    case "hipolabs_not_run": base.missing = "hipolabs_not_run"; break;
+    case "missing_domain": base.missing = "missing_domain"; break;
     case "needs_ai": base.enrichment = "not_enriched"; break;
     case "missing_courses": base.missing = "missing_courses"; break;
     case "missing_pricing": base.missing = "missing_pricing"; break;
