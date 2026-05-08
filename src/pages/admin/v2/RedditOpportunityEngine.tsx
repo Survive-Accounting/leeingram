@@ -334,8 +334,35 @@ function OpportunitiesInbox({
                 ))}
               </SelectContent>
             </Select>
+            <Button size="sm" variant="default" className="h-8 text-xs" onClick={runTriage} disabled={triaging}>
+              {triaging ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+              {triaging ? "Triaging…" : "Run AI Triage"}
+            </Button>
           </div>
         </CardTitle>
+        <div className="flex flex-wrap gap-1 pt-2">
+          {([
+            ["all", "All"],
+            ["ceq", "CEQ candidates"],
+            ["explainer", "Free explainers"],
+            ["reply", "Reply candidates"],
+            ["campus", "Campus signals"],
+            ["high_score", "High score (60+)"],
+            ["ignore", "Ignore"],
+          ] as const).map(([k, label]) => (
+            <button
+              key={k}
+              onClick={() => setQuickFilter(k as any)}
+              className={`text-[11px] px-2.5 py-1 rounded-full border transition ${
+                quickFilter === k
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </CardHeader>
       <CardContent>
         {loading ? (
