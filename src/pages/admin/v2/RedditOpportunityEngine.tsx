@@ -1078,20 +1078,152 @@ function HistoricalScanPanel({
 // ─────────────────────────────────────────────────────────────────────
 // Live Listener Panel (read-only summary)
 // ─────────────────────────────────────────────────────────────────────
-function LiveListenerPanel({ sources, onChanged }: { sources: RedditSource[]; onChanged: () => void }) {
-  const active = sources.filter(s => s.is_active && s.scan_frequency_minutes > 0);
+type ProviderStatus = {
+  reddit_api: boolean;
+  reddit_api_fields: { client_id: boolean; client_secret: boolean; user_agent: boolean };
+  arctic_shift: boolean;
+  apify: boolean;
+  manual_csv: boolean;
+  ai_search_planner: boolean;
+};
+
+export function useProviderStatus() {
+  const [status, setStatus] = useState<ProviderStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("reddit-providers-status", { body: {} });
+        if (!active) return;
+        if (error) throw error;
+        setStatus(data as ProviderStatus);
+      } catch {
+        if (active) setStatus({
+          reddit_api: false,
+          reddit_api_fields: { client_id: false, client_secret: false, user_agent: false },
+          arctic_shift: false, apify: false, manual_csv: true, ai_search_planner: true,
+        });
+      } finally { if (active) setLoading(false); }
+    })();
+    return () => { active = false; };
+  }, []);
+  return { status, loading };
+}
+
+function ProviderRow({
+  name, description, enabled, badge,
+}: { name: string; description: string; enabled: boolean; badge: string }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-2 border-b last:border-b-0">
+      <div className="min-w-0">
+        <div className="text-sm font-medium">{name}</div>
+        <div className="text-xs text-muted-foreground">{description}</div>
+      </div>
+      <Badge
+        variant="outline"
+        className={
+          enabled
+            ? "border-emerald-500 text-emerald-700 shrink-0"
+            : "border-slate-300 text-slate-500 shrink-0"
+        }
+      >
+        {badge}
+      </Badge>
+    </div>
+  );
+}
+
+export function RedditDataSourcesCard() {
+  const { status, loading } = useProviderStatus();
   return (
     <Card className="border-slate-200">
       <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <Radio className="w-4 h-4" /> Live Listener
-        </CardTitle>
+        <CardTitle className="text-base">Reddit Data Sources</CardTitle>
       </CardHeader>
-      <CardContent>
-        <p className="text-xs text-muted-foreground mb-3">
-          Active sources are scanned on their configured schedule by the ingestion worker (when wired).
-          Toggle sources on/off in the Sources tab.
-        </p>
+      <CardContent className="space-y-1">
+        <ProviderRow
+          name="Manual CSV import"
+          description="Paste or upload CSV from Reddit search, Google site search, or VA research."
+          enabled
+          badge="Enabled"
+        />
+        <ProviderRow
+          name="AI Search Planner"
+          description="Generate prioritized Reddit/Google search queries for VA research."
+          enabled
+          badge="Enabled"
+        />
+        <ProviderRow
+          name="Arctic Shift provider"
+          description="Historical Reddit archive search. Configure ARCTIC_SHIFT_API_KEY to enable."
+          enabled={!!status?.arctic_shift}
+          badge={loading ? "…" : status?.arctic_shift ? "Configured" : "Coming soon"}
+        />
+        <ProviderRow
+          name="Apify provider"
+          description="Reddit scraper actors. Configure APIFY_API_TOKEN to enable."
+          enabled={!!status?.apify}
+          badge={loading ? "…" : status?.apify ? "Configured" : "Coming soon"}
+        />
+        <ProviderRow
+          name="Reddit API live listener"
+          description="Live polling via Reddit OAuth. Requires REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, REDDIT_USER_AGENT."
+          enabled={!!status?.reddit_api}
+          badge={loading ? "…" : status?.reddit_api ? "Configured" : "Requires credentials"}
+        />
+        {!loading && !status?.reddit_api && (
+          <p className="text-xs text-muted-foreground pt-3">
+            Reddit API credentials not configured. Historical imports and provider-based imports are still available.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function LiveListenerPanel({ sources, onChanged }: { sources: RedditSource[]; onChanged: () => void }) {
+  const { status, loading: statusLoading } = useProviderStatus();
+  const credsConfigured = !!status?.reddit_api;
+  const active = sources.filter(s => s.is_active && s.scan_frequency_minutes > 0);
+  return (
+    <div className="space-y-4">
+      <RedditDataSourcesCard />
+      <Card className="border-slate-200">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Radio className="w-4 h-4" /> Live Listener
+            {!statusLoading && (
+              <Badge
+                variant="outline"
+                className={credsConfigured ? "border-emerald-500 text-emerald-700" : "border-amber-500 text-amber-700"}
+              >
+                {credsConfigured ? "Ready" : "Disabled — no credentials"}
+              </Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+        {!credsConfigured && !statusLoading && (
+          <div className="rounded-md border border-amber-300 bg-amber-50 p-3 mb-3 text-xs text-amber-900">
+            <strong>Reddit API credentials not configured.</strong> Historical imports and provider-based
+            imports are still available. To enable live polling, add <code>REDDIT_CLIENT_ID</code>,{" "}
+            <code>REDDIT_CLIENT_SECRET</code>, and <code>REDDIT_USER_AGENT</code> as secrets.
+          </div>
+        )}
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-xs text-muted-foreground">
+            Active sources are scanned on their configured schedule by the ingestion worker.
+            Toggle sources on/off in the Sources tab.
+          </p>
+          <Button
+            size="sm"
+            disabled={!credsConfigured || active.length === 0}
+            title={!credsConfigured ? "Reddit API credentials required" : undefined}
+          >
+            <Radio className="w-3.5 h-3.5 mr-1" /> Run Live Reddit Listener
+          </Button>
+        </div>
         {active.length === 0 ? (
           <p className="text-sm text-muted-foreground py-6 text-center">No active sources scheduled.</p>
         ) : (
@@ -1120,5 +1252,7 @@ function LiveListenerPanel({ sources, onChanged }: { sources: RedditSource[]; on
         )}
       </CardContent>
     </Card>
+    </div>
   );
 }
+
