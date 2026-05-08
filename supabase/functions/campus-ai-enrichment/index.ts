@@ -11,8 +11,8 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-const MODEL = "claude-sonnet-4-20250514";
+const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
+const MODEL = "gpt-5";
 
 // ---------- Course mapping (slug -> our canonical SA label) ----------
 const SA_COURSES: Record<string, string> = {
@@ -24,95 +24,100 @@ const SA_COURSES: Record<string, string> = {
 
 // ---------- Tool schema for Claude ----------
 const ENRICH_TOOL = {
-  name: "save_campus_enrichment",
-  description: "Return structured enrichment data for a US university campus.",
-  input_schema: {
-    type: "object",
-    properties: {
-      identity: {
-        type: "object",
-        properties: {
-          short_name: { type: "string", description: "Casual name used by students, e.g. 'Ole Miss', 'UT Austin'." },
-          mascot: { type: "string" },
-          cheer: { type: "string", description: "Short school cheer if widely known. Empty string if unknown." },
-          city: { type: "string" },
-          state: { type: "string", description: "Two-letter US state code." },
-          school_type: { type: "string", enum: ["public_university", "private_university", "community_college", "liberal_arts", "technical", "other"] },
-          business_school_name: { type: "string", description: "e.g. 'Patterson School of Accountancy'. Empty if unknown." },
-          accounting_department_name: { type: "string", description: "Empty if unknown." },
-        },
-        required: ["short_name", "mascot", "city", "state", "school_type"],
-      },
-      branding: {
-        type: "object",
-        properties: {
-          color_primary: { type: "string", description: "Hex like #14213D — official primary school color." },
-          color_secondary: { type: "string", description: "Hex." },
-          color_tertiary: { type: "string", description: "Hex." },
-        },
-        required: ["color_primary"],
-      },
-      theme: {
-        type: "object",
-        description:
-          "Survive-Accounting-friendly theme derived from school colors. Do NOT use raw bright school colors as large backgrounds. Prefer school colors as accents, buttons, borders, gradients, badges. Keep text readable. Use dark navy neutrals when school colors are too bright. Avoid yellow/gold as a large background unless darkened.",
-        properties: {
-          brand: {
-            type: "object",
-            properties: {
-              primary: { type: "string" },
-              secondary: { type: "string" },
-              tertiary: { type: "string" },
-            },
-            required: ["primary", "secondary", "tertiary"],
-          },
-          ui: {
-            type: "object",
-            properties: {
-              background: { type: "string", description: "Page background. Usually a dark neutral." },
-              surface: { type: "string", description: "Card surface." },
-              surface_alt: { type: "string" },
-              text_primary: { type: "string" },
-              text_secondary: { type: "string" },
-              cta: { type: "string", description: "Primary CTA button background." },
-              cta_text: { type: "string", description: "Text on CTA — must contrast cta." },
-              border: { type: "string" },
-              accent_soft: { type: "string" },
-            },
-            required: ["background", "surface", "surface_alt", "text_primary", "text_secondary", "cta", "cta_text", "border", "accent_soft"],
-          },
-          theme_mode: { type: "string", enum: ["dark", "light", "hybrid"] },
-          contrast_notes: { type: "string" },
-          safe_to_use: { type: "boolean" },
-        },
-        required: ["brand", "ui", "theme_mode", "contrast_notes", "safe_to_use"],
-      },
-      course_codes: {
-        type: "array",
-        description: "Local course codes/names for the four Survive Accounting courses. Omit any you genuinely don't know — do NOT invent codes.",
-        items: {
+  type: "function" as const,
+  function: {
+    name: "save_campus_enrichment",
+    description: "Return structured enrichment data for a US university campus.",
+    parameters: {
+      type: "object",
+      properties: {
+        identity: {
           type: "object",
           properties: {
-            sa_course: {
-              type: "string",
-              enum: [
-                "intro-accounting-1",
-                "intro-accounting-2",
-                "intermediate-accounting-1",
-                "intermediate-accounting-2",
-              ],
-            },
-            local_course_code: { type: "string", description: "e.g. ACCY 201, ACCT 2010" },
-            local_course_name: { type: "string" },
-            confidence: { type: "integer", minimum: 0, maximum: 100 },
-            notes: { type: "string" },
+            short_name: { type: "string", description: "Casual name used by students, e.g. 'Ole Miss', 'UT Austin'." },
+            mascot: { type: "string" },
+            cheer: { type: "string", description: "Short school cheer if widely known. Empty string if unknown." },
+            city: { type: "string" },
+            state: { type: "string", description: "Two-letter US state code." },
+            school_type: { type: "string", enum: ["public_university", "private_university", "community_college", "liberal_arts", "technical", "other"] },
+            business_school_name: { type: "string", description: "e.g. 'Patterson School of Accountancy'. Empty if unknown." },
+            accounting_department_name: { type: "string", description: "Empty if unknown." },
+            subreddit: { type: "string", description: "The university's primary subreddit name WITHOUT the r/ prefix, e.g. 'olemiss', 'UTAustin', 'aggies'. Return empty string if you are not confident a real subreddit exists." },
+            subreddit_confidence: { type: "integer", minimum: 0, maximum: 100, description: "0-100 confidence the subreddit name is real and active." },
           },
-          required: ["sa_course", "confidence"],
+          required: ["short_name", "mascot", "city", "state", "school_type"],
         },
+        branding: {
+          type: "object",
+          properties: {
+            color_primary: { type: "string", description: "Hex like #14213D — official primary school color." },
+            color_secondary: { type: "string", description: "Hex." },
+            color_tertiary: { type: "string", description: "Hex." },
+          },
+          required: ["color_primary"],
+        },
+        theme: {
+          type: "object",
+          description:
+            "Survive-Accounting-friendly theme derived from school colors. Do NOT use raw bright school colors as large backgrounds. Prefer school colors as accents, buttons, borders, gradients, badges. Keep text readable. Use dark navy neutrals when school colors are too bright. Avoid yellow/gold as a large background unless darkened.",
+          properties: {
+            brand: {
+              type: "object",
+              properties: {
+                primary: { type: "string" },
+                secondary: { type: "string" },
+                tertiary: { type: "string" },
+              },
+              required: ["primary", "secondary", "tertiary"],
+            },
+            ui: {
+              type: "object",
+              properties: {
+                background: { type: "string", description: "Page background. Usually a dark neutral." },
+                surface: { type: "string", description: "Card surface." },
+                surface_alt: { type: "string" },
+                text_primary: { type: "string" },
+                text_secondary: { type: "string" },
+                cta: { type: "string", description: "Primary CTA button background." },
+                cta_text: { type: "string", description: "Text on CTA — must contrast cta." },
+                border: { type: "string" },
+                accent_soft: { type: "string" },
+              },
+              required: ["background", "surface", "surface_alt", "text_primary", "text_secondary", "cta", "cta_text", "border", "accent_soft"],
+            },
+            theme_mode: { type: "string", enum: ["dark", "light", "hybrid"] },
+            contrast_notes: { type: "string" },
+            safe_to_use: { type: "boolean" },
+          },
+          required: ["brand", "ui", "theme_mode", "contrast_notes", "safe_to_use"],
+        },
+        course_codes: {
+          type: "array",
+          description: "Local course codes/names for the four Survive Accounting courses. Omit any you genuinely don't know — do NOT invent codes.",
+          items: {
+            type: "object",
+            properties: {
+              sa_course: {
+                type: "string",
+                enum: [
+                  "intro-accounting-1",
+                  "intro-accounting-2",
+                  "intermediate-accounting-1",
+                  "intermediate-accounting-2",
+                ],
+              },
+              local_course_code: { type: "string", description: "e.g. ACCY 201, ACCT 2010" },
+              local_course_name: { type: "string" },
+              confidence: { type: "integer", minimum: 0, maximum: 100 },
+              notes: { type: "string" },
+            },
+            required: ["sa_course", "confidence"],
+          },
+        },
+        confidence_notes: { type: "string", description: "Notes on overall confidence and anything uncertain." },
       },
-      confidence_notes: { type: "string", description: "Notes on overall confidence and anything uncertain." },
+      required: ["identity", "branding", "theme", "course_codes"],
     },
-    required: ["identity", "branding", "theme", "course_codes"],
   },
 };
 
@@ -171,10 +176,10 @@ function validateTheme(theme: any): { ok: boolean; warnings: string[] } {
   return { ok: warnings.length === 0, warnings };
 }
 
-// ---------- Anthropic call ----------
-async function callAnthropic(campus: any): Promise<any> {
-  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
+// ---------- OpenAI call ----------
+async function callOpenAI(campus: any): Promise<any> {
+  const apiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!apiKey) throw new Error("OPENAI_API_KEY not set");
 
   const ctx = [
     `University name: ${campus.name}`,
@@ -195,6 +200,7 @@ ${ctx}
 Return ALL fields via the save_campus_enrichment tool. Rules:
 - Be honest. If you don't actually know the mascot/cheer/department names, return an empty string rather than guessing.
 - Use the school's real official primary/secondary colors (hex).
+- For SUBREDDIT: suggest the university's primary student subreddit (without the r/ prefix). Examples: University of Mississippi -> "olemiss", University of Texas at Austin -> "UTAustin", Texas A&M -> "aggies", Penn State -> "PennStateUniversity". Only return a name if you are confident the subreddit actually exists and is the main school sub. If unsure, return "" and confidence 0. Do NOT invent subreddit names.
 - For the THEME: do NOT just slap raw school colors everywhere. Build a Survive-Accounting-friendly theme:
   * Dark navy or near-black backgrounds when school colors are too bright (yellow, gold, lime, hot pink, neon).
   * School colors are best used as accents: CTA buttons, borders, badges, gradients, highlights.
@@ -205,31 +211,33 @@ Return ALL fields via the save_campus_enrichment tool. Rules:
 - For course_codes: only include the four SA courses you can confidently map to a real course at this school. Skip any you don't know. Do not invent course numbers. confidence is 0-100.
 - For schools where you don't know specific course codes, return course_codes as an empty array.`;
 
-  const r = await fetch(ANTHROPIC_URL, {
+  const r = await fetch(OPENAI_URL, {
     method: "POST",
     headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
+      "Authorization": `Bearer ${apiKey}`,
       "content-type": "application/json",
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 2000,
-      tools: [ENRICH_TOOL],
-      tool_choice: { type: "tool", name: "save_campus_enrichment" },
       messages: [{ role: "user", content: prompt }],
+      tools: [ENRICH_TOOL],
+      tool_choice: { type: "function", function: { name: "save_campus_enrichment" } },
     }),
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(90000),
   });
 
   if (!r.ok) {
     const t = await r.text();
-    throw new Error(`Anthropic ${r.status}: ${t.slice(0, 300)}`);
+    throw new Error(`OpenAI ${r.status}: ${t.slice(0, 300)}`);
   }
   const data = await r.json();
-  const toolUse = (data.content || []).find((c: any) => c.type === "tool_use");
-  if (!toolUse?.input) throw new Error("No tool_use in Anthropic response");
-  return toolUse.input;
+  const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
+  if (!toolCall?.function?.arguments) throw new Error("No tool_call in OpenAI response");
+  try {
+    return JSON.parse(toolCall.function.arguments);
+  } catch (e) {
+    throw new Error(`Failed to parse tool args: ${(e as Error).message}`);
+  }
 }
 
 // ---------- Main per-campus processor ----------
@@ -243,7 +251,7 @@ async function processOne(supabase: any, campusId: string) {
 
   let result: any;
   try {
-    result = await callAnthropic(campus);
+    result = await callOpenAI(campus);
   } catch (e) {
     await supabase.from("campuses").update({
       ai_enrichment_status: "failed",
@@ -281,6 +289,8 @@ async function processOne(supabase: any, campusId: string) {
     school_type: id.school_type || null,
     business_school_name: id.business_school_name || null,
     accounting_department_name: id.accounting_department_name || null,
+    subreddit: (id.subreddit && String(id.subreddit).trim()) ? String(id.subreddit).trim().replace(/^r\//i, "") : null,
+    subreddit_confidence: typeof id.subreddit_confidence === "number" ? id.subreddit_confidence : null,
     color_primary: br.color_primary || null,
     color_secondary: br.color_secondary || null,
     color_tertiary: br.color_tertiary || null,

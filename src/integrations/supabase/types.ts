@@ -1749,6 +1749,8 @@ export type Database = {
           state: string | null
           status: string
           stripe_coupon_id: string | null
+          subreddit: string | null
+          subreddit_confidence: number | null
           textbook_track: string | null
           timezone: string
           updated_at: string
@@ -1828,6 +1830,8 @@ export type Database = {
           state?: string | null
           status?: string
           stripe_coupon_id?: string | null
+          subreddit?: string | null
+          subreddit_confidence?: number | null
           textbook_track?: string | null
           timezone?: string
           updated_at?: string
@@ -1907,6 +1911,8 @@ export type Database = {
           state?: string | null
           status?: string
           stripe_coupon_id?: string | null
+          subreddit?: string | null
+          subreddit_confidence?: number | null
           textbook_track?: string | null
           timezone?: string
           updated_at?: string
