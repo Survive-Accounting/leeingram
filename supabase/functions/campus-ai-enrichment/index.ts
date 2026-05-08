@@ -22,7 +22,7 @@ const SA_COURSES: Record<string, string> = {
   "intermediate-accounting-2": "Intermediate Accounting II",
 };
 
-// ---------- Tool schema for Claude ----------
+// ---------- Tool schema for Anthropic ----------
 const ENRICH_TOOL = {
   type: "function" as const,
   function: {
