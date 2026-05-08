@@ -6357,6 +6357,8 @@ export type Database = {
       reddit_search_jobs: {
         Row: {
           ai_reason: string | null
+          apify_actor_id: string | null
+          attempts: number
           campus_id: string | null
           completed_at: string | null
           course_id: string | null
@@ -6367,7 +6369,11 @@ export type Database = {
           error_message: string | null
           id: string
           imported_count: number
+          last_run_at: string | null
+          locked_at: string | null
+          log: Json
           max_results: number
+          metadata: Json | null
           provider: string
           results_count: number
           search_category: string
@@ -6378,6 +6384,8 @@ export type Database = {
         }
         Insert: {
           ai_reason?: string | null
+          apify_actor_id?: string | null
+          attempts?: number
           campus_id?: string | null
           completed_at?: string | null
           course_id?: string | null
@@ -6388,7 +6396,11 @@ export type Database = {
           error_message?: string | null
           id?: string
           imported_count?: number
+          last_run_at?: string | null
+          locked_at?: string | null
+          log?: Json
           max_results?: number
+          metadata?: Json | null
           provider?: string
           results_count?: number
           search_category: string
@@ -6399,6 +6411,8 @@ export type Database = {
         }
         Update: {
           ai_reason?: string | null
+          apify_actor_id?: string | null
+          attempts?: number
           campus_id?: string | null
           completed_at?: string | null
           course_id?: string | null
@@ -6409,7 +6423,11 @@ export type Database = {
           error_message?: string | null
           id?: string
           imported_count?: number
+          last_run_at?: string | null
+          locked_at?: string | null
+          log?: Json
           max_results?: number
+          metadata?: Json | null
           provider?: string
           results_count?: number
           search_category?: string
