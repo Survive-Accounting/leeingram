@@ -1553,7 +1553,7 @@ function DetailField({ label, value }: { label: string; value: string | null | u
 // ── Main Page ─────────────────────────────────────────────────────────
 export default function CampusMarketingDashboard() {
   const qc = useQueryClient();
-  const { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ } = useCampusData();
+  const { campusesQ, coursesQ, campusCoursesQ, pricingQ, accessPeriodsQ, signalsQ } = useCampusData();
   const [batchPriceOpen, setBatchPriceOpen] = useState(false);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<Campus | null>(null);
