@@ -1692,6 +1692,7 @@ export type Database = {
           auto_name: string | null
           best_contact_type: string | null
           business_school_name: string | null
+          canonical_name: string | null
           cheer: string | null
           city: string | null
           color_primary: string | null
@@ -1711,6 +1712,7 @@ export type Database = {
           hipolabs_raw_json: Json | null
           hipolabs_status: string | null
           id: string
+          institution_name: string | null
           institution_type: string | null
           international: boolean
           is_active: boolean
@@ -1727,6 +1729,7 @@ export type Database = {
           next_action: string | null
           outreach_notes: string | null
           outreach_status: string | null
+          preview_slug: string | null
           priority_score: number
           priority_tier: string
           region: string | null
@@ -1760,6 +1763,7 @@ export type Database = {
           auto_name?: string | null
           best_contact_type?: string | null
           business_school_name?: string | null
+          canonical_name?: string | null
           cheer?: string | null
           city?: string | null
           color_primary?: string | null
@@ -1779,6 +1783,7 @@ export type Database = {
           hipolabs_raw_json?: Json | null
           hipolabs_status?: string | null
           id?: string
+          institution_name?: string | null
           institution_type?: string | null
           international?: boolean
           is_active?: boolean
@@ -1795,6 +1800,7 @@ export type Database = {
           next_action?: string | null
           outreach_notes?: string | null
           outreach_status?: string | null
+          preview_slug?: string | null
           priority_score?: number
           priority_tier?: string
           region?: string | null
@@ -1828,6 +1834,7 @@ export type Database = {
           auto_name?: string | null
           best_contact_type?: string | null
           business_school_name?: string | null
+          canonical_name?: string | null
           cheer?: string | null
           city?: string | null
           color_primary?: string | null
@@ -1847,6 +1854,7 @@ export type Database = {
           hipolabs_raw_json?: Json | null
           hipolabs_status?: string | null
           id?: string
+          institution_name?: string | null
           institution_type?: string | null
           international?: boolean
           is_active?: boolean
@@ -1863,6 +1871,7 @@ export type Database = {
           next_action?: string | null
           outreach_notes?: string | null
           outreach_status?: string | null
+          preview_slug?: string | null
           priority_score?: number
           priority_tier?: string
           region?: string | null

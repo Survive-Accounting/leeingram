@@ -101,6 +101,9 @@ interface Campus {
   priority_score?: number | null;
   priority_tier?: string | null;
   institution_type?: string | null;
+  institution_name?: string | null;
+  canonical_name?: string | null;
+  preview_slug?: string | null;
   international?: boolean | null;
   country_code?: string | null;
   region?: string | null;
@@ -2849,7 +2852,7 @@ function CampusIntelligenceSection({ campuses }: { campuses: Campus[] }) {
                     <tr key={i.id} className="border-t border-slate-100 hover:bg-slate-50">
                       <td className="px-3 py-2">
                         <div className="font-medium text-slate-900">
-                          {i.institution_name || c?.university_name || "—"}
+                          {i.institution_name || c?.institution_name || c?.name || "—"}
                         </div>
                         {i.campus_name && (
                           <div className="text-[10px] text-muted-foreground">{i.campus_name}</div>
