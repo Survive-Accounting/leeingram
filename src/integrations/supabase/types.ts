@@ -6608,6 +6608,7 @@ export type Database = {
           results_count: number
           search_category: string
           search_query: string
+          search_target: string
           status: string
           subreddit: string | null
           updated_at: string
@@ -6635,6 +6636,7 @@ export type Database = {
           results_count?: number
           search_category: string
           search_query: string
+          search_target?: string
           status?: string
           subreddit?: string | null
           updated_at?: string
@@ -6662,6 +6664,7 @@ export type Database = {
           results_count?: number
           search_category?: string
           search_query?: string
+          search_target?: string
           status?: string
           subreddit?: string | null
           updated_at?: string
