@@ -417,7 +417,7 @@ function JECard({ entry }: { entry: FlatEntry }) {
               border: "1px solid rgba(255,255,255,0.12)",
               color: "rgba(241,245,249,0.85)",
             }}
-            title="Open this problem in the Practice Problem Helper"
+            title="Open this problem in the Homework Problem Helper"
           >
             <span>{sourceLabel}</span>
             <ExternalLink className="h-3 w-3" style={{ color: "rgba(241,245,249,0.7)" }} />

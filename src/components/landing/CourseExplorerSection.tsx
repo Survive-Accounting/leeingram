@@ -279,7 +279,7 @@ export default function CourseExplorerSection({ onCtaClick }: CourseExplorerSect
       <div className="p-5 space-y-6">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider mb-1" style={{ color: "#9CA3AF" }}>
-            Chapter {selectedChapter!.number} · Practice Problem Helper
+            Chapter {selectedChapter!.number} · Homework Problem Helper
           </p>
           <h3 className="text-[20px] font-bold flex items-center gap-2" style={{ color: NAVY, fontFamily: "'DM Serif Display', serif" }}>
             <FileText className="w-5 h-5" style={{ color: RED }} />
@@ -550,7 +550,7 @@ export default function CourseExplorerSection({ onCtaClick }: CourseExplorerSect
               >
                 <motion.div variants={fadeUp}>
                   <ToolCard
-                    title="Practice Problem Helper"
+                    title="Homework Problem Helper"
                     description="Practice smarter with walkthroughs, hints, challenge questions, and deeper explanations."
                     icon={<Target className="w-6 h-6" strokeWidth={2.2} />}
                     active={selectedTool === "practice"}
@@ -611,7 +611,7 @@ export default function CourseExplorerSection({ onCtaClick }: CourseExplorerSect
                         exit={{ opacity: 0, y: -4 }}
                         transition={{ duration: 0.22, ease: EASE }}
                       >
-                        {selectedTool === "practice" ? "Practice Problem Helper" : "Journal Entry Helper"}
+                        {selectedTool === "practice" ? "Homework Problem Helper" : "Journal Entry Helper"}
                       </motion.span>
                     </AnimatePresence>
                   </p>

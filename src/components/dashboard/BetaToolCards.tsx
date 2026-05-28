@@ -35,7 +35,7 @@ export default function BetaToolCards({
         <ToolCard
           icon={<Wand2 className="h-4 w-4" />}
           eyebrow="Tool 01 · Active"
-          title="Practice Problem Helper"
+          title="Homework Problem Helper"
           body="Get instant help for any problem in your chapter."
           cta="Open"
           onClick={() => navigate("/cram")}

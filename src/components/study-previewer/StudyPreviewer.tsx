@@ -29,7 +29,7 @@ const MONO_FONT = "'JetBrains Mono', 'SF Mono', ui-monospace, monospace";
 const TERMINAL_TOOLS: TerminalTool[] = [
   {
     key: "practice",
-    label: "Practice Problem Helper",
+    label: "Homework Problem Helper",
     description: "Guided explanations for 2,500+ textbook-style problems.",
     cta: "Open helper",
     icon: Target,
@@ -47,7 +47,7 @@ const TERMINAL_TOOLS: TerminalTool[] = [
 const DASHBOARD_TERMINAL_TOOLS: TerminalTool[] = [
   {
     key: "practice",
-    label: "Practice Problem Helper",
+    label: "Homework Problem Helper",
     description: "Guided explanations for textbook-style problems.",
     cta: "Open Helper",
     icon: Target,
@@ -745,7 +745,7 @@ export default function StudyPreviewer({
                 className="sa-stage-layer sa-stage-visible"
                 aria-label={
                   activeTool === "practice"
-                    ? "Practice Problem Helper"
+                    ? "Homework Problem Helper"
                     : "Journal Entry Helper"
                 }
               >
@@ -789,7 +789,7 @@ export default function StudyPreviewer({
                             <iframe
                               key={`${viewerAssetCode}-${iframeReloadKey}`}
                               src={`/v2/solutions/${encodeURIComponent(viewerAssetCode)}`}
-                              title="Practice Problem Helper"
+                              title="Homework Problem Helper"
                               className="w-full block border-0 relative z-10"
                               style={{
                                 height: "min(85vh, 980px)",
