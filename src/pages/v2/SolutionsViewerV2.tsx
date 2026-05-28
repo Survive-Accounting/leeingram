@@ -3326,7 +3326,7 @@ export default function SolutionsViewerV2() {
                 },
               }]
             : []),
-          { label: "practice problem helper" },
+          { label: "homework problem helper" },
         ]}
         rightSlot={
           <TooltipProvider delayDuration={200}>
