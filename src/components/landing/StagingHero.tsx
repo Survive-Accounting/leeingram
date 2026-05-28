@@ -313,7 +313,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
               textShadow: "0 2px 20px rgba(0,0,0,0.3)",
             }}
           >
-            Help us build the fastest way to cram for accounting exams.
+            Help us build the best way to cram for accounting exams.
           </h1>
 
           {/* Subtext */}
@@ -328,7 +328,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
               textShadow: "0 2px 20px rgba(0,0,0,0.3)",
             }}
           >
-            Try the new Survive Accounting cram tools for free during final exams. Give us your feedback, and we'll make updates in real-time.
+            Try the new Survive Accounting Homework Helper tool for free. Give us your feedback, and we'll make updates in real-time. Paid exam prep coming soon.
           </p>
 
           {/* CTA */}
