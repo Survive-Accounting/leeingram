@@ -45,7 +45,7 @@ export default function StudyToolCards({
         <div className="md:col-span-5 sa-card-in" style={{ animationDelay: "0ms" }}>
           <PrimaryToolCard
             icon={<Wand2 className="h-4 w-4" />}
-            title="Practice Problem Helper"
+            title="Homework Problem Helper"
             body="Guided explanations for 2,500+ textbook problems."
             cta="Open"
             isActive={active === "practice"}
