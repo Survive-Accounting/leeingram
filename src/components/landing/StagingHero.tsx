@@ -30,6 +30,26 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   const [bookingOpen, setBookingOpen] = useState(false);
   const bookingRef = useRef<HTMLDivElement>(null);
 
+  // Preconnect + preload the Square widget script on mount so it's ready instantly when clicked.
+  useEffect(() => {
+    const preconnect = document.createElement("link");
+    preconnect.rel = "preconnect";
+    preconnect.href = "https://square.site";
+    document.head.appendChild(preconnect);
+
+    const preload = document.createElement("link");
+    preload.rel = "preload";
+    preload.as = "script";
+    preload.href =
+      "https://square.site/appointments/buyer/widget/30fvidwxlwh9vt/LY1BCZ6Q74JRF.js";
+    document.head.appendChild(preload);
+
+    return () => {
+      preconnect.remove();
+      preload.remove();
+    };
+  }, []);
+
   useEffect(() => {
     if (!bookingOpen || !bookingRef.current) return;
     if (bookingRef.current.querySelector("script")) return;
