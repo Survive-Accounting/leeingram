@@ -301,7 +301,7 @@ export default function StagingLandingPage() {
       </div>
 
 
-      <div data-export-id="reviews" data-export-label="Reviews Slider">
+      <div id="reviews-section" data-export-id="reviews" data-export-label="Reviews Slider">
         <ReviewsSliderSection />
       </div>
 
@@ -318,9 +318,9 @@ export default function StagingLandingPage() {
 
       <div data-export-id="footer" data-export-label="Footer">
         <LandingFooter
-          onScrollToCourses={() => coursesRef.current?.scrollIntoView({ behavior: "smooth" })}
           onScrollToContact={() => contactRef.current?.scrollIntoView({ behavior: "smooth" })}
-          onPricingClick={() => handleCardClick(defaultCourse)}
+          onScrollToReviews={() => document.getElementById("reviews-section")?.scrollIntoView({ behavior: "smooth" })}
+          onBookTutoring={() => window.dispatchEvent(new CustomEvent("open-booking"))}
         />
       </div>
 
