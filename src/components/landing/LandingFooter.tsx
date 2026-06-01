@@ -81,7 +81,7 @@ export default function LandingFooter({
                 className="text-[13px] mt-3 leading-relaxed"
                 style={{ color: "rgba(255,255,255,0.55)", fontFamily: "Inter, sans-serif" }}
               >
-                Built to help you survive — and thrive.
+                Built by a real professor who wants you to succeed.
               </p>
             </div>
 
