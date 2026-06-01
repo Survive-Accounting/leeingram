@@ -313,7 +313,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
               textShadow: "0 2px 20px rgba(0,0,0,0.3)",
             }}
           >
-            Help us build the best way to cram for accounting exams.
+            Need help in Accounting?
           </h1>
 
           {/* Subtext */}
@@ -328,7 +328,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
               textShadow: "0 2px 20px rgba(0,0,0,0.3)",
             }}
           >
-            Try Survive Accounting for free. Paid exam prep content coming soon.
+            Get 1-on-1 tutoring or study fast using my video library.
           </p>
 
           {/* CTA */}
