@@ -376,7 +376,7 @@ export default function StudentDashboard() {
   // Breadcrumb state — driven by StudyPreviewer's onSelectionChange callback.
   const [previewerState, setPreviewerState] = useState<{
     chapter: { id: string; chapter_number: number; chapter_name: string } | null;
-    activeTool: "practice" | "je" | null;
+    activeTool: "practice" | "je" | "common-exam" | null;
   }>({ chapter: null, activeTool: null });
   // Bumping these signals tells StudyPreviewer to reset its state.
   const [resetSignal, setResetSignal] = useState(0);
