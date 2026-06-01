@@ -481,75 +481,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
 
       <AboutLeeModal open={aboutOpen} onOpenChange={setAboutOpen} />
 
-      {reviewsOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setReviewsOpen(false)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(10, 20, 40, 0.72)",
-            zIndex: 100,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "24px",
-            backdropFilter: "blur(4px)",
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "#FFFFFF",
-              borderRadius: 16,
-              width: "min(900px, 100%)",
-              maxHeight: "90vh",
-              overflow: "auto",
-              boxShadow: "0 20px 60px rgba(0,0,0,0.4)",
-              position: "relative",
-              padding: "32px 24px 24px",
-            }}
-          >
-            <button
-              onClick={() => setReviewsOpen(false)}
-              aria-label="Close reviews"
-              style={{
-                position: "absolute",
-                top: 12,
-                right: 14,
-                background: "transparent",
-                border: "none",
-                fontSize: 26,
-                lineHeight: 1,
-                color: "#6B7280",
-                cursor: "pointer",
-              }}
-            >
-              ×
-            </button>
-            <p
-              className="text-center text-[22px] sm:text-[28px] md:text-[34px] leading-tight"
-              style={{
-                color: NAVY,
-                fontFamily: "'DM Serif Display', serif",
-                fontWeight: 400,
-                marginBottom: 20,
-              }}
-            >
-              From students who studied with Lee
-            </p>
-            <iframe
-              ref={reviewsIframeRef}
-              id={`testimonialto-hero-${REVIEWS_EMBED_ID}`}
-              src={`https://embed-v2.testimonial.to/w/survive-accounting-with-lee-ingram?id=${REVIEWS_EMBED_ID}`}
-              frameBorder="0"
-              scrolling="no"
-              style={{ width: "100%", border: "none", minHeight: 300 }}
-            />
-          </div>
-        </div>
-      )}
     </section>
   );
+
 }
