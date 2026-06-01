@@ -27,6 +27,18 @@ interface StagingHeroProps {
 export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const bookingRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!bookingOpen || !bookingRef.current) return;
+    if (bookingRef.current.querySelector("script")) return;
+    const script = document.createElement("script");
+    script.src =
+      "https://square.site/appointments/buyer/widget/30fvidwxlwh9vt/LY1BCZ6Q74JRF.js";
+    script.async = true;
+    bookingRef.current.appendChild(script);
+  }, [bookingOpen]);
 
   const handleSeeHowItWorks = () => {
     // Scroll to the demo / courses section.
