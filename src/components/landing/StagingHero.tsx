@@ -442,6 +442,39 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                 <div ref={bookingRef} className="p-3" />
               </div>
             )}
+
+            {reviewsOpen && (
+              <div
+                className="mt-4 rounded-xl overflow-hidden"
+                style={{
+                  background: "#FFFFFF",
+                  width: "min(1100px, 95vw)",
+                  boxShadow: "0 10px 40px rgba(0,0,0,0.3)",
+                  padding: "28px 20px 20px",
+                }}
+              >
+                <p
+                  className="text-center text-[22px] sm:text-[28px] md:text-[34px] leading-tight"
+                  style={{
+                    color: NAVY,
+                    fontFamily: "'DM Serif Display', serif",
+                    fontWeight: 400,
+                    marginBottom: 16,
+                  }}
+                >
+                  From students who studied with Lee
+                </p>
+                <iframe
+                  ref={reviewsIframeRef}
+                  id={`testimonialto-hero-${REVIEWS_EMBED_ID}`}
+                  src={`https://embed-v2.testimonial.to/w/survive-accounting-with-lee-ingram?id=${REVIEWS_EMBED_ID}`}
+                  frameBorder="0"
+                  scrolling="no"
+                  style={{ width: "100%", border: "none", minHeight: 300 }}
+                />
+              </div>
+            )}
+
           </div>
         </div>
       </div>
