@@ -137,9 +137,15 @@ export default function LandingStudyPreviewerSection({
         `}</style>
         {/* Header */}
         <div className="text-center mb-8 sm:mb-10" style={{ maxWidth: 760, margin: "0 auto" }}>
+          <h2
+            className="text-[30px] sm:text-[42px] leading-[1.1] sa-hero-in mb-4 sm:mb-5"
+            style={{ fontFamily: LOGO_FONT, fontWeight: 400, color: "#FFFFFF", animationDelay: "0ms" }}
+          >
+            Try Lee's Homework Helper Tool*
+          </h2>
           <div
             className="inline-flex items-center gap-2 text-[11px] font-bold uppercase mb-4 sa-hero-in"
-            style={{ color: "#FF6B7A", letterSpacing: "0.16em", animationDelay: "0ms" }}
+            style={{ color: "#FF6B7A", letterSpacing: "0.16em", animationDelay: "120ms" }}
           >
             <span
               className="inline-block rounded-full"
@@ -147,12 +153,6 @@ export default function LandingStudyPreviewerSection({
             />
             EXPERIMENTAL BETA · AI ASSISTED
           </div>
-          <h2
-            className="text-[30px] sm:text-[42px] leading-[1.1] sa-hero-in mb-4 sm:mb-5"
-            style={{ fontFamily: LOGO_FONT, fontWeight: 400, color: "#FFFFFF", animationDelay: "120ms" }}
-          >
-            Try Lee's Homework Helper Tool*
-          </h2>
         </div>
 
         {/* Previewer (course selector lives inside) */}
