@@ -299,9 +299,6 @@ export default function StagingLandingPage() {
         <SocialProofStrip />
       </div>
 
-      <div data-export-id="welcome-video" data-export-label="Welcome Video">
-        <WelcomeVideoSection />
-      </div>
 
       <div ref={coursesRef} id="demo-section" data-export-id="courses" data-export-label="Study Previewer">
         <LandingStudyPreviewerSection
@@ -313,22 +310,8 @@ export default function StagingLandingPage() {
         <StagingTestimonialsSection onCtaClick={() => requestAccess({ course: defaultCourse.slug })} />
       </div>
 
-
-      {/* Gradient bridge: navy → final CTA (red) — direct blue-to-red */}
-      <div
-        aria-hidden="true"
-        style={{
-          height: 160,
-          background:
-            "linear-gradient(to bottom, #14213D 0%, #D81221 100%)",
-        }}
-      />
-
-      <div data-export-id="final-cta" data-export-label="Final CTA">
-        <StagingFinalCtaSection
-          onGetAccessClick={() => requestAccess({ course: defaultCourse.slug })}
-          onTryDemoClick={() => coursesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        />
+      <div data-export-id="welcome-video" data-export-label="Welcome Video">
+        <WelcomeVideoSection />
       </div>
 
       <div ref={contactRef} id="contact-form" data-export-id="contact" data-export-label="Contact Form">

@@ -15,6 +15,9 @@ export interface TerminalTool {
   description?: string;
   /** Subtle action cue rendered at the bottom of the card (e.g. "Open helper"). */
   cta?: string;
+  /** Render variant for the bottom CTA. "beta-badge" shows a small BETA pill
+   *  instead of the default arrow-suffixed link. */
+  ctaVariant?: "default" | "beta-badge";
   /** Outline icon component (lucide-react) shown in the card header. */
   icon?: ComponentType<SVGProps<SVGSVGElement> & { size?: number | string }>;
   /** Optional small caption shown after the label, e.g. "(coming soon)" */
@@ -55,6 +58,8 @@ interface RetroTerminalFrameProps {
   canChangeChapter?: boolean;
   /** Optional list of upcoming tool ideas — rendered as chips in the secondary "coming soon" section. */
   comingSoonIdeas?: string[];
+  /** Admin-only "Coming Later" roadmap items — when provided, replaces the public "coming soon" block. */
+  comingLaterItems?: string[];
   /** Click handler for the secondary Share Feedback link. */
   onShareFeedback?: () => void;
   /** Dashboard-only: campus name to display as a read-only terminal line. When set,
@@ -89,6 +94,7 @@ export default function RetroTerminalFrame({
   canChangeCourse = false,
   canChangeChapter = false,
   comingSoonIdeas,
+  comingLaterItems,
   onShareFeedback,
   campusLabel = null,
   dashboardMode = false,
@@ -813,8 +819,8 @@ export default function RetroTerminalFrame({
                 </div>
               )}
 
-              {/* Secondary "more tools coming" section — visually lighter than the primary tools above */}
-              {(comingSoonIdeas?.length || onShareFeedback) && (
+              {/* Admin-only "Coming Later" roadmap */}
+              {comingLaterItems && comingLaterItems.length > 0 && (
                 <div
                   className="mt-5 rounded-md"
                   style={{
@@ -824,62 +830,34 @@ export default function RetroTerminalFrame({
                     fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <div className="flex flex-col gap-0.5">
-                      <div
-                        style={{
-                          color: PHOSPHOR_DIM,
-                          fontSize: 10.5,
-                          fontWeight: 700,
-                          letterSpacing: "0.12em",
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        {">"} More study tools are coming
-                      </div>
-                      <div
+                  <div
+                    style={{
+                      color: PHOSPHOR_DIM,
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      letterSpacing: "0.12em",
+                      textTransform: "uppercase",
+                      marginBottom: 8,
+                    }}
+                  >
+                    {">"} Coming Later (admin only)
+                  </div>
+                  <ul className="flex flex-wrap gap-2">
+                    {comingLaterItems.map((item) => (
+                      <li
+                        key={item}
                         style={{
                           color: PHOSPHOR_MUTED,
-                          fontSize: 10,
-                          lineHeight: 1.5,
-                        }}
-                      >
-                        Help shape what we build next.
-                      </div>
-                    </div>
-                    {onShareFeedback && (
-                      <button
-                        type="button"
-                        onClick={onShareFeedback}
-                        className="transition-colors"
-                        style={{
-                          color: PHOSPHOR,
                           fontSize: 10.5,
-                          fontWeight: 700,
-                          letterSpacing: "0.10em",
-                          textTransform: "uppercase",
-                          padding: "6px 10px",
-                          borderRadius: 4,
-                          border: `1px solid rgba(124,255,176,0.35)`,
-                          background: "rgba(124,255,176,0.06)",
-                          textShadow: `0 0 6px ${PHOSPHOR_GLOW}`,
-                          cursor: "pointer",
-                          fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = "rgba(124,255,176,0.12)";
-                          e.currentTarget.style.borderColor = "rgba(124,255,176,0.6)";
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = "rgba(124,255,176,0.06)";
-                          e.currentTarget.style.borderColor = "rgba(124,255,176,0.35)";
+                          padding: "3px 8px",
+                          border: `1px solid rgba(124,255,176,0.18)`,
+                          borderRadius: 3,
                         }}
                       >
-                        Share Feedback ▸
-                      </button>
-                    )}
-                  </div>
-
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </div>

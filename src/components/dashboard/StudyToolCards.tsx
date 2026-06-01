@@ -3,7 +3,7 @@ import { ArrowRight, Wand2, Brain, Lightbulb } from "lucide-react";
 const NAVY = "#14213D";
 const RED = "#CE1126";
 
-export type ToolKey = "practice" | "je";
+export type ToolKey = "practice" | "je" | "common-exam";
 
 interface Props {
   active: ToolKey | null;

@@ -1,62 +1,77 @@
 ## Goal
 
-Send **one** email to `lee@survivestudios.com` that contains a rendered preview of every system email Survive Accounting sends, plus the metadata you need (subject line, trigger, purpose, from/to, reply-to). You reply with new HTML for any of them, and we batch-update the live templates in one pass.
+Slim down `/` (StagingLandingPage), gate the laptop study tools by admin role, add a "Common Exam Questions" waitlist card visible to everyone, add an admin-only "Coming Later" section, and simplify the bottom contact form.
 
-This is faster than firing 8 separate test emails, and it puts everything in one inbox thread so nothing gets lost.
+## Assumptions (please confirm)
 
-## Inventory — emails included in the digest
+- "Admin" = the `useIsStaff()` hook already in the codebase (admins + VAs). Used for all the admin-only logic below.
+- Non-admin handling of Journal Entry Helper: **completely hidden** (not even greyed out). Admins still see it as a clickable, fully-functional card alongside Homework Problem Helper.
+- "Common Exam Questions" card sits next to Homework Problem Helper in the main tool grid (visible to everyone). It is a coming-soon card with a "Join Waitlist for 20% off" button instead of "Open Helper". TikTok-style video tutorials are described in the card copy only — no actual video player yet.
+- Waitlist email storage: insert into a new `exam_questions_waitlist` table (email, created_at, source) and fire a notification email to lee@survivestudios.com via the existing `send-contact-notification` edge function (with a `subject` like "New Common Exam Questions waitlist signup").
 
-Found by scanning every edge function that hits the Resend API.
+## Changes
 
-**Student-facing (4):**
-1. **Welcome after purchase** — `stripe-webhook` — fires after Stripe checkout completes; delivers magic login link.
-2. **Login magic link** — `resend-login-link` — fires when a student requests a login link from `/login`.
-3. **Viewer link** — `send-viewer-link` — mobile→laptop handoff button on Solutions Viewer.
-4. **Fix confirmation** — `send-fix-email` — sent when an issue a student reported is marked fixed.
+### 1. Hero copy (`StagingHero.tsx`)
+- Replace the headline/subhead area with:
+  - H1: "Help build the best way to cram for accounting exams."
+  - Sub: "Try Survive Accounting for free. Paid exam prep content coming soon."
+- Keep CTA buttons as-is.
 
-**Internal notifications to you (4):**
-5. **Issue report** — `send-issue-report` — student "Suggest Fix" submissions.
-6. **Chapter question** — `send-chapter-question` — "Ask Lee" from chapter hub.
-7. **Contact form** — `send-contact-notification` — public landing page contact form.
-8. **Bulk fix summary** — `send-bulk-fix-summary` — overnight queue results.
+### 2. Remove the red "Free Beta / Your exam is coming up" section
+- In `StagingLandingPage.tsx`, remove the `<StagingFinalCtaSection />` render and the navy→red gradient bridge above it.
 
-(I did not find any other Resend-backed sends. Auth-system emails like Supabase signup are not customized in code.)
+### 3. Reorder sections on the landing page
+New order:
+1. Navbar
+2. Hero
+3. SocialProofStrip
+4. LandingStudyPreviewerSection (laptop)
+5. StagingTestimonialsSection
+6. **WelcomeVideoSection** ("A quick hello from Lee") — moved here from above the laptop
+7. ContactForm (simplified)
+8. Footer
 
-## Digest structure (what arrives in your inbox)
+### 4. Laptop study tools — role-gated (`StudyPreviewer.tsx` + `RetroTerminalFrame.tsx`)
+- Pass `isAdmin` (from `useIsStaff`) into `StudyPreviewer`, forward into `RetroTerminalFrame` as a new prop.
+- TERMINAL_TOOLS becomes dynamic:
+  - Everyone: **Homework Problem Helper** — CTA label changes from "Open helper" to a **"BETA"** badge/pill style at the bottom-right of the card (replacing the "Open helper ▸" line).
+  - Everyone: new **Common Exam Questions** card — copy: "TikTok-style video tutorials of what you'll see on exams." Bottom CTA = "Join Waitlist for 20% off ▸". Clicking opens the new waitlist modal (does not open a tool iframe).
+  - Admins only: **Journal Entry Helper** card, fully clickable, normal CTA. (Hidden entirely for non-admins.)
+- RetroTerminalFrame: add a `ctaVariant?: "default" | "beta-badge"` per-tool so the Homework Helper card renders a small "BETA" pill instead of the "▸" arrow line, while everything else keeps the existing footer cue.
+- Card click handler in `StudyPreviewer` already supports tool keys; add `common-exam` key that opens the waitlist modal instead of an iframe.
 
-- **Header**: title + timestamp.
-- **Table of contents**: jump links to each email.
-- **One section per email**, each containing:
-  - Subject line
-  - Edge function name
-  - From / To / Reply-to
-  - When it triggers
-  - Its purpose
-  - Notes (test-mode behavior, special routing, etc.)
-  - **Rendered HTML preview** in a dashed box with sample data
-- Sample data: `student@example.edu`, `IA2_CH13_BE001_A`, `Jordan`, fake magic link.
+### 5. Admin-only "Coming Later" section (bottom of the laptop screen)
+- Replace the existing "MORE STUDY TOOLS ARE COMING / Share Feedback" strip with admin-gated rendering inside `RetroTerminalFrame`:
+  - Non-admin: hide the strip entirely.
+  - Admin: render a labeled "COMING LATER" block listing four read-only chips:
+    - Practice Exams & Quizzes
+    - Journal Entry Helper
+    - Concepts to Know
+    - Get 1on1 Tutoring
+  - Keep the existing phosphor/dashed styling consistent with the terminal.
+- Note: `JEHelperPanel.tsx` also has a "Share Feedback" button — leave that one alone (it's inside the JE tool, not the laptop chrome).
 
-## What I'll build
+### 6. Waitlist modal + backend
+- New component `CommonExamQuestionsWaitlistModal.tsx` (dashboard folder): minimal modal — title, one short sentence, email input, "Join Waitlist" button, success state.
+- New migration: `exam_questions_waitlist` table (id, email, source, created_at) with GRANT INSERT to `anon` + `authenticated` and `SELECT` to authenticated only, plus appropriate RLS (allow public insert, no public select).
+- On submit: insert row, then invoke `send-contact-notification` with `{ name: "Waitlist signup", email, subject: "Common Exam Questions waitlist", message: "New waitlist signup for Common Exam Questions / 20% off." }`. (No new edge function needed — reuses the existing Resend pipeline that already emails Lee.)
 
-**1. New edge function** `supabase/functions/send-email-audit-digest/index.ts`
-- No params. POST → renders catalog → sends to `lee@survivestudios.com` via Resend.
-- Mirrors each live template's HTML (so what you see is what students see).
-- Returns `{ ok, recipient, count }`.
+### 7. Contact form simplification (`ContactForm.tsx`)
+- Header copy: "Get in touch with Lee" (replace "Stuck, confused, or have an idea? Send it to Lee.").
+- Remove the subject dropdown entirely (and the `SUBJECTS` constant). Send `subject: "Message from landing page"` to the edge function so notifications still work.
+- Left column copy: "I personally read and reply to all messages." (Replace whatever is there now — confirm by reading lines 80–204 during build.)
+- Keep name / email / message fields and submit button. Button label: "Send Lee a message".
 
-**2. Trigger button** in the Beta Spring 2026 Dashboard → **Slack & Email** section: a small "Send email audit digest" button that invokes the function. (You can also call it any time from the dashboard.)
-
-**3. Run it once** so the email lands in your inbox today.
-
-## Your reply workflow
-
-You reply to that one email with: "Update the welcome-after-purchase to this HTML: <paste>". I'll batch all the requested changes into one edit pass across the source templates (each template lives in its respective edge function file).
-
-## Out of scope (for now)
-
-- Auth emails sent by Supabase directly (signup confirmation, password reset). None are customized — they use Supabase defaults. If you want those branded too, we'd scaffold the auth-email-hook separately.
-- Marketing/newsletter emails (the platform doesn't send any).
+## Out of scope
+- No changes to GetAccess.tsx, CourseLanding.tsx, StudentDashboard.tsx, or any other page that mentions "Free Beta" / "Your exam is coming up" — only `/` (StagingLandingPage) is being slimmed.
+- No actual TikTok video player — only the card + waitlist flow.
+- No new admin tools UI; the bottom "Coming Later" block is read-only chips.
 
 ## Files touched
-
-- create `supabase/functions/send-email-audit-digest/index.ts`
-- edit `src/pages/BetaSpring2026Dashboard.tsx` (add the trigger button)
+- `src/pages/StagingLandingPage.tsx` (reorder, remove final CTA)
+- `src/components/landing/StagingHero.tsx` (copy)
+- `src/components/landing/ContactForm.tsx` (simplify)
+- `src/components/study-previewer/StudyPreviewer.tsx` (role-aware tool list, waitlist click)
+- `src/components/study-previewer/RetroTerminalFrame.tsx` (BETA badge variant, admin-only Coming Later block)
+- `src/components/dashboard/CommonExamQuestionsWaitlistModal.tsx` (new)
+- Supabase migration: `exam_questions_waitlist` table + RLS + GRANTs

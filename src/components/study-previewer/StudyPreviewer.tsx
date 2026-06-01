@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, Lock, Target, NotebookPen } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Lock, Target, NotebookPen, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { ToolKey } from "@/components/dashboard/StudyToolCards";
@@ -8,6 +8,8 @@ import RetroTerminalFrame, {
 } from "@/components/study-previewer/RetroTerminalFrame";
 import { BrandedLoader } from "@/components/study-previewer/BrandedLoader";
 import JEHelperPanel from "@/components/study-previewer/JEHelperPanel";
+import CommonExamQuestionsWaitlistModal from "@/components/dashboard/CommonExamQuestionsWaitlistModal";
+import { useIsStaff } from "@/hooks/useIsStaff";
 import {
   useChapterEntryAssets,
   usePrefetchStudyConsole,
@@ -26,46 +28,54 @@ const CHASSIS_BOTTOM = "#141417";
 const CHASSIS_BORDER = "#2A2A30";
 const MONO_FONT = "'JetBrains Mono', 'SF Mono', ui-monospace, monospace";
 
-const TERMINAL_TOOLS: TerminalTool[] = [
-  {
-    key: "practice",
-    label: "Homework Problem Helper",
-    description: "Guided explanations for 2,500+ textbook-style problems.",
-    cta: "Open helper",
-    icon: Target,
-  },
-  {
-    key: "je",
-    label: "Journal Entry Helper",
-    description: "Understand JEs instead of memorizing them.",
-    cta: "Open helper",
-    icon: NotebookPen,
-  },
-];
+const HOMEWORK_TOOL: TerminalTool = {
+  key: "practice",
+  label: "Homework Problem Helper",
+  description: "Guided explanations for 2,500+ textbook-style problems.",
+  cta: "BETA",
+  ctaVariant: "beta-badge",
+  icon: Target,
+};
+
+const COMMON_EXAM_TOOL: TerminalTool = {
+  key: "common-exam",
+  label: "Common Exam Questions",
+  description: "TikTok-style video tutorials of what you'll see on exams.",
+  cta: "Join Waitlist for 20% off",
+  icon: Video,
+};
+
+const JE_TOOL: TerminalTool = {
+  key: "je",
+  label: "Journal Entry Helper",
+  description: "Understand JEs instead of memorizing them.",
+  cta: "Open helper",
+  icon: NotebookPen,
+};
 
 /** Dashboard-only copy: simpler, action-oriented descriptions per beta spec. */
-const DASHBOARD_TERMINAL_TOOLS: TerminalTool[] = [
-  {
-    key: "practice",
-    label: "Homework Problem Helper",
-    description: "Guided explanations for textbook-style problems.",
-    cta: "Open Helper",
-    icon: Target,
-  },
-  {
-    key: "je",
-    label: "Journal Entry Helper",
-    description: "Practice journal entries step-by-step.",
-    cta: "Open Helper",
-    icon: NotebookPen,
-  },
-];
+const DASHBOARD_HOMEWORK_TOOL: TerminalTool = {
+  key: "practice",
+  label: "Homework Problem Helper",
+  description: "Guided explanations for textbook-style problems.",
+  cta: "BETA",
+  ctaVariant: "beta-badge",
+  icon: Target,
+};
 
-const COMING_SOON_IDEAS = [
-  "Flashcard Drill",
-  "Concept Helper",
-  "Formula Guide",
-  "Exam Cram Sheet",
+const DASHBOARD_JE_TOOL: TerminalTool = {
+  key: "je",
+  label: "Journal Entry Helper",
+  description: "Practice journal entries step-by-step.",
+  cta: "Open Helper",
+  icon: NotebookPen,
+};
+
+const COMING_LATER_ITEMS = [
+  "Practice Exams & Quizzes",
+  "Journal Entry Helper",
+  "Concepts to Know",
+  "Get 1on1 Tutoring",
 ];
 
 export interface PreviewChapter {
@@ -140,6 +150,14 @@ export default function StudyPreviewer({
   onSelectionChange,
   closeToolSignal,
 }: StudyPreviewerProps) {
+  const isAdmin = useIsStaff();
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
+  const tools = useMemo<TerminalTool[]>(() => {
+    if (dashboardMode) {
+      return isAdmin ? [DASHBOARD_HOMEWORK_TOOL, COMMON_EXAM_TOOL, DASHBOARD_JE_TOOL] : [DASHBOARD_HOMEWORK_TOOL, COMMON_EXAM_TOOL];
+    }
+    return isAdmin ? [HOMEWORK_TOOL, COMMON_EXAM_TOOL, JE_TOOL] : [HOMEWORK_TOOL, COMMON_EXAM_TOOL];
+  }, [dashboardMode, isAdmin]);
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
   // chapterLoading is derived below from the TanStack RPC fetch state.
   const [activeTool, setActiveTool] = useState<ToolKey | null>(null);
@@ -677,7 +695,7 @@ export default function StudyPreviewer({
                     ? `Ch ${selectedChapter.chapter_number} — ${selectedChapter.chapter_name}`
                     : null
                 }
-                tools={dashboardMode ? DASHBOARD_TERMINAL_TOOLS : TERMINAL_TOOLS}
+                tools={tools}
                 activeToolKey={activeTool}
                 canPickTool={chapterChosen}
                 loading={chapterLoading}
@@ -727,9 +745,12 @@ export default function StudyPreviewer({
                 }
                 canChangeCourse={!!courses && courses.length > 1}
                 canChangeChapter={chapterChosen && chapters.length > 1}
-                comingSoonIdeas={COMING_SOON_IDEAS}
-                onShareFeedback={onOpenFeedback}
+                comingLaterItems={isAdmin ? COMING_LATER_ITEMS : undefined}
                 onSelectTool={(key) => {
+                  if (key === "common-exam") {
+                    setWaitlistOpen(true);
+                    return;
+                  }
                   if (key === "feedback") {
                     onOpenFeedback();
                     return;
