@@ -65,12 +65,32 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   }, [bookingOpen]);
 
   const handleSeeHowItWorks = () => {
-    const el = document.getElementById("testimonials");
-    if (el) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 24;
-      window.scrollTo({ top, behavior: "smooth" });
-    }
+    setReviewsOpen(true);
   };
+
+  // Load the testimonial.to resizer + iframe when the reviews modal opens.
+  useEffect(() => {
+    if (!reviewsOpen) return;
+    const scriptId = "testimonialto-resizer";
+    const init = () => {
+      if ((window as any).iFrameResize && reviewsIframeRef.current) {
+        (window as any).iFrameResize(
+          { log: false, checkOrigin: false },
+          `#testimonialto-hero-${REVIEWS_EMBED_ID}`,
+        );
+      }
+    };
+    if (document.getElementById(scriptId)) {
+      init();
+      return;
+    }
+    const script = document.createElement("script");
+    script.id = scriptId;
+    script.src = "https://testimonial.to/js/iframeResizer.min.js";
+    script.async = true;
+    script.onload = init;
+    document.head.appendChild(script);
+  }, [reviewsOpen]);
 
   // Allow other components (e.g. AboutLeeModal) to open the booking widget.
   useEffect(() => {
