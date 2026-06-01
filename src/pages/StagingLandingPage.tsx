@@ -307,9 +307,6 @@ export default function StagingLandingPage() {
       </div>
 
 
-      <div data-export-id="welcome-video" data-export-label="Welcome Video">
-        <WelcomeVideoSection />
-      </div>
 
       <div ref={contactRef} id="contact-form" data-export-id="contact" data-export-label="Contact Form">
         <ContactForm />
