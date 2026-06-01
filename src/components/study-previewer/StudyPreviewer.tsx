@@ -150,6 +150,14 @@ export default function StudyPreviewer({
   onSelectionChange,
   closeToolSignal,
 }: StudyPreviewerProps) {
+  const isAdmin = useIsStaff();
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
+  const tools = useMemo<TerminalTool[]>(() => {
+    if (dashboardMode) {
+      return isAdmin ? [DASHBOARD_HOMEWORK_TOOL, COMMON_EXAM_TOOL, DASHBOARD_JE_TOOL] : [DASHBOARD_HOMEWORK_TOOL, COMMON_EXAM_TOOL];
+    }
+    return isAdmin ? [HOMEWORK_TOOL, COMMON_EXAM_TOOL, JE_TOOL] : [HOMEWORK_TOOL, COMMON_EXAM_TOOL];
+  }, [dashboardMode, isAdmin]);
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
   // chapterLoading is derived below from the TanStack RPC fetch state.
   const [activeTool, setActiveTool] = useState<ToolKey | null>(null);
