@@ -94,6 +94,7 @@ export default function RetroTerminalFrame({
   canChangeCourse = false,
   canChangeChapter = false,
   comingSoonIdeas,
+  comingLaterItems,
   onShareFeedback,
   campusLabel = null,
   dashboardMode = false,
