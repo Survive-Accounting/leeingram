@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, Lock, Target, NotebookPen } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Lock, Target, NotebookPen, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { ToolKey } from "@/components/dashboard/StudyToolCards";
@@ -8,6 +8,8 @@ import RetroTerminalFrame, {
 } from "@/components/study-previewer/RetroTerminalFrame";
 import { BrandedLoader } from "@/components/study-previewer/BrandedLoader";
 import JEHelperPanel from "@/components/study-previewer/JEHelperPanel";
+import CommonExamQuestionsWaitlistModal from "@/components/dashboard/CommonExamQuestionsWaitlistModal";
+import { useIsStaff } from "@/hooks/useIsStaff";
 import {
   useChapterEntryAssets,
   usePrefetchStudyConsole,
