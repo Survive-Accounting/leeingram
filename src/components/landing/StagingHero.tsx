@@ -404,11 +404,10 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                 style={{
                   background: "#FFFFFF",
                   width: "min(1100px, 95vw)",
-                  minHeight: 1500,
                   boxShadow: "0 10px 40px rgba(0,0,0,0.3)",
                 }}
               >
-                <div ref={bookingRef} className="p-3" style={{ minHeight: 1480 }} />
+                <div ref={bookingRef} className="p-3" />
               </div>
             )}
           </div>
