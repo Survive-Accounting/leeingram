@@ -695,7 +695,7 @@ export default function StudyPreviewer({
                     ? `Ch ${selectedChapter.chapter_number} — ${selectedChapter.chapter_name}`
                     : null
                 }
-                tools={dashboardMode ? DASHBOARD_TERMINAL_TOOLS : TERMINAL_TOOLS}
+                tools={tools}
                 activeToolKey={activeTool}
                 canPickTool={chapterChosen}
                 loading={chapterLoading}
@@ -745,9 +745,12 @@ export default function StudyPreviewer({
                 }
                 canChangeCourse={!!courses && courses.length > 1}
                 canChangeChapter={chapterChosen && chapters.length > 1}
-                comingSoonIdeas={COMING_SOON_IDEAS}
-                onShareFeedback={onOpenFeedback}
+                comingLaterItems={isAdmin ? COMING_LATER_ITEMS : undefined}
                 onSelectTool={(key) => {
+                  if (key === "common-exam") {
+                    setWaitlistOpen(true);
+                    return;
+                  }
                   if (key === "feedback") {
                     onOpenFeedback();
                     return;
