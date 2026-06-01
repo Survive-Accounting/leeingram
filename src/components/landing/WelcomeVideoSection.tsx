@@ -14,18 +14,6 @@ export default function WelcomeVideoSection() {
       style={{ background: "#FFFFFF" }}
     >
       <div className="mx-auto" style={{ maxWidth: 720 }}>
-        <p
-          className="text-center mb-2 text-[11px] sm:text-[12px] font-semibold tracking-[0.14em] uppercase"
-          style={{ color: RED, fontFamily: "Inter, sans-serif" }}
-        >
-          A quick hello from Lee
-        </p>
-        <p
-          className="text-center mb-6 text-[22px] sm:text-[28px] md:text-[34px] leading-tight"
-          style={{ color: NAVY, fontFamily: "'DM Serif Display', serif", fontWeight: 400 }}
-        >
-          See what we're building.
-        </p>
 
         <div
           className="relative w-full overflow-hidden rounded-2xl mx-auto"

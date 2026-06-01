@@ -126,18 +126,6 @@ export default function StagingNavbar({
 
         {/* Right side */}
         <div className="relative flex items-center gap-3 sm:gap-5">
-          <button
-            onClick={handleCourses}
-            className="hidden sm:inline-block text-[13px] font-semibold hover:opacity-70"
-            style={{
-              color: "rgba(255,255,255,0.85)",
-              fontFamily: "Inter, sans-serif",
-              transition: `color ${TRANSITION}`,
-            }}
-          >
-            What's inside
-          </button>
-
           {/* Log in — quiet secondary link (only when signed out) */}
           {!isLoggedIn && (
             <button
@@ -153,24 +141,6 @@ export default function StagingNavbar({
               Log in
             </button>
           )}
-
-          {/* Primary CTA — "Dashboard" when signed in, otherwise "Get free access" */}
-          <button
-            onClick={isLoggedIn ? () => navigate("/my-dashboard") : onCtaClick}
-            className="hidden sm:inline-flex group relative text-[13px] font-semibold active:scale-[0.98] items-center text-white"
-            style={{
-              borderRadius: 8,
-              padding: "9px 16px",
-              fontFamily: "Inter, sans-serif",
-              background: `linear-gradient(180deg, ${RED} 0%, #A8101F 100%)`,
-              boxShadow: "0 4px 14px rgba(206,17,38,0.30), inset 0 1px 0 rgba(255,255,255,0.18)",
-              border: "1px solid rgba(0,0,0,0.08)",
-            }}
-          >
-            <span className="relative inline-flex items-center group-hover:brightness-110">
-              {isLoggedIn ? "Dashboard" : "Get free access"} <AnimatedArrow />
-            </span>
-          </button>
         </div>
       </nav>
 

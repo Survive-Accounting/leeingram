@@ -131,74 +131,30 @@ export function AboutLeeModal({ open, onOpenChange }: AboutLeeModalProps) {
               <p className="mt-4">During the pandemic, I built SurviveAccounting.com to help students who were stuck learning accounting online—and it took off from there.</p>
               <p className="mt-4">Today, we're growing fast, with a global team and new AI-powered tools helping students everywhere move faster, understand more, and pass with confidence.</p>
               <p className="mt-4 font-medium text-white">— Lee</p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  setTimeout(() => {
+                    window.dispatchEvent(new CustomEvent("open-booking"));
+                  }, 200);
+                }}
+                className="mt-5 inline-flex items-center gap-2 rounded-lg font-semibold transition-all hover:scale-[1.02] active:scale-[0.99]"
+                style={{
+                  background: "#CE1126",
+                  color: "#FFFFFF",
+                  padding: "11px 20px",
+                  fontSize: 14,
+                  fontFamily: "Inter, sans-serif",
+                  boxShadow: "0 6px 18px -6px rgba(206,17,38,0.5), inset 0 1px 0 rgba(255,255,255,0.18)",
+                }}
+              >
+                Book Tutoring
+                <ArrowRight className="w-4 h-4" strokeWidth={2.5} />
+              </button>
             </div>
           </div>
-        </div>
-
-        {/* Bottom CTA bar — full width, red gradient */}
-        <div
-          className="relative px-6 sm:px-8 py-5 sm:py-6 flex flex-col sm:flex-row items-center sm:items-center justify-between gap-4"
-          style={{
-            background:
-              "linear-gradient(135deg, #CE1126 0%, #A50E1F 100%)",
-            color: "#fff",
-            borderTop: "1px solid rgba(255,255,255,0.12)",
-          }}
-        >
-          {/* Subtle inner highlight for premium feel */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 35%)",
-            }}
-          />
-
-          <div className="relative text-center sm:text-left">
-            <div
-              className="text-white"
-              style={{
-                fontFamily: "'DM Serif Display', serif",
-                fontWeight: 400,
-                fontSize: 20,
-                lineHeight: 1.2,
-              }}
-            >
-              Ready to help us build the faster cram tool?
-            </div>
-            <div
-              className="mt-1 text-[12px]"
-              style={{ color: "rgba(255,255,255,0.85)" }}
-            >
-              Free beta access through your Spring ’26 final exams.
-            </div>
-            <div
-              className="mt-1 text-[11px]"
-              style={{ color: "rgba(255,255,255,0.7)" }}
-            >
-              No credit card needed · Instant access · Student feedback shapes what we build next
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleGetAccess}
-            className="relative inline-flex items-center gap-2 rounded-full font-semibold transition-all hover:scale-[1.03] active:scale-[0.99]"
-            style={{
-              background: "#FFFFFF",
-              color: "#A50E1F",
-              padding: "12px 22px",
-              fontSize: 14,
-              fontFamily: "Inter, sans-serif",
-              boxShadow:
-                "0 6px 18px -6px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(165,14,31,0.15)",
-              whiteSpace: "nowrap",
-            }}
-          >
-            Join Free Beta
-            <ArrowRight className="w-4 h-4" strokeWidth={2.5} />
-          </button>
         </div>
       </DialogContent>
     </Dialog>

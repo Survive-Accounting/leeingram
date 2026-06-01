@@ -61,16 +61,24 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   }, [bookingOpen]);
 
   const handleSeeHowItWorks = () => {
-    // Scroll to the demo / courses section.
-    const el =
-      document.getElementById("demo-section") ||
-      document.getElementById("courses-section") ||
-      document.getElementById("exam-coming-up");
+    const el = document.getElementById("testimonials");
     if (el) {
       const top = el.getBoundingClientRect().top + window.scrollY - 24;
       window.scrollTo({ top, behavior: "smooth" });
     }
   };
+
+  // Allow other components (e.g. AboutLeeModal) to open the booking widget.
+  useEffect(() => {
+    const handler = () => {
+      setBookingOpen(true);
+      setTimeout(() => {
+        bookingRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 100);
+    };
+    window.addEventListener("open-booking", handler);
+    return () => window.removeEventListener("open-booking", handler);
+  }, []);
 
   return (
     <section
@@ -330,7 +338,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                 fontFamily: "Inter, sans-serif",
               }}
             >
-              Built by Lee Ingram
+              Meet Lee Ingram
             </p>
           </div>
 
@@ -392,8 +400,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                   WebkitBackdropFilter: "blur(8px)",
                 }}
               >
-                <span className="sm:hidden">See what's inside</span>
-                <span className="hidden sm:inline">See how it works</span>
+                See Reviews
               </button>
             </div>
 
