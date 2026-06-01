@@ -390,6 +390,19 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
             >
               Existing student? Log in to the old course platform →
             </a>
+
+            {bookingOpen && (
+              <div
+                className="w-full mt-4 rounded-xl overflow-hidden"
+                style={{
+                  background: "#FFFFFF",
+                  maxWidth: 720,
+                  boxShadow: "0 10px 40px rgba(0,0,0,0.3)",
+                }}
+              >
+                <div ref={bookingRef} className="p-2" />
+              </div>
+            )}
           </div>
         </div>
       </div>
