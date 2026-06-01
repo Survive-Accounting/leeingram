@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import leeHeadshot from "@/assets/lee-headshot-original.png";
 import { AboutLeeModal } from "@/components/AboutLeeModal";
 import AnimatedArrow from "@/components/landing/AnimatedArrow";
