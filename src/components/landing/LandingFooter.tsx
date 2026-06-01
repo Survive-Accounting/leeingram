@@ -9,6 +9,12 @@ interface LandingFooterProps {
   onScrollToContact?: () => void;
   onScrollToReviews?: () => void;
   onBookTutoring?: () => void;
+  /** @deprecated kept for backwards compatibility */
+  onScrollToCourses?: () => void;
+  /** @deprecated kept for backwards compatibility */
+  onScrollToTestimonials?: () => void;
+  /** @deprecated kept for backwards compatibility */
+  onPricingClick?: () => void;
 }
 
 export default function LandingFooter({
