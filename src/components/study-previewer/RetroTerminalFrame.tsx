@@ -15,6 +15,9 @@ export interface TerminalTool {
   description?: string;
   /** Subtle action cue rendered at the bottom of the card (e.g. "Open helper"). */
   cta?: string;
+  /** Render variant for the bottom CTA. "beta-badge" shows a small BETA pill
+   *  instead of the default arrow-suffixed link. */
+  ctaVariant?: "default" | "beta-badge";
   /** Outline icon component (lucide-react) shown in the card header. */
   icon?: ComponentType<SVGProps<SVGSVGElement> & { size?: number | string }>;
   /** Optional small caption shown after the label, e.g. "(coming soon)" */
