@@ -328,7 +328,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
               textShadow: "0 2px 20px rgba(0,0,0,0.3)",
             }}
           >
-            Try the new Survive Accounting Homework Helper tool for free. Give us your feedback, and we'll make updates in real-time.
+            Try Survive Accounting for free. Paid exam prep content coming soon.
           </p>
 
           {/* CTA */}
