@@ -4,18 +4,9 @@ import { toast } from "sonner";
 import leeHeadshot from "@/assets/lee-headshot-original.png";
 import AnimatedArrow from "@/components/landing/AnimatedArrow";
 
-const SUBJECTS = [
-  "I’m stuck on a problem",
-  "I found a bug",
-  "I have a feature idea",
-  "I need help studying",
-  "Other",
-];
-
 export default function ContactForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [subject, setSubject] = useState("I’m stuck on a problem");
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -27,7 +18,12 @@ export default function ContactForm() {
     }
     setSending(true);
     try {
-      const trimmedData = { name: name.trim(), email: email.trim(), subject, message: message.trim() };
+      const trimmedData = {
+        name: name.trim(),
+        email: email.trim(),
+        subject: "Message from landing page",
+        message: message.trim(),
+      };
       const { error } = await (supabase as any)
         .from("contact_messages")
         .insert(trimmedData);
@@ -38,7 +34,6 @@ export default function ContactForm() {
       toast.success("Message sent! I'll get back to you soon.");
       setName("");
       setEmail("");
-      setSubject("I’m stuck on a problem");
       setMessage("");
     } catch {
       toast.error("Failed to send — please try again");
@@ -69,7 +64,6 @@ export default function ContactForm() {
         }
       `}</style>
 
-      {/* Animated grid — monochrome navy+white, low opacity, slowed ~50% */}
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
@@ -83,8 +77,6 @@ export default function ContactForm() {
           zIndex: 0,
         }}
       />
-
-      {/* Diagonal sweeping lines — adds slow emotional drift */}
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
@@ -97,8 +89,6 @@ export default function ContactForm() {
           zIndex: 0,
         }}
       />
-
-      {/* Dark gradient overlay — preserves text readability over the animation */}
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
@@ -114,7 +104,7 @@ export default function ContactForm() {
           className="text-center text-[24px] sm:text-[30px] text-white mb-3"
           style={{ fontFamily: "'DM Serif Display', serif", fontWeight: 400, textShadow: "2px 2px 8px rgba(0,0,0,0.4)" }}
         >
-          Stuck, confused, or have an idea? Send it to Lee.
+          Get in touch with Lee
         </h2>
         <div className="mb-10" />
 
@@ -137,7 +127,7 @@ export default function ContactForm() {
                 />
               </div>
               <p className="text-[12px] text-white/75 mt-3 leading-relaxed" style={{ fontFamily: "Inter, sans-serif" }}>
-                I read these myself. Tell me what’s confusing, what’s missing, or what would help you cram faster.
+                I personally read and reply to all messages.
               </p>
             </div>
 
@@ -161,24 +151,12 @@ export default function ContactForm() {
                 className="w-full rounded-lg px-3 py-2 text-[13px] text-white placeholder:text-white/30 outline-none"
                 style={inputStyle}
               />
-              <select
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                className="w-full rounded-lg px-3 py-2 text-[13px] text-white outline-none"
-                style={inputStyle}
-              >
-                {SUBJECTS.map((s) => (
-                  <option key={s} value={s} style={{ background: "#14213D" }}>
-                    {s}
-                  </option>
-                ))}
-              </select>
               <textarea
-                placeholder="Tell me anything — what’s confusing, what’s missing, or what would help you cram faster."
+                placeholder="Your message…"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 maxLength={2000}
-                rows={3}
+                rows={4}
                 className="w-full rounded-lg px-3 py-2 text-[13px] text-white placeholder:text-white/30 outline-none resize-none"
                 style={inputStyle}
               />
@@ -193,7 +171,7 @@ export default function ContactForm() {
                   fontFamily: "Inter, sans-serif",
                 }}
               >
-                {sending ? "Sending…" : <>Send to Lee <AnimatedArrow /></>}
+                {sending ? "Sending…" : <>Send Lee a message <AnimatedArrow /></>}
               </button>
             </form>
           </div>
