@@ -9,10 +9,10 @@ const RED = "#CE1126";
 
 interface Props {
   open: boolean;
-  onClose: () => void;
+  onOpenChange: (open: boolean) => void;
 }
 
-export default function CommonExamQuestionsWaitlistModal({ open, onClose }: Props) {
+export default function CommonExamQuestionsWaitlistModal({ open, onOpenChange }: Props) {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -50,7 +50,7 @@ export default function CommonExamQuestionsWaitlistModal({ open, onClose }: Prop
   };
 
   const handleClose = () => {
-    onClose();
+    onOpenChange(false);
     // Reset after close animation
     setTimeout(() => {
       setEmail("");
@@ -59,7 +59,7 @@ export default function CommonExamQuestionsWaitlistModal({ open, onClose }: Prop
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         {done ? (
           <>
