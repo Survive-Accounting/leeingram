@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import leeHeadshot from "@/assets/lee-headshot-original.png";
 import { AboutLeeModal } from "@/components/AboutLeeModal";
 import AnimatedArrow from "@/components/landing/AnimatedArrow";
@@ -27,6 +27,18 @@ interface StagingHeroProps {
 export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const bookingRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!bookingOpen || !bookingRef.current) return;
+    if (bookingRef.current.querySelector("script")) return;
+    const script = document.createElement("script");
+    script.src =
+      "https://square.site/appointments/buyer/widget/30fvidwxlwh9vt/LY1BCZ6Q74JRF.js";
+    script.async = true;
+    bookingRef.current.appendChild(script);
+  }, [bookingOpen]);
 
   const handleSeeHowItWorks = () => {
     // Scroll to the demo / courses section.
@@ -335,7 +347,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
           <div className="mt-8 flex flex-col items-center gap-4">
             <div className="flex flex-col sm:flex-row items-center gap-3">
               <button
-                onClick={onGetStartedClick}
+                onClick={() => setBookingOpen((v) => !v)}
                 className="group hero-anim-btn rounded-xl px-9 py-4 text-[16px] font-bold text-white transition-all duration-200 hover:brightness-110 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-center"
                 style={{
                   background: `linear-gradient(180deg, ${RED} 0%, #A8101F 100%)`,
@@ -345,7 +357,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                   letterSpacing: "0.01em",
                 }}
               >
-                Join the Free Beta <AnimatedArrow />
+                Book Tutoring <AnimatedArrow />
               </button>
 
               <button
@@ -378,6 +390,19 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
             >
               Existing student? Log in to the old course platform →
             </a>
+
+            {bookingOpen && (
+              <div
+                className="w-full mt-4 rounded-xl overflow-hidden"
+                style={{
+                  background: "#FFFFFF",
+                  maxWidth: 720,
+                  boxShadow: "0 10px 40px rgba(0,0,0,0.3)",
+                }}
+              >
+                <div ref={bookingRef} className="p-2" />
+              </div>
+            )}
           </div>
         </div>
       </div>
