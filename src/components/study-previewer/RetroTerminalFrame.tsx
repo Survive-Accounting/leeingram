@@ -58,6 +58,8 @@ interface RetroTerminalFrameProps {
   canChangeChapter?: boolean;
   /** Optional list of upcoming tool ideas — rendered as chips in the secondary "coming soon" section. */
   comingSoonIdeas?: string[];
+  /** Admin-only "Coming Later" roadmap items — when provided, replaces the public "coming soon" block. */
+  comingLaterItems?: string[];
   /** Click handler for the secondary Share Feedback link. */
   onShareFeedback?: () => void;
   /** Dashboard-only: campus name to display as a read-only terminal line. When set,
