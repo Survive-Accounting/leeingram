@@ -360,7 +360,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
               textShadow: "0 2px 20px rgba(0,0,0,0.3)",
             }}
           >
-            Get 1-on-1 tutoring or study fast using my video library.
+            Get virtual 1-on-1 tutoring to help you ace your exams confidently.
           </p>
 
           {/* CTA */}
