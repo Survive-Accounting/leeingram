@@ -65,8 +65,9 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   }, [bookingOpen]);
 
   const handleSeeHowItWorks = () => {
-    setReviewsOpen(true);
+    setReviewsOpen((v) => !v);
   };
+
 
   // Load the testimonial.to resizer + iframe when the reviews modal opens.
   useEffect(() => {
