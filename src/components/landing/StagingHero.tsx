@@ -24,11 +24,15 @@ interface StagingHeroProps {
   onGetStartedClick?: () => void;
 }
 
+const REVIEWS_EMBED_ID = "484dc267-e1b2-425c-b5c6-49d9525cec9f";
+
 export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
   const bookingRef = useRef<HTMLDivElement>(null);
+  const reviewsIframeRef = useRef<HTMLIFrameElement>(null);
 
   // Preconnect + preload the Square widget script on mount so it's ready instantly when clicked.
   useEffect(() => {
