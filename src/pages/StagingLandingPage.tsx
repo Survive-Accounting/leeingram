@@ -14,6 +14,7 @@ import TestFlowToolbar from "@/components/TestFlowToolbar";
 import { StyleExportToolbar } from "@/components/StyleExportToolbar";
 
 import LandingStudyPreviewerSection from "@/components/landing/LandingStudyPreviewerSection";
+import ReviewsSliderSection from "@/components/landing/ReviewsSliderSection";
 
 import StagingEmailPromptModal, { type CelebrationData } from "@/components/landing/StagingEmailPromptModal";
 
