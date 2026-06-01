@@ -397,19 +397,6 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
               </button>
             </div>
 
-            <a
-              href="https://surviveaccounting.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hero-anim-link text-[12px] hover:underline"
-              style={{
-                color: "rgba(255,255,255,0.65)",
-                fontFamily: "Inter, sans-serif",
-                letterSpacing: "0.02em",
-              }}
-            >
-              Existing student? Log in to the old course platform →
-            </a>
 
             {bookingOpen && (
               <div
