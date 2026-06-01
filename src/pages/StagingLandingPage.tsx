@@ -306,9 +306,6 @@ export default function StagingLandingPage() {
         />
       </div>
 
-      <div id="testimonials" data-export-id="testimonials" data-export-label="Testimonials">
-        <StagingTestimonialsSection onCtaClick={() => requestAccess({ course: defaultCourse.slug })} />
-      </div>
 
       <div data-export-id="welcome-video" data-export-label="Welcome Video">
         <WelcomeVideoSection />
