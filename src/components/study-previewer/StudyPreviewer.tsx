@@ -288,7 +288,11 @@ export default function StudyPreviewer({
     onCourseChange?.(courseId);
   };
 
-  const handleSelectTool = (key: ToolKey) => {
+   const handleSelectTool = (key: ToolKey) => {
+    if (key === "common-exam") {
+      setWaitlistOpen(true);
+      return;
+    }
     if (key === "practice" && onRequestUnlock && !onRequestUnlock("open_workspace")) {
       return;
     }
@@ -885,7 +889,11 @@ export default function StudyPreviewer({
             )}
           </div>
         </div>
-      </div>
+       </div>
+      <CommonExamQuestionsWaitlistModal 
+        open={waitlistOpen} 
+        onOpenChange={setWaitlistOpen} 
+      />
     </div>
   );
 }

@@ -788,17 +788,33 @@ export default function RetroTerminalFrame({
                             fontWeight: 600,
                           }}
                         >
-                          <span>{tool.cta || "Open"}</span>
-                          <span
-                            aria-hidden
-                            className="transition-transform"
-                            style={{
-                              color: locked ? PHOSPHOR_MUTED : PHOSPHOR,
-                              textShadow: locked ? "none" : `0 0 6px ${PHOSPHOR_GLOW}`,
-                            }}
-                          >
-                            ▸
-                          </span>
+                          {tool.ctaVariant === "beta-badge" ? (
+                            <span 
+                              className="px-2 py-0.5 rounded-[4px] text-[9px] font-black"
+                              style={{ 
+                                background: PHOSPHOR, 
+                                color: "#010904",
+                                letterSpacing: "0.02em",
+                                boxShadow: `0 0 10px ${PHOSPHOR_GLOW}`
+                              }}
+                            >
+                              {tool.cta || "BETA"}
+                            </span>
+                          ) : (
+                            <>
+                              <span>{tool.cta || "Open"}</span>
+                              <span
+                                aria-hidden
+                                className="transition-transform"
+                                style={{
+                                  color: locked ? PHOSPHOR_MUTED : PHOSPHOR,
+                                  textShadow: locked ? "none" : `0 0 6px ${PHOSPHOR_GLOW}`,
+                                }}
+                              >
+                                ▸
+                              </span>
+                            </>
+                          )}
                           {tool.hint && (
                             <span
                               className="ml-auto"
