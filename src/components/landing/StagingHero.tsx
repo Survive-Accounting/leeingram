@@ -413,14 +413,14 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
 
             {bookingOpen && (
               <div
-                className="w-full mt-4 rounded-xl overflow-hidden"
+                className="mt-4 rounded-xl overflow-hidden"
                 style={{
                   background: "#FFFFFF",
-                  maxWidth: 720,
+                  width: "min(1100px, 95vw)",
                   boxShadow: "0 10px 40px rgba(0,0,0,0.3)",
                 }}
               >
-                <div ref={bookingRef} className="p-2" />
+                <div ref={bookingRef} className="p-3" />
               </div>
             )}
           </div>
