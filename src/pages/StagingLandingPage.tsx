@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import StagingNavbar from "@/components/landing/StagingNavbar";
-import StagingTestimonialsSection from "@/components/landing/StagingTestimonialsSection";
+
 import WelcomeVideoSection from "@/components/landing/WelcomeVideoSection";
 import ContactForm from "@/components/landing/ContactForm";
 import LandingFooter from "@/components/landing/LandingFooter";
@@ -306,9 +306,6 @@ export default function StagingLandingPage() {
         />
       </div>
 
-      <div id="testimonials" data-export-id="testimonials" data-export-label="Testimonials">
-        <StagingTestimonialsSection onCtaClick={() => requestAccess({ course: defaultCourse.slug })} />
-      </div>
 
       <div data-export-id="welcome-video" data-export-label="Welcome Video">
         <WelcomeVideoSection />

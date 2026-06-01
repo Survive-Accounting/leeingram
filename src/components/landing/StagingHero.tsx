@@ -24,11 +24,15 @@ interface StagingHeroProps {
   onGetStartedClick?: () => void;
 }
 
+const REVIEWS_EMBED_ID = "484dc267-e1b2-425c-b5c6-49d9525cec9f";
+
 export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
   const bookingRef = useRef<HTMLDivElement>(null);
+  const reviewsIframeRef = useRef<HTMLIFrameElement>(null);
 
   // Preconnect + preload the Square widget script on mount so it's ready instantly when clicked.
   useEffect(() => {
@@ -61,12 +65,32 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   }, [bookingOpen]);
 
   const handleSeeHowItWorks = () => {
-    const el = document.getElementById("testimonials");
-    if (el) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 24;
-      window.scrollTo({ top, behavior: "smooth" });
-    }
+    setReviewsOpen(true);
   };
+
+  // Load the testimonial.to resizer + iframe when the reviews modal opens.
+  useEffect(() => {
+    if (!reviewsOpen) return;
+    const scriptId = "testimonialto-resizer";
+    const init = () => {
+      if ((window as any).iFrameResize && reviewsIframeRef.current) {
+        (window as any).iFrameResize(
+          { log: false, checkOrigin: false },
+          `#testimonialto-hero-${REVIEWS_EMBED_ID}`,
+        );
+      }
+    };
+    if (document.getElementById(scriptId)) {
+      init();
+      return;
+    }
+    const script = document.createElement("script");
+    script.id = scriptId;
+    script.src = "https://testimonial.to/js/iframeResizer.min.js";
+    script.async = true;
+    script.onload = init;
+    document.head.appendChild(script);
+  }, [reviewsOpen]);
 
   // Allow other components (e.g. AboutLeeModal) to open the booking widget.
   useEffect(() => {
@@ -385,7 +409,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                   letterSpacing: "0.01em",
                 }}
               >
-                Book Tutoring <AnimatedArrow />
+                Book a Session <AnimatedArrow />
               </button>
 
               <button
@@ -400,7 +424,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                   WebkitBackdropFilter: "blur(8px)",
                 }}
               >
-                See Reviews
+                Read Reviews
               </button>
             </div>
 
@@ -422,6 +446,76 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
       </div>
 
       <AboutLeeModal open={aboutOpen} onOpenChange={setAboutOpen} />
+
+      {reviewsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setReviewsOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(10, 20, 40, 0.72)",
+            zIndex: 100,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "24px",
+            backdropFilter: "blur(4px)",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: "#FFFFFF",
+              borderRadius: 16,
+              width: "min(900px, 100%)",
+              maxHeight: "90vh",
+              overflow: "auto",
+              boxShadow: "0 20px 60px rgba(0,0,0,0.4)",
+              position: "relative",
+              padding: "32px 24px 24px",
+            }}
+          >
+            <button
+              onClick={() => setReviewsOpen(false)}
+              aria-label="Close reviews"
+              style={{
+                position: "absolute",
+                top: 12,
+                right: 14,
+                background: "transparent",
+                border: "none",
+                fontSize: 26,
+                lineHeight: 1,
+                color: "#6B7280",
+                cursor: "pointer",
+              }}
+            >
+              ×
+            </button>
+            <p
+              className="text-center text-[22px] sm:text-[28px] md:text-[34px] leading-tight"
+              style={{
+                color: NAVY,
+                fontFamily: "'DM Serif Display', serif",
+                fontWeight: 400,
+                marginBottom: 20,
+              }}
+            >
+              From students who studied with Lee
+            </p>
+            <iframe
+              ref={reviewsIframeRef}
+              id={`testimonialto-hero-${REVIEWS_EMBED_ID}`}
+              src={`https://embed-v2.testimonial.to/w/survive-accounting-with-lee-ingram?id=${REVIEWS_EMBED_ID}`}
+              frameBorder="0"
+              scrolling="no"
+              style={{ width: "100%", border: "none", minHeight: 300 }}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }
