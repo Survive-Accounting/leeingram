@@ -30,6 +30,26 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
   const [bookingOpen, setBookingOpen] = useState(false);
   const bookingRef = useRef<HTMLDivElement>(null);
 
+  // Preconnect + preload the Square widget script on mount so it's ready instantly when clicked.
+  useEffect(() => {
+    const preconnect = document.createElement("link");
+    preconnect.rel = "preconnect";
+    preconnect.href = "https://square.site";
+    document.head.appendChild(preconnect);
+
+    const preload = document.createElement("link");
+    preload.rel = "preload";
+    preload.as = "script";
+    preload.href =
+      "https://square.site/appointments/buyer/widget/30fvidwxlwh9vt/LY1BCZ6Q74JRF.js";
+    document.head.appendChild(preload);
+
+    return () => {
+      preconnect.remove();
+      preload.remove();
+    };
+  }, []);
+
   useEffect(() => {
     if (!bookingOpen || !bookingRef.current) return;
     if (bookingRef.current.querySelector("script")) return;
@@ -393,14 +413,14 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
 
             {bookingOpen && (
               <div
-                className="w-full mt-4 rounded-xl overflow-hidden"
+                className="mt-4 rounded-xl overflow-hidden"
                 style={{
                   background: "#FFFFFF",
-                  maxWidth: 720,
+                  width: "min(1100px, 95vw)",
                   boxShadow: "0 10px 40px rgba(0,0,0,0.3)",
                 }}
               >
-                <div ref={bookingRef} className="p-2" />
+                <div ref={bookingRef} className="p-3" />
               </div>
             )}
           </div>
