@@ -299,9 +299,6 @@ export default function StagingLandingPage() {
         <SocialProofStrip />
       </div>
 
-      <div data-export-id="welcome-video" data-export-label="Welcome Video">
-        <WelcomeVideoSection />
-      </div>
 
       <div ref={coursesRef} id="demo-section" data-export-id="courses" data-export-label="Study Previewer">
         <LandingStudyPreviewerSection
