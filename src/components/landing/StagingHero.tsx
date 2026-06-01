@@ -410,7 +410,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                   letterSpacing: "0.01em",
                 }}
               >
-                Book a Session <AnimatedArrow />
+                Book Tutoring <AnimatedArrow />
               </button>
 
               <button
