@@ -14,6 +14,7 @@ import TestFlowToolbar from "@/components/TestFlowToolbar";
 import { StyleExportToolbar } from "@/components/StyleExportToolbar";
 
 import LandingStudyPreviewerSection from "@/components/landing/LandingStudyPreviewerSection";
+import ReviewsSliderSection from "@/components/landing/ReviewsSliderSection";
 
 import StagingEmailPromptModal, { type CelebrationData } from "@/components/landing/StagingEmailPromptModal";
 
@@ -300,17 +301,20 @@ export default function StagingLandingPage() {
       </div>
 
 
+      <div data-export-id="reviews" data-export-label="Reviews Slider">
+        <ReviewsSliderSection />
+      </div>
+
+      <div ref={contactRef} id="contact-form" data-export-id="contact" data-export-label="Contact Form">
+        <ContactForm />
+      </div>
+
       <div ref={coursesRef} id="demo-section" data-export-id="courses" data-export-label="Study Previewer">
         <LandingStudyPreviewerSection
           onJoinBeta={(slug) => requestAccess({ course: slug })}
         />
       </div>
 
-
-
-      <div ref={contactRef} id="contact-form" data-export-id="contact" data-export-label="Contact Form">
-        <ContactForm />
-      </div>
 
       <div data-export-id="footer" data-export-label="Footer">
         <LandingFooter
