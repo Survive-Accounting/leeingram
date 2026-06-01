@@ -347,7 +347,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
           <div className="mt-8 flex flex-col items-center gap-4">
             <div className="flex flex-col sm:flex-row items-center gap-3">
               <button
-                onClick={onGetStartedClick}
+                onClick={() => setBookingOpen((v) => !v)}
                 className="group hero-anim-btn rounded-xl px-9 py-4 text-[16px] font-bold text-white transition-all duration-200 hover:brightness-110 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-center"
                 style={{
                   background: `linear-gradient(180deg, ${RED} 0%, #A8101F 100%)`,
@@ -357,7 +357,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                   letterSpacing: "0.01em",
                 }}
               >
-                Join the Free Beta <AnimatedArrow />
+                Book Tutoring <AnimatedArrow />
               </button>
 
               <button
