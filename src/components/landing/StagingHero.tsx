@@ -409,7 +409,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                   letterSpacing: "0.01em",
                 }}
               >
-                Book Tutoring <AnimatedArrow />
+                Book a Session <AnimatedArrow />
               </button>
 
               <button
@@ -424,7 +424,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
                   WebkitBackdropFilter: "blur(8px)",
                 }}
               >
-                See Reviews
+                Read Reviews
               </button>
             </div>
 
