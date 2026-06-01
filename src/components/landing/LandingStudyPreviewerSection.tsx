@@ -145,13 +145,13 @@ export default function LandingStudyPreviewerSection({
               className="inline-block rounded-full"
               style={{ width: 6, height: 6, background: RED, boxShadow: "0 0 8px rgba(206,17,38,0.6)" }}
             />
-            FREE BETA · OPEN FOR FEEDBACK
+            EXPERIMENTAL BETA · AI ASSISTED
           </div>
           <h2
             className="text-[30px] sm:text-[42px] leading-[1.1] sa-hero-in mb-4 sm:mb-5"
             style={{ fontFamily: LOGO_FONT, fontWeight: 400, color: "#FFFFFF", animationDelay: "120ms" }}
           >
-            Free accounting study tools for finals.
+            Try Lee's Homework Helper Tool*
           </h2>
         </div>
 
