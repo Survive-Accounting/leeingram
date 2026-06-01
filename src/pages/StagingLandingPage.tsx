@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import StagingNavbar from "@/components/landing/StagingNavbar";
 
-import WelcomeVideoSection from "@/components/landing/WelcomeVideoSection";
+
 import ContactForm from "@/components/landing/ContactForm";
 import LandingFooter from "@/components/landing/LandingFooter";
 import { useEventTracking, setStoredEmail } from "@/hooks/useEventTracking";
@@ -307,9 +307,6 @@ export default function StagingLandingPage() {
       </div>
 
 
-      <div data-export-id="welcome-video" data-export-label="Welcome Video">
-        <WelcomeVideoSection />
-      </div>
 
       <div ref={contactRef} id="contact-form" data-export-id="contact" data-export-label="Contact Form">
         <ContactForm />
