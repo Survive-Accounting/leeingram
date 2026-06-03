@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { SEED_CEQS } from "./mockData";
-import type { CEQ } from "./types";
+import { emptyThinking, type CEQ } from "./types";
 
 const KEY = "ceq-store-v1";
 const listeners = new Set<() => void>();
@@ -64,20 +64,38 @@ export function newCEQ(sourceProblemId: string): CEQ {
     id: `ceq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     source_problem_id: sourceProblemId,
     title: "",
-    ceq_type: "concept",
+    ceq_type: "short_answer",
     difficulty: "medium",
     status: "drafted",
     student_prompt: "",
     answer: "",
     explanation: "",
+    mc_choices: [],
+    formula_block: "",
+    je_block: "",
+    t_account_block: "",
     teaching_script: "",
     common_mistake: "",
     student_explanation: "",
     admin_notes: "",
+    thinking: emptyThinking(),
     include_formula: false,
     include_je: false,
     include_t_accounts: false,
     progressive_reveal: false,
+    teaching_flow_notes: "",
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+export function duplicateCEQ(source: CEQ): CEQ {
+  const now = new Date().toISOString();
+  return {
+    ...source,
+    id: `ceq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title: source.title ? `${source.title} (copy)` : "(copy)",
+    status: "drafted",
     created_at: now,
     updated_at: now,
   };
