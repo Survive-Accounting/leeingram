@@ -169,95 +169,19 @@ export default function CeqChapter() {
                         {mode === "mark_core" ? "No source problems in this group." : "No core-marked problems in this group yet."}
                       </div>
                     ) : (
-                      rows.map((a) => {
-                        const isCore = coreSet.has(a.id);
-                        const list = ceqsByAsset.get(a.id) ?? [];
-                        const hasShot = !!a.solution_screenshot_url;
-                        return (
-                          <div
-                            key={a.id}
-                            className={cn(
-                              "flex items-start gap-2 px-4 py-3",
-                              isCore && list.length === 0 && mode === "build_ceqs" && "bg-amber-500/5",
-                            )}
-                          >
-                            {!isStudent && (
-                              <button
-                                onClick={() => handleToggle(a.id)}
-                                className="mt-0.5 shrink-0 rounded p-1 hover:bg-accent"
-                                title={isCore ? "Unmark as core" : "Mark as core"}
-                              >
-                                <Star className={cn("h-4 w-4", isCore ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} />
-                              </button>
-                            )}
-
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <button
-                                  onClick={() => hasShot && setScreenshot(a)}
-                                  disabled={!hasShot}
-                                  className={cn(
-                                    "mt-0.5 shrink-0 rounded p-1 transition",
-                                    hasShot ? "text-primary hover:bg-accent" : "cursor-not-allowed text-muted-foreground/40",
-                                  )}
-                                  aria-label="View textbook screenshot"
-                                >
-                                  <ImageIcon className="h-4 w-4" />
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {hasShot ? "View textbook screenshot" : "No screenshot uploaded"}
-                              </TooltipContent>
-                            </Tooltip>
-
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <button
-                                  onClick={() => setPreview(a)}
-                                  className="mt-0.5 shrink-0 rounded p-1 text-primary transition hover:bg-accent"
-                                  aria-label="Preview in helper console"
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent>Preview in helper console</TooltipContent>
-                            </Tooltip>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-sm font-medium">{a.source_number || a.asset_name}</span>
-                                {a.problem_title && (
-                                  <span
-                                    className="truncate text-xs text-muted-foreground"
-                                    title={a.problem_title}
-                                  >
-                                    · {a.problem_title}
-                                  </span>
-                                )}
-                                {list.length > 0 && (
-                                  <Badge variant="outline" className="text-[10px]">
-                                    {list.length} CEQ{list.length === 1 ? "" : "s"}
-                                  </Badge>
-                                )}
-                                {list.slice(0, 2).map((c) => (
-                                  <Badge key={c.id} variant="outline" className="text-[10px]">
-                                    {STATUS_LABEL[c.status]}
-                                  </Badge>
-                                ))}
-                              </div>
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-1">
-                              {!isStudent && mode === "build_ceqs" && (
-                                <Link to={ceqAssetUrl(course, chapter, a)}>
-                                  <Button size="sm">
-                                    <Plus className="h-3.5 w-3.5" />
-                                    {list.length === 0 ? "Create CEQ" : "Open"}
-                                  </Button>
-                                </Link>
-                              )}
-                            </div>
-                          </div>
+                      rows.map((a) => (
+                        <AssetRow
+                          key={a.id}
+                          asset={a}
+                          isCore={coreSet.has(a.id)}
+                          ceqs={ceqsByAsset.get(a.id) ?? []}
+                          mode={mode}
+                          isStudent={isStudent}
+                          onToggleCore={() => handleToggle(a.id)}
+                          onOpenScreenshot={() => setScreenshot(a)}
+                          ceqHref={ceqAssetUrl(course, chapter, a)}
+                        />
+                      ))
                         );
                       })
                     )}
