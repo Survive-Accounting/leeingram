@@ -160,6 +160,7 @@ const CeqDashboard = lazy(() => import("./pages/ceq/CeqDashboard"));
 const CeqChapter = lazy(() => import("./pages/ceq/CeqChapter"));
 const CeqCreate = lazy(() => import("./pages/ceq/CeqCreate"));
 const CeqTutor = lazy(() => import("./pages/ceq/CeqTutor"));
+import { CeqChapterRedirect, CeqCreateRedirect } from "./ceq/LegacyRedirects";
 
 // ── Suspense fallback ────────────────────────────────────────────────
 const PageLoader = () => (
@@ -355,9 +356,13 @@ const AppRoutes = () => {
         <Route path="/asset-stats" element={<ProtectedRoute><AssetStatsDashboard /></ProtectedRoute>} />
         <Route path="/beta-spring2026" element={<ProtectedRoute><BetaSpring2026Dashboard /></ProtectedRoute>} />
         <Route path="/ceq" element={<ProtectedRoute><CeqDashboard /></ProtectedRoute>} />
-        <Route path="/ceq/course/:courseId/chapter/:chapterId" element={<ProtectedRoute><CeqChapter /></ProtectedRoute>} />
-        <Route path="/ceq/create/:teachingAssetId" element={<ProtectedRoute><CeqCreate /></ProtectedRoute>} />
+        {/* Pretty slug routes */}
+        <Route path="/ceq/:courseSlug/:chapterSlug" element={<ProtectedRoute><CeqChapter /></ProtectedRoute>} />
+        <Route path="/ceq/:courseSlug/:chapterSlug/p/:assetSlug" element={<ProtectedRoute><CeqCreate /></ProtectedRoute>} />
         <Route path="/ceq/tutor/:ceqId" element={<ProtectedRoute><CeqTutor /></ProtectedRoute>} />
+        {/* Legacy UUID routes — redirect to slug URLs */}
+        <Route path="/ceq/course/:courseId/chapter/:chapterId" element={<ProtectedRoute><CeqChapterRedirect /></ProtectedRoute>} />
+        <Route path="/ceq/create/:teachingAssetId" element={<ProtectedRoute><CeqCreateRedirect /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
