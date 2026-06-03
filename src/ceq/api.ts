@@ -23,7 +23,7 @@ export async function fetchChapters(): Promise<Chapter[]> {
 export async function fetchChapterAssets(chapterId: string): Promise<TeachingAssetLite[]> {
   const { data, error } = await supabase
     .from("teaching_assets")
-    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block, solution_screenshot_url, problem_title")
+    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block, solution_screenshot_url, problem_title, instruction_list, instruction_1, instruction_2, instruction_3, instruction_4, instruction_5")
     .eq("chapter_id", chapterId);
   if (error) throw error;
   const rows = (data ?? []) as TeachingAssetLite[];
@@ -33,7 +33,7 @@ export async function fetchChapterAssets(chapterId: string): Promise<TeachingAss
 export async function fetchAsset(id: string): Promise<TeachingAssetLite | null> {
   const { data, error } = await supabase
     .from("teaching_assets")
-    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block, solution_screenshot_url, problem_title")
+    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block, solution_screenshot_url, problem_title, instruction_list, instruction_1, instruction_2, instruction_3, instruction_4, instruction_5")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
