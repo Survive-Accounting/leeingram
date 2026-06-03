@@ -32,7 +32,8 @@ Deno.serve(async (req) => {
     if (!apiKey) throw new Error("OPENAI_API_KEY not configured");
 
     const body = (await req.json()) as Body;
-    const { teachingAssetId, ceqType, difficulty, draftInstruction, title, includeBlocks } = body;
+    const { teachingAssetId, ceqType, difficulty, draftInstruction, title, includeBlocks, focusParts } = body;
+    const hasFocus = Array.isArray(focusParts) && focusParts.length > 0;
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
