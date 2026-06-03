@@ -182,6 +182,7 @@ export async function generateCEQDraft(input: {
   draftInstruction: string;
   title?: string;
   includeBlocks: Record<string, boolean>;
+  focusParts?: { index: number; label: string; text: string }[];
 }): Promise<Partial<CEQ>> {
   const { data, error } = await supabase.functions.invoke("ceq-generate", { body: input });
   if (error) throw error;
