@@ -63,6 +63,52 @@ export async function setCoreFlag(teachingAssetId: string, isCore: boolean) {
   if (error) throw error;
 }
 
+// ---------- Part-level focus (within a core asset) ----------
+
+export interface PartFocusRow {
+  teaching_asset_id: string;
+  part_index: number;
+  part_label: string;
+}
+
+export async function fetchPartFocus(chapterId?: string): Promise<PartFocusRow[]> {
+  let q = supabase
+    .from("teaching_asset_ceq_part_focus")
+    .select("teaching_asset_id, part_index, part_label, teaching_assets!inner(chapter_id)");
+  if (chapterId) q = q.eq("teaching_assets.chapter_id", chapterId);
+  const { data, error } = await q;
+  if (error) throw error;
+  return ((data ?? []) as any[]).map((r) => ({
+    teaching_asset_id: r.teaching_asset_id,
+    part_index: r.part_index,
+    part_label: r.part_label,
+  }));
+}
+
+export async function togglePartFocus(
+  teachingAssetId: string,
+  partIndex: number,
+  partLabel: string,
+  on: boolean,
+) {
+  if (!on) {
+    const { error } = await supabase
+      .from("teaching_asset_ceq_part_focus")
+      .delete()
+      .eq("teaching_asset_id", teachingAssetId)
+      .eq("part_index", partIndex);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase
+    .from("teaching_asset_ceq_part_focus")
+    .upsert(
+      { teaching_asset_id: teachingAssetId, part_index: partIndex, part_label: partLabel },
+      { onConflict: "teaching_asset_id,part_index" },
+    );
+  if (error) throw error;
+}
+
 export async function fetchCEQs(filters?: { teachingAssetId?: string; chapterId?: string }): Promise<CEQ[]> {
   let q = supabase.from("ceqs").select("*").order("updated_at", { ascending: false });
   if (filters?.teachingAssetId) q = q.eq("teaching_asset_id", filters.teachingAssetId);
