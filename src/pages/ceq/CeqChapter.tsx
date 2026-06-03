@@ -357,9 +357,9 @@ function AssetRow({
 
       {/* Slimmed inline preview */}
       <div className="mt-2 ml-8 space-y-2 text-sm">
-        {a.survive_problem_text && (
+        {problemTextDisplay && (
           <p className="whitespace-pre-wrap leading-relaxed text-foreground/90">
-            {a.survive_problem_text}
+            {problemTextDisplay}
           </p>
         )}
 
