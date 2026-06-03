@@ -34,6 +34,7 @@ export default function CeqChapter() {
 
   const [mode, setMode] = useState<Mode>("mark_core");
   const [screenshot, setScreenshot] = useState<TeachingAssetLite | null>(null);
+  const [preview, setPreview] = useState<TeachingAssetLite | null>(null);
 
   // Per-chapter persisted collapse state
   const storageKey = chapter ? `ceq-chapter-open:${chapter.id}` : "";
