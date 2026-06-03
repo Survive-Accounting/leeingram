@@ -22,7 +22,12 @@ export function getInstructions(a: TeachingAssetLite): string[] {
     .filter(Boolean);
   if (fromFields.length > 0) return fromFields;
 
-  return extractPartsFromText(a.survive_problem_text ?? "");
+  const fromText = extractPartsFromText(a.survive_problem_text ?? "");
+  if (fromText.length > 0) return fromText;
+
+  // Fallback: surface at least one starrable instruction so the row isn't blank.
+  const title = (a.problem_title ?? "").trim();
+  return [title || "Full problem"];
 }
 
 /**
