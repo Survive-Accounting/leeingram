@@ -269,6 +269,7 @@ function AssetRow({
   const [showExplain, setShowExplain] = useState(false);
   const hasShot = !!a.solution_screenshot_url;
   const instructions = useMemo(() => getInstructions(a), [a]);
+  const problemTextDisplay = useMemo(() => getProblemTextForDisplay(a), [a]);
   const hasExplanation = !!(a.survive_solution_text && a.survive_solution_text.trim());
   const canFocusParts = !isStudent && isCore && instructions.length > 0;
   const focusedLabels = useMemo(
