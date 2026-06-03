@@ -79,6 +79,7 @@ export interface TeachingAssetLite {
   survive_problem_text: string;
   survive_solution_text: string;
   journal_entry_block: string | null;
+  solution_screenshot_url?: string | null;
 }
 
 export const CEQ_TYPE_LABEL: Record<CEQType, string> = {

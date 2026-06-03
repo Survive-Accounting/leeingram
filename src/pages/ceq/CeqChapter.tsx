@@ -1,37 +1,61 @@
-import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Star, Plus, Loader2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Star, Plus, Loader2, Image as ImageIcon, ChevronRight } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
+import { useCoreFlags, useToggleCore, useAllCEQs } from "@/ceq/store";
+import { useCeqResolve } from "@/ceq/useCeqResolve";
+import { ceqAssetUrl } from "@/ceq/slugs";
 import {
-  useChapters,
-  useCourses,
-  useChapterAssets,
-  useCoreFlags,
-  useToggleCore,
-  useAllCEQs,
-} from "@/ceq/store";
-import { classifySource, SOURCE_GROUP_LABEL, STATUS_LABEL, type SourceGroup, type TeachingAssetLite } from "@/ceq/types";
+  classifySource,
+  SOURCE_GROUP_LABEL,
+  STATUS_LABEL,
+  type SourceGroup,
+  type TeachingAssetLite,
+} from "@/ceq/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 type Mode = "mark_core" | "build_ceqs";
 
 export default function CeqChapter() {
-  const { courseId, chapterId } = useParams();
-  const { data: courses = [] } = useCourses();
-  const { data: chapters = [] } = useChapters();
-  const { data: assets = [], isLoading } = useChapterAssets(chapterId);
-  const { data: coreSet = new Set<string>() } = useCoreFlags(chapterId);
+  const { courseSlug, chapterSlug } = useParams();
+  const [searchParams] = useSearchParams();
+  const isStudent = searchParams.get("view") === "student";
+
+  const { course, chapter, assets, isLoading } = useCeqResolve({ courseSlug, chapterSlug });
+  const { data: coreSet = new Set<string>() } = useCoreFlags(chapter?.id);
   const { data: allCeqs = [] } = useAllCEQs();
   const toggleCore = useToggleCore();
 
   const [mode, setMode] = useState<Mode>("mark_core");
+  const [screenshot, setScreenshot] = useState<TeachingAssetLite | null>(null);
 
-  const chapter = chapters.find((c) => c.id === chapterId);
-  const course = courses.find((c) => c.id === courseId);
+  // Per-chapter persisted collapse state
+  const storageKey = chapter ? `ceq-chapter-open:${chapter.id}` : "";
+  const [openGroups, setOpenGroups] = useState<Record<SourceGroup, boolean>>({
+    brief_exercise: true,
+    exercise: false,
+    problem: false,
+  });
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) setOpenGroups((p) => ({ ...p, ...JSON.parse(raw) }));
+    } catch {}
+  }, [storageKey]);
+  const toggleGroup = (g: SourceGroup) => {
+    setOpenGroups((prev) => {
+      const next = { ...prev, [g]: !prev[g] };
+      try { if (storageKey) localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   const ceqsByAsset = useMemo(() => {
     const m = new Map<string, typeof allCeqs>();
@@ -48,10 +72,20 @@ export default function CeqChapter() {
     return g;
   }, [assets]);
 
-  if (!chapter || !course) {
+  if (isLoading) {
     return (
       <CeqLayout>
-        <p className="text-sm text-muted-foreground">Loading chapter…</p>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading chapter…
+        </div>
+      </CeqLayout>
+    );
+  }
+  if (!course || !chapter) {
+    return (
+      <CeqLayout>
+        <p className="text-sm text-muted-foreground">Chapter not found.</p>
+        <Link to="/ceq" className="text-xs text-primary hover:underline">← Back to dashboard</Link>
       </CeqLayout>
     );
   }
@@ -80,92 +114,159 @@ export default function CeqChapter() {
         <h1 className="mt-1 text-2xl font-bold">Ch {chapter.chapter_number} · {chapter.chapter_name}</h1>
         <p className="text-sm text-muted-foreground">
           {course.course_name} · {assets.length} source problems · {coreCount} core · {ceqCount} CEQs
+          {isStudent && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase tracking-wide">Student view</span>}
         </p>
       </div>
 
-      {/* Mode tabs */}
-      <div className="mb-5 inline-flex rounded-md border border-border p-0.5">
-        {(["mark_core", "build_ceqs"] as Mode[]).map((m) => (
-          <button
-            key={m}
-            onClick={() => setMode(m)}
-            className={cn(
-              "rounded px-3 py-1.5 text-xs font-medium transition",
-              mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {m === "mark_core" ? "1. Mark Core" : "2. Build CEQs"}
-          </button>
-        ))}
-      </div>
-
-      {isLoading && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading source problems…
+      {/* Mode tabs (admin only) */}
+      {!isStudent && (
+        <div className="mb-5 inline-flex rounded-md border border-border p-0.5">
+          {(["mark_core", "build_ceqs"] as Mode[]).map((m) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={cn(
+                "rounded px-3 py-1.5 text-xs font-medium transition",
+                mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {m === "mark_core" ? "1. Mark Core" : "2. Build CEQs"}
+            </button>
+          ))}
         </div>
       )}
 
-      <div className="space-y-6">
-        {groups.map((group) => {
-          const rows = visibleAssetsFor(group);
-          return (
-            <section key={group}>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {SOURCE_GROUP_LABEL[group]} <span className="text-muted-foreground/60">· {rows.length}</span>
-              </h2>
-              {rows.length === 0 ? (
-                <Card className="px-4 py-6 text-center text-xs text-muted-foreground">
-                  {mode === "mark_core" ? "No source problems in this group." : "No core-marked problems in this group yet."}
-                </Card>
-              ) : (
-                <Card className="divide-y divide-border">
-                  {rows.map((a) => {
-                    const isCore = coreSet.has(a.id);
-                    const list = ceqsByAsset.get(a.id) ?? [];
-                    return (
-                      <div key={a.id} className={cn("flex items-start gap-3 px-4 py-3", isCore && list.length === 0 && mode === "build_ceqs" && "bg-amber-500/5")}>
-                        <button
-                          onClick={() => handleToggle(a.id)}
-                          className="mt-0.5 shrink-0 rounded p-1 hover:bg-accent"
-                          title={isCore ? "Unmark as core" : "Mark as core"}
-                        >
-                          <Star className={cn("h-4 w-4", isCore ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} />
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-sm font-medium">{a.source_number || a.asset_name}</span>
-                            {list.length > 0 && (
-                              <Badge variant="outline" className="text-[10px]">
-                                {list.length} CEQ{list.length === 1 ? "" : "s"}
-                              </Badge>
-                            )}
-                            {list.slice(0, 2).map((c) => (
-                              <Badge key={c.id} variant="outline" className="text-[10px]">
-                                {STATUS_LABEL[c.status]}
-                              </Badge>
-                            ))}
-                          </div>
-                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{a.survive_problem_text}</p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          {mode === "build_ceqs" && (
-                            <Link to={`/ceq/create/${a.id}`}>
-                              <Button size="sm">
-                                <Plus className="h-3.5 w-3.5" />
-                                {list.length === 0 ? "Create CEQ" : "Open"}
-                              </Button>
-                            </Link>
-                          )}
-                        </div>
+      <TooltipProvider delayDuration={200}>
+        <div className="space-y-3">
+          {groups.map((group) => {
+            const rows = visibleAssetsFor(group);
+            const groupCore = grouped[group].filter((a) => coreSet.has(a.id)).length;
+            const isOpen = !!openGroups[group];
+            return (
+              <Card key={group} className="overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group)}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-accent/40"
+                >
+                  <div className="flex items-center gap-2">
+                    <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
+                    <span className="text-sm font-semibold">{SOURCE_GROUP_LABEL[group]}</span>
+                    <span className="text-xs text-muted-foreground">· {rows.length}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      {groupCore} core
+                    </Badge>
+                  </div>
+                </button>
+
+                {isOpen && (
+                  <div className="divide-y divide-border border-t border-border">
+                    {rows.length === 0 ? (
+                      <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+                        {mode === "mark_core" ? "No source problems in this group." : "No core-marked problems in this group yet."}
                       </div>
-                    );
-                  })}
-                </Card>
-              )}
-            </section>
-          );
-        })}
-      </div>
+                    ) : (
+                      rows.map((a) => {
+                        const isCore = coreSet.has(a.id);
+                        const list = ceqsByAsset.get(a.id) ?? [];
+                        const hasShot = !!a.solution_screenshot_url;
+                        return (
+                          <div
+                            key={a.id}
+                            className={cn(
+                              "flex items-start gap-2 px-4 py-3",
+                              isCore && list.length === 0 && mode === "build_ceqs" && "bg-amber-500/5",
+                            )}
+                          >
+                            {!isStudent && (
+                              <button
+                                onClick={() => handleToggle(a.id)}
+                                className="mt-0.5 shrink-0 rounded p-1 hover:bg-accent"
+                                title={isCore ? "Unmark as core" : "Mark as core"}
+                              >
+                                <Star className={cn("h-4 w-4", isCore ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} />
+                              </button>
+                            )}
+
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  onClick={() => hasShot && setScreenshot(a)}
+                                  disabled={!hasShot}
+                                  className={cn(
+                                    "mt-0.5 shrink-0 rounded p-1 transition",
+                                    hasShot ? "text-primary hover:bg-accent" : "cursor-not-allowed text-muted-foreground/40",
+                                  )}
+                                  aria-label="View textbook screenshot"
+                                >
+                                  <ImageIcon className="h-4 w-4" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {hasShot ? "View textbook screenshot" : "No screenshot uploaded"}
+                              </TooltipContent>
+                            </Tooltip>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-sm font-medium">{a.source_number || a.asset_name}</span>
+                                {list.length > 0 && (
+                                  <Badge variant="outline" className="text-[10px]">
+                                    {list.length} CEQ{list.length === 1 ? "" : "s"}
+                                  </Badge>
+                                )}
+                                {list.slice(0, 2).map((c) => (
+                                  <Badge key={c.id} variant="outline" className="text-[10px]">
+                                    {STATUS_LABEL[c.status]}
+                                  </Badge>
+                                ))}
+                              </div>
+                              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{a.survive_problem_text}</p>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-1">
+                              {!isStudent && mode === "build_ceqs" && (
+                                <Link to={ceqAssetUrl(course, chapter, a)}>
+                                  <Button size="sm">
+                                    <Plus className="h-3.5 w-3.5" />
+                                    {list.length === 0 ? "Create CEQ" : "Open"}
+                                  </Button>
+                                </Link>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      </TooltipProvider>
+
+      {/* Screenshot modal */}
+      <Dialog open={!!screenshot} onOpenChange={(o) => !o && setScreenshot(null)}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle className="font-mono">
+              {screenshot?.source_number || screenshot?.asset_name} · Textbook screenshot
+            </DialogTitle>
+          </DialogHeader>
+          {screenshot?.solution_screenshot_url ? (
+            <img
+              src={screenshot.solution_screenshot_url}
+              alt={`Textbook screenshot for ${screenshot.source_number ?? ""}`}
+              className="mx-auto max-h-[75vh] w-auto rounded border border-border"
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">No screenshot available.</p>
+          )}
+        </DialogContent>
+      </Dialog>
     </CeqLayout>
   );
 }

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { CEQ, Chapter, Course, TeachingAssetLite } from "./types";
+import { compareSourceNumber } from "./slugs";
 
 export async function fetchCourses(): Promise<Course[]> {
   const { data, error } = await supabase
@@ -22,17 +23,17 @@ export async function fetchChapters(): Promise<Chapter[]> {
 export async function fetchChapterAssets(chapterId: string): Promise<TeachingAssetLite[]> {
   const { data, error } = await supabase
     .from("teaching_assets")
-    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block")
-    .eq("chapter_id", chapterId)
-    .order("source_number", { ascending: true, nullsFirst: false });
+    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block, solution_screenshot_url")
+    .eq("chapter_id", chapterId);
   if (error) throw error;
-  return (data ?? []) as TeachingAssetLite[];
+  const rows = (data ?? []) as TeachingAssetLite[];
+  return rows.sort((a, b) => compareSourceNumber(a.source_number, b.source_number));
 }
 
 export async function fetchAsset(id: string): Promise<TeachingAssetLite | null> {
   const { data, error } = await supabase
     .from("teaching_assets")
-    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block")
+    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block, solution_screenshot_url")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
