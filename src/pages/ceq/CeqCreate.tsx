@@ -78,15 +78,20 @@ export default function CeqCreate() {
   const [draft, setDraft] = useState<Draft>(BLANK_DRAFT(teachingAssetId ?? ""));
   const [generating, setGenerating] = useState(false);
 
-  // Load active ceq into draft
+  // Load active ceq into draft; for new drafts, prefill with focus parts when present
   useEffect(() => {
     if (activeId) {
       const found = existing.find((c) => c.id === activeId);
       if (found) setDraft(found);
     } else if (teachingAssetId) {
-      setDraft(BLANK_DRAFT(teachingAssetId));
+      const blank = BLANK_DRAFT(teachingAssetId);
+      if (focusParts.length > 0 && !blank.draft_instruction) {
+        blank.draft_instruction =
+          "Focus on:\n" + focusParts.map((p) => `${p.label} ${p.text}`).join("\n");
+      }
+      setDraft(blank);
     }
-  }, [activeId, existing, teachingAssetId]);
+  }, [activeId, existing, teachingAssetId, focusParts]);
 
   if (resolveLoading) {
     return <CeqLayout><div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading source problem…</div></CeqLayout>;
