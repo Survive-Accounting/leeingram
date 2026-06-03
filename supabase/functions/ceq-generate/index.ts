@@ -1,4 +1,4 @@
-// CEQ Generation — calls Anthropic directly (per project rules)
+// CEQ Generation — uses OpenAI (ChatGPT) only. Do NOT call Anthropic.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -27,8 +27,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-    if (!apiKey) throw new Error("ANTHROPIC_API_KEY not configured");
+    const apiKey = Deno.env.get("OPENAI_API_KEY");
+    if (!apiKey) throw new Error("OPENAI_API_KEY not configured");
 
     const body = (await req.json()) as Body;
     const { teachingAssetId, ceqType, difficulty, draftInstruction, title, includeBlocks } = body;
@@ -96,38 +96,45 @@ Return JSON with EXACTLY these keys (use "" for fields you don't fill, [] for mc
   "student_explanation": ${includeBlocks.student_explanation ? '"plain-English version a struggling student would get"' : '""'}
 }`;
 
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-20250514",
-        max_tokens: 4000,
-        system: systemPrompt,
-        messages: [{ role: "user", content: userPrompt }],
-      }),
-    });
+    const callOpenAI = async (model: string) =>
+      fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+          response_format: { type: "json_object" },
+        }),
+      });
+
+    let resp = await callOpenAI("gpt-5.5");
+    if (resp.status === 404 || resp.status === 400) {
+      // Fallback if gpt-5.5 isn't available on this account yet
+      resp = await callOpenAI("gpt-5");
+    }
 
     if (!resp.ok) {
       const t = await resp.text();
-      console.error("Anthropic error", resp.status, t);
-      return new Response(JSON.stringify({ error: `Anthropic ${resp.status}: ${t}` }), {
+      console.error("OpenAI error", resp.status, t);
+      return new Response(JSON.stringify({ error: `OpenAI ${resp.status}: ${t}` }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     const data = await resp.json();
-    const text: string = data.content?.[0]?.text ?? "";
-    // Strip any accidental fences
+    const text: string = data.choices?.[0]?.message?.content ?? "";
     const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
     let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(cleaned);
-    } catch (e) {
+    } catch {
       console.error("Parse failed", cleaned.slice(0, 500));
       throw new Error("AI returned non-JSON output");
     }
