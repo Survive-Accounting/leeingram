@@ -54,6 +54,20 @@ export default function CeqCreate() {
   const { course, chapter, asset, isLoading: resolveLoading } = useCeqResolve({ courseSlug, chapterSlug, assetSlug });
   const teachingAssetId = asset?.id;
   const { data: existing = [] } = useCEQsForAsset(teachingAssetId);
+  const { data: allFocus = [] } = usePartFocus(chapter?.id);
+
+  // Build focus parts for this asset by mapping focused indexes onto the parsed instruction list
+  const focusParts = useMemo(() => {
+    if (!asset) return [] as { index: number; label: string; text: string }[];
+    const focused = new Set(
+      allFocus.filter((f) => f.teaching_asset_id === asset.id).map((f) => f.part_index),
+    );
+    if (focused.size === 0) return [];
+    const instructions = getInstructions(asset as any);
+    return instructions
+      .map((text, index) => ({ index, label: partLabel(text, index), text }))
+      .filter((p) => focused.has(p.index));
+  }, [asset, allFocus]);
 
   const createMut = useCreateCEQ();
   const saveMut = useSaveCEQ();
