@@ -182,8 +182,6 @@ export default function CeqChapter() {
                           ceqHref={ceqAssetUrl(course, chapter, a)}
                         />
                       ))
-                        );
-                      })
                     )}
                   </div>
                 )}
