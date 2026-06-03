@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Star, Plus, Loader2, Image as ImageIcon, ChevronRight } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
-import { useCoreFlags, useToggleCore, useAllCEQs } from "@/ceq/store";
+import {
+  useCoreFlags,
+  useToggleCore,
+  useAllCEQs,
+  usePartFocus,
+  useTogglePartFocus,
+} from "@/ceq/store";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqAssetUrl } from "@/ceq/slugs";
 import {
@@ -12,6 +18,7 @@ import {
   type SourceGroup,
   type TeachingAssetLite,
 } from "@/ceq/types";
+import { getInstructions, partLabel } from "@/ceq/instructions";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
