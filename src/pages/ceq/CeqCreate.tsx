@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Loader2, Sparkles, Save, Copy, Trash2, Play } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
-import { useAsset, useCEQsForAsset, useChapters, useCourses, useCreateCEQ, useDeleteCEQ, useDuplicateCEQ, useSaveCEQ } from "@/ceq/store";
+import { useCEQsForAsset, useCreateCEQ, useDeleteCEQ, useDuplicateCEQ, useSaveCEQ } from "@/ceq/store";
+import { useCeqResolve } from "@/ceq/useCeqResolve";
+import { ceqChapterUrl } from "@/ceq/slugs";
 import { generateCEQDraft } from "@/ceq/api";
 import { CEQ_TYPE_LABEL, DIFFICULTY_LABEL, STATUS_LABEL, type CEQ, type CEQDifficulty, type CEQStatus, type CEQType } from "@/ceq/types";
 import { Card } from "@/components/ui/card";
@@ -61,9 +63,6 @@ export default function CeqCreate() {
   const [draft, setDraft] = useState<Draft>(BLANK_DRAFT(teachingAssetId ?? ""));
   const [generating, setGenerating] = useState(false);
 
-  const chapter = useMemo(() => chapters.find((c) => c.id === asset?.chapter_id), [chapters, asset]);
-  const course = useMemo(() => courses.find((c) => c.id === chapter?.course_id), [courses, chapter]);
-
   // Load active ceq into draft
   useEffect(() => {
     if (activeId) {
@@ -74,7 +73,7 @@ export default function CeqCreate() {
     }
   }, [activeId, existing, teachingAssetId]);
 
-  if (assetLoading) {
+  if (resolveLoading) {
     return <CeqLayout><div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading source problem…</div></CeqLayout>;
   }
   if (!asset) {
