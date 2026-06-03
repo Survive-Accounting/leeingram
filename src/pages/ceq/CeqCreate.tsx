@@ -45,12 +45,11 @@ const BLANK_DRAFT = (assetId: string): Draft => ({
 });
 
 export default function CeqCreate() {
-  const { teachingAssetId } = useParams();
+  const { courseSlug, chapterSlug, assetSlug } = useParams();
   const navigate = useNavigate();
 
-  const { data: asset, isLoading: assetLoading } = useAsset(teachingAssetId);
-  const { data: chapters = [] } = useChapters();
-  const { data: courses = [] } = useCourses();
+  const { course, chapter, asset, isLoading: resolveLoading } = useCeqResolve({ courseSlug, chapterSlug, assetSlug });
+  const teachingAssetId = asset?.id;
   const { data: existing = [] } = useCEQsForAsset(teachingAssetId);
 
   const createMut = useCreateCEQ();
