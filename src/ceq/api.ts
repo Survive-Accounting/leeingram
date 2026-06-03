@@ -93,7 +93,7 @@ export async function fetchCEQ(id: string): Promise<CEQ | null> {
 export async function createCEQ(teachingAssetId: string, partial?: Partial<CEQ>): Promise<CEQ> {
   const { data, error } = await supabase
     .from("ceqs")
-    .insert({ teaching_asset_id: teachingAssetId, ...(partial ?? {}) })
+    .insert({ teaching_asset_id: teachingAssetId, ...(partial ?? {}) } as any)
     .select("*")
     .single();
   if (error) throw error;
