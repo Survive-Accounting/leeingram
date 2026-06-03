@@ -78,6 +78,8 @@ export const SOURCE_PROBLEMS: SourceProblem[] = CHAPTERS.flatMap((ch) =>
 );
 
 // Seed a couple CEQs so dashboard isn't empty
+import { emptyThinking } from "./types";
+
 export const SEED_CEQS: CEQ[] = [
   {
     id: "ceq-seed-1",
@@ -89,14 +91,20 @@ export const SEED_CEQS: CEQ[] = [
     student_prompt: "What journal entry do you record when stock is issued above par?",
     answer: "Dr Cash 15,000 / Cr Common Stock 1,000 / Cr APIC 14,000",
     explanation: "Cash received goes in at the issue price; par value hits Common Stock; the excess lands in Additional Paid-In Capital.",
+    mc_choices: [],
+    formula_block: "",
+    je_block: "",
+    t_account_block: "",
     teaching_script: "Walk through par vs. issue price, then show the three-line entry.",
     common_mistake: "Students dump the whole $15 into Common Stock instead of splitting out APIC.",
     student_explanation: "Par is just a legal label. The real cash split goes par → Common Stock, extra → APIC.",
     admin_notes: "",
+    thinking: emptyThinking(),
     include_formula: false,
     include_je: true,
     include_t_accounts: false,
     progressive_reveal: true,
+    teaching_flow_notes: "",
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   },
