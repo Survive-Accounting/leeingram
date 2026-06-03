@@ -231,11 +231,17 @@ export default function CeqChapter() {
                               View CEQs
                             </Button>
                           )}
-                          {list.some((c) => c.status === "ready_to_tutor" || c.status === "ready_to_film" || c.status === "published") && (
-                            <Link to={`/ceq/tutor/${list.find((c) => c.status === "ready_to_tutor") ?? list[0] && (list.find((c) => c.status === "ready_to_tutor") ?? list[0]).id}`}>
-                              <Button size="sm" variant="ghost">Tutor</Button>
-                            </Link>
-                          )}
+                          {(() => {
+                            const tutorCeq = list.find((c) => c.status === "ready_to_tutor")
+                              ?? list.find((c) => c.status === "ready_to_film")
+                              ?? list.find((c) => c.status === "published");
+                            if (!tutorCeq) return null;
+                            return (
+                              <Link to={`/ceq/tutor/${tutorCeq.id}`}>
+                                <Button size="sm" variant="ghost">Tutor</Button>
+                              </Link>
+                            );
+                          })()}
                           <Link to={`/ceq/create/${p.id}`}>
                             <Button size="sm">
                               <Plus className="h-3.5 w-3.5" />
