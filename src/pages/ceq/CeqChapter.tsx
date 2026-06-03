@@ -37,10 +37,22 @@ export default function CeqChapter() {
   const { course, chapter, assets, isLoading } = useCeqResolve({ courseSlug, chapterSlug });
   const { data: coreSet = new Set<string>() } = useCoreFlags(chapter?.id);
   const { data: allCeqs = [] } = useAllCEQs();
+  const { data: partFocusRows = [] } = usePartFocus(chapter?.id);
   const toggleCore = useToggleCore();
+  const togglePartFocus = useTogglePartFocus();
 
   const [mode, setMode] = useState<Mode>("mark_core");
   const [screenshot, setScreenshot] = useState<TeachingAssetLite | null>(null);
+
+  // Map assetId -> Set<partIndex> of focused parts
+  const focusByAsset = useMemo(() => {
+    const m = new Map<string, Set<number>>();
+    partFocusRows.forEach((r) => {
+      if (!m.has(r.teaching_asset_id)) m.set(r.teaching_asset_id, new Set());
+      m.get(r.teaching_asset_id)!.add(r.part_index);
+    });
+    return m;
+  }, [partFocusRows]);
 
   // Per-chapter persisted collapse state
   const storageKey = chapter ? `ceq-chapter-open:${chapter.id}` : "";
