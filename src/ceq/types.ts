@@ -81,6 +81,12 @@ export interface TeachingAssetLite {
   survive_solution_text: string;
   journal_entry_block: string | null;
   solution_screenshot_url?: string | null;
+  instruction_list?: string[] | null;
+  instruction_1?: string | null;
+  instruction_2?: string | null;
+  instruction_3?: string | null;
+  instruction_4?: string | null;
+  instruction_5?: string | null;
 }
 
 export const CEQ_TYPE_LABEL: Record<CEQType, string> = {
