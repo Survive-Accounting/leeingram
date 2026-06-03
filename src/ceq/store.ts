@@ -94,9 +94,51 @@ export function duplicateCEQ(source: CEQ): CEQ {
   return {
     ...source,
     id: `ceq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    title: source.title ? `${source.title} (copy)` : "(copy)",
+    title: source.title ? `Copy of ${source.title}` : "Copy of (untitled)",
     status: "drafted",
     created_at: now,
     updated_at: now,
   };
 }
+
+/* ---------- Core Asset toggle (per source problem) ---------- */
+
+const CORE_KEY = "ceq-core-assets-v1";
+const coreListeners = new Set<() => void>();
+let coreCache: Record<string, boolean> | null = null;
+
+function readCore(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(CORE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+function writeCore(map: Record<string, boolean>) {
+  localStorage.setItem(CORE_KEY, JSON.stringify(map));
+  coreCache = null;
+  coreListeners.forEach((l) => l());
+}
+function getCoreSnapshot(): Record<string, boolean> {
+  if (!coreCache) coreCache = readCore();
+  return coreCache;
+}
+
+export function useCoreAssets(): Record<string, boolean> {
+  return useSyncExternalStore(
+    (cb) => {
+      coreListeners.add(cb);
+      return () => coreListeners.delete(cb);
+    },
+    getCoreSnapshot,
+    () => ({}),
+  );
+}
+
+export function toggleCoreAsset(sourceProblemId: string, seedDefault = false) {
+  const map = readCore();
+  const current = map[sourceProblemId] ?? seedDefault;
+  map[sourceProblemId] = !current;
+  writeCore(map);
+}
+
