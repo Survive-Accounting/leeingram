@@ -148,7 +148,7 @@ export default function CeqCreate() {
     <CeqLayout>
       <div className="mb-4">
         {chapter && course ? (
-          <Link to={`/ceq/course/${course.id}/chapter/${chapter.id}`} className="text-xs text-muted-foreground hover:text-foreground">
+          <Link to={ceqChapterUrl(course, chapter)} className="text-xs text-muted-foreground hover:text-foreground">
             ← Ch {chapter.chapter_number} · {chapter.chapter_name}
           </Link>
         ) : (

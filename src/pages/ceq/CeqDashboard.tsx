@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import { useAllCEQs, useChapters, useCourses } from "@/ceq/store";
 import { STATUS_LABEL } from "@/ceq/types";
+import { ceqChapterUrl, COURSE_SLUG_BY_ID } from "@/ceq/slugs";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
@@ -59,7 +60,7 @@ export default function CeqDashboard() {
                 {courseChapters.map((ch) => (
                   <Link
                     key={ch.id}
-                    to={`/ceq/course/${course.id}/chapter/${ch.id}`}
+                    to={ceqChapterUrl(course, ch)}
                     className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm hover:bg-accent/40"
                   >
                     <span className="truncate">
