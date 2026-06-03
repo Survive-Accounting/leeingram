@@ -17,7 +17,7 @@ const ALWAYS_ALLOWED = [
   "/travel", "/chart-of-accounts", "/style-guide", "/ideas", "/pipeline",
   "/template-manager", "/export-sets", "/tutoring", "/filming", "/va-home",
   "/solutions-upload", "/screenshot-capture", "/batch-run", "/bulk-fix-tool",
-  "/study-tools", ...PUBLIC_PREFIXES,
+  "/study-tools", "/ceq", ...PUBLIC_PREFIXES,
 ];
 
 export function RoleRouteGuard() {
