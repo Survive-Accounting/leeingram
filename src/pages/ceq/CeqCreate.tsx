@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Loader2, Sparkles, Save, Copy, Trash2, Play } from "lucide-react";
+import { Loader2, Sparkles, Save, Copy, Trash2, Play, Wand2 } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import { useCEQsForAsset, useCreateCEQ, useDeleteCEQ, useDuplicateCEQ, useSaveCEQ, usePartFocus } from "@/ceq/store";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqChapterUrl } from "@/ceq/slugs";
-import { generateCEQDraft } from "@/ceq/api";
+import { generateCEQDraft, generateCEQVariants, type VariantStyle } from "@/ceq/api";
 import { getInstructions, partLabel } from "@/ceq/instructions";
 import { CEQ_TYPE_LABEL, DIFFICULTY_LABEL, STATUS_LABEL, type CEQ, type CEQDifficulty, type CEQStatus, type CEQType } from "@/ceq/types";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,6 +46,72 @@ const BLANK_DRAFT = (assetId: string): Draft => ({
   progressive_reveal: false,
 });
 
+// Fields the AI can fill. Used for fill-blanks-only merge.
+const AI_FIELDS: (keyof Draft)[] = [
+  "title",
+  "student_prompt",
+  "answer",
+  "explanation",
+  "formula_block",
+  "je_block",
+  "t_account_block",
+  "teaching_script",
+  "common_mistake",
+  "student_explanation",
+];
+
+function isBlank(v: unknown): boolean {
+  if (v == null) return true;
+  if (typeof v === "string") return v.trim() === "";
+  if (Array.isArray(v)) return v.length === 0;
+  return false;
+}
+
+type MergeMode = "fill_blanks" | "overwrite";
+
+function mergeAi(draft: Draft, ai: Partial<CEQ>, mode: MergeMode): { merged: Draft; kept: string[]; filled: string[] } {
+  const merged: Draft = { ...draft };
+  const kept: string[] = [];
+  const filled: string[] = [];
+  for (const key of AI_FIELDS) {
+    const aiVal = (ai as any)[key];
+    if (aiVal === undefined) continue;
+    const currentBlank = isBlank((draft as any)[key]);
+    if (mode === "overwrite" || currentBlank) {
+      (merged as any)[key] = aiVal;
+      if (!isBlank(aiVal)) filled.push(key);
+    } else {
+      kept.push(key);
+    }
+  }
+  // mc_choices: only set if overwriting or currently empty
+  if (Array.isArray(ai.mc_choices)) {
+    const cur = (draft.mc_choices ?? []) as unknown[];
+    if (mode === "overwrite" || cur.length === 0) {
+      merged.mc_choices = ai.mc_choices;
+    } else {
+      kept.push("mc_choices");
+    }
+  }
+  return { merged, kept, filled };
+}
+
+const VARIANT_STYLE_LABEL: Record<VariantStyle, string> = {
+  same_concept_diff_numbers: "Same concept, different numbers",
+  diff_ceq_type: "Same concept, different CEQ type",
+  adjacent_concept: "Adjacent concept (from your common mistake/notes)",
+  harder: "Harder version",
+  easier: "Easier version",
+};
+
+const ALL_STYLES: VariantStyle[] = [
+  "same_concept_diff_numbers",
+  "diff_ceq_type",
+  "adjacent_concept",
+  "harder",
+  "easier",
+];
+
 export default function CeqCreate() {
   const { courseSlug, chapterSlug, assetSlug } = useParams();
   const navigate = useNavigate();
@@ -56,7 +121,6 @@ export default function CeqCreate() {
   const { data: existing = [] } = useCEQsForAsset(teachingAssetId);
   const { data: allFocus = [] } = usePartFocus(chapter?.id);
 
-  // Build focus parts for this asset by mapping focused indexes onto the parsed instruction list
   const focusParts = useMemo(() => {
     if (!asset) return [] as { index: number; label: string; text: string }[];
     const focused = new Set(
@@ -77,8 +141,13 @@ export default function CeqCreate() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(BLANK_DRAFT(teachingAssetId ?? ""));
   const [generating, setGenerating] = useState(false);
+  const [generatingVariants, setGeneratingVariants] = useState(false);
+  const [mergeMode, setMergeMode] = useState<MergeMode>("fill_blanks");
 
-  // Load active ceq into draft; for new drafts, prefill with focus parts when present
+  // Variants config
+  const [variantCount, setVariantCount] = useState<number>(3);
+  const [variantStyles, setVariantStyles] = useState<Set<VariantStyle>>(new Set(ALL_STYLES));
+
   useEffect(() => {
     if (activeId) {
       const found = existing.find((c) => c.id === activeId);
@@ -123,16 +192,61 @@ export default function CeqCreate() {
         includeBlocks,
         focusParts: focusParts.length > 0 ? focusParts : undefined,
       });
-      setDraft((d) => ({ ...d, ...result }));
-      toast.success(
-        focusParts.length > 0
-          ? `AI draft generated — scoped to ${focusParts.map((p) => p.label).join(", ")}`
-          : "AI draft generated — refine as needed",
-      );
+      const { merged, kept, filled } = mergeAi(draft, result, mergeMode);
+      setDraft(merged);
+      if (mergeMode === "overwrite") {
+        toast.success("AI draft generated — all fields overwritten");
+      } else {
+        const keptStr = kept.length ? `Kept: ${kept.join(", ")}` : "Nothing to preserve";
+        const filledStr = filled.length ? `Filled: ${filled.join(", ")}` : "No new fields filled";
+        toast.success(`AI draft merged. ${keptStr}. ${filledStr}.`);
+      }
     } catch (e: any) {
       toast.error(e?.message ?? "Generation failed");
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const canGenerateVariants =
+    !!activeId &&
+    !isBlank(draft.student_prompt) &&
+    (!isBlank(draft.teaching_script) || !isBlank(draft.common_mistake) || !isBlank(draft.student_explanation));
+
+  const handleGenerateVariants = async () => {
+    if (!activeId) {
+      toast.error("Save this CEQ first, then spin off variants.");
+      return;
+    }
+    if (variantStyles.size === 0) {
+      toast.error("Pick at least one variation style.");
+      return;
+    }
+    setGeneratingVariants(true);
+    try {
+      const items = await generateCEQVariants({
+        teachingAssetId: asset.id,
+        count: variantCount,
+        styles: Array.from(variantStyles),
+        seedCeq: draft,
+        focusParts: focusParts.length > 0 ? focusParts : undefined,
+      });
+      if (!items.length) {
+        toast.error("AI returned no variants. Try again.");
+        return;
+      }
+      // Persist each as a new drafted CEQ
+      for (const item of items) {
+        await createMut.mutateAsync({
+          teachingAssetId: asset.id,
+          partial: { ...item, status: "drafted" },
+        });
+      }
+      toast.success(`Created ${items.length} new CEQ drafts — review in the switcher above.`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Variant generation failed");
+    } finally {
+      setGeneratingVariants(false);
     }
   };
 
@@ -167,6 +281,15 @@ export default function CeqCreate() {
     setActiveId(null);
     setDraft(BLANK_DRAFT(asset.id));
     toast.success("Deleted");
+  };
+
+  const toggleStyle = (s: VariantStyle) => {
+    setVariantStyles((prev) => {
+      const next = new Set(prev);
+      if (next.has(s)) next.delete(s);
+      else next.add(s);
+      return next;
+    });
   };
 
   return (
@@ -291,6 +414,28 @@ export default function CeqCreate() {
               </div>
             </div>
 
+            <div className="rounded border border-border bg-muted/30 p-2">
+              <Label className="text-xs">Generate mode</Label>
+              <div className="mt-1 flex flex-wrap gap-3 text-xs">
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="radio"
+                    checked={mergeMode === "fill_blanks"}
+                    onChange={() => setMergeMode("fill_blanks")}
+                  />
+                  <span><strong>Fill blanks only</strong> — keeps your notes</span>
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="radio"
+                    checked={mergeMode === "overwrite"}
+                    onChange={() => setMergeMode("overwrite")}
+                  />
+                  <span>Overwrite everything</span>
+                </label>
+              </div>
+            </div>
+
             <Button onClick={handleGenerate} disabled={generating} className="w-full">
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {generating ? "Generating…" : "Generate with AI"}
@@ -308,11 +453,93 @@ export default function CeqCreate() {
             {draft.include_formula && <FieldArea label="Formula Block" value={draft.formula_block ?? ""} onChange={(v) => set("formula_block", v)} rows={3} />}
             {draft.include_je && <FieldArea label="Journal Entry Block" value={draft.je_block ?? ""} onChange={(v) => set("je_block", v)} rows={4} mono />}
             {draft.include_t_accounts && <FieldArea label="T-Account Block" value={draft.t_account_block ?? ""} onChange={(v) => set("t_account_block", v)} rows={4} mono />}
-            {draft.include_teaching_script && <FieldArea label="Teaching Script" value={draft.teaching_script ?? ""} onChange={(v) => set("teaching_script", v)} rows={3} />}
-            {draft.include_common_mistake && <FieldArea label="Common Mistake" value={draft.common_mistake ?? ""} onChange={(v) => set("common_mistake", v)} rows={3} />}
-            {draft.include_student_explanation && <FieldArea label="Student Explanation" value={draft.student_explanation ?? ""} onChange={(v) => set("student_explanation", v)} rows={3} />}
+            {draft.include_teaching_script && (
+              <FieldArea
+                label="Teaching Script"
+                hint="30-sec verbal explanation you'd say live."
+                value={draft.teaching_script ?? ""}
+                onChange={(v) => set("teaching_script", v)}
+                rows={3}
+              />
+            )}
+            {draft.include_common_mistake && (
+              <FieldArea
+                label="Common Mistake"
+                hint="The trap students fall into."
+                value={draft.common_mistake ?? ""}
+                onChange={(v) => set("common_mistake", v)}
+                rows={3}
+              />
+            )}
+            {draft.include_student_explanation && (
+              <FieldArea
+                label="Student Explanation"
+                hint="Plain-English concept notes and reference lists (e.g. 'current assets include cash, A/R, inventory…'). Catch-all student-facing concept block."
+                value={draft.student_explanation ?? ""}
+                onChange={(v) => set("student_explanation", v)}
+                rows={4}
+              />
+            )}
 
-            <FieldArea label="Admin Notes (internal)" value={draft.admin_notes ?? ""} onChange={(v) => set("admin_notes", v)} rows={2} />
+            <FieldArea
+              label="Admin Notes (internal)"
+              hint="Internal only — never shown to students."
+              value={draft.admin_notes ?? ""}
+              onChange={(v) => set("admin_notes", v)}
+              rows={2}
+            />
+          </Card>
+
+          {/* Variants — only when this CEQ has been saved at least once */}
+          <Card className="space-y-3 p-4">
+            <div className="flex items-center gap-2">
+              <Wand2 className="h-4 w-4 text-primary" />
+              <h3 className="text-sm font-semibold">Spin off more CEQs from this one</h3>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Use this CEQ (including your teaching script, common mistake, and concept notes) as the seed.
+              Each variant is saved as a new <strong>drafted</strong> CEQ — your seed is never touched. Approve or delete them afterward.
+            </p>
+
+            <div className="grid grid-cols-[auto_1fr] items-center gap-3">
+              <Label className="text-xs">Count</Label>
+              <Select value={String(variantCount)} onValueChange={(v) => setVariantCount(parseInt(v, 10))}>
+                <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {[1, 3, 5].map((n) => (
+                    <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label className="text-xs">Variation styles</Label>
+              <div className="mt-1.5 grid grid-cols-1 gap-1 text-xs">
+                {ALL_STYLES.map((s) => (
+                  <label key={s} className="flex items-center gap-2 rounded border border-border px-2 py-1.5 hover:bg-accent/40">
+                    <Checkbox checked={variantStyles.has(s)} onCheckedChange={() => toggleStyle(s)} />
+                    <span>{VARIANT_STYLE_LABEL[s]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {!canGenerateVariants && (
+              <p className="rounded bg-muted/40 px-2 py-1.5 text-[11px] text-muted-foreground">
+                Save this CEQ with a student prompt and at least one of: teaching script, common mistake, or student explanation. That gives the AI enough seed material to produce useful variants.
+              </p>
+            )}
+
+            <Button
+              onClick={handleGenerateVariants}
+              disabled={generatingVariants || !canGenerateVariants}
+              className="w-full"
+              variant="secondary"
+            >
+              {generatingVariants ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+              {generatingVariants ? "Generating variants…" : `Generate ${variantCount} variant${variantCount === 1 ? "" : "s"}`}
+            </Button>
           </Card>
 
           {/* Status + actions */}
@@ -354,10 +581,25 @@ function BlockToggle({ label, checked, onChange }: { label: string; checked: boo
   );
 }
 
-function FieldArea({ label, value, onChange, rows = 3, mono }: { label: string; value: string; onChange: (v: string) => void; rows?: number; mono?: boolean }) {
+function FieldArea({
+  label,
+  value,
+  onChange,
+  rows = 3,
+  mono,
+  hint,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  rows?: number;
+  mono?: boolean;
+  hint?: string;
+}) {
   return (
     <div>
       <Label className="text-xs">{label}</Label>
+      {hint && <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">{hint}</p>}
       <Textarea rows={rows} value={value} onChange={(e) => onChange(e.target.value)} className={mono ? "font-mono text-xs" : ""} />
     </div>
   );

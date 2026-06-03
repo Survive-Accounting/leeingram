@@ -184,7 +184,30 @@ export async function generateCEQDraft(input: {
   includeBlocks: Record<string, boolean>;
   focusParts?: { index: number; label: string; text: string }[];
 }): Promise<Partial<CEQ>> {
-  const { data, error } = await supabase.functions.invoke("ceq-generate", { body: input });
+  const { data, error } = await supabase.functions.invoke("ceq-generate", {
+    body: { ...input, mode: "single" },
+  });
   if (error) throw error;
   return (data?.ceq ?? {}) as Partial<CEQ>;
+}
+
+export type VariantStyle =
+  | "same_concept_diff_numbers"
+  | "diff_ceq_type"
+  | "adjacent_concept"
+  | "harder"
+  | "easier";
+
+export async function generateCEQVariants(input: {
+  teachingAssetId: string;
+  count: number;
+  styles: VariantStyle[];
+  seedCeq: Partial<CEQ>;
+  focusParts?: { index: number; label: string; text: string }[];
+}): Promise<Partial<CEQ>[]> {
+  const { data, error } = await supabase.functions.invoke("ceq-generate", {
+    body: { ...input, mode: "variants" },
+  });
+  if (error) throw error;
+  return (data?.ceqs ?? []) as Partial<CEQ>[];
 }

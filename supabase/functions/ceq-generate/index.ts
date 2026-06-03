@@ -7,7 +7,8 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-interface Body {
+interface SingleBody {
+  mode?: "single";
   teachingAssetId: string;
   ceqType: string;
   difficulty: string;
@@ -24,6 +25,34 @@ interface Body {
   focusParts?: { index: number; label: string; text: string }[];
 }
 
+interface VariantsBody {
+  mode: "variants";
+  teachingAssetId: string;
+  count: number;
+  styles: string[];
+  seedCeq: Record<string, unknown>;
+  focusParts?: { index: number; label: string; text: string }[];
+}
+
+type Body = SingleBody | VariantsBody;
+
+const SYSTEM_PROMPT = `You are Lee Ingram, accounting tutor at Survive Accounting. You craft "Common Exam Questions" (CEQs) — sharp, exam-style practice problems derived from textbook problems.
+
+VOICE: Conversational, second-person "you", short punchy sentences, cause-and-effect. No textbook jargon. No AI hedging.
+ENTITY NAMING: Always "Survive Company A [role]" (seller, buyer, manufacturer, borrower, lender, lessee, lessor).
+EXPLANATIONS: Bold part headers like **(a)**. Blank lines between blocks. Math and journal entries in monospace blocks.
+CURRENCY: Whole dollars unless precision matters.
+
+Return ONLY valid JSON. No markdown fences, no commentary.`;
+
+const STYLE_LABEL: Record<string, string> = {
+  same_concept_diff_numbers: "Same concept, different numbers — keep the test identical, change the dollar amounts and entity specifics.",
+  diff_ceq_type: "Same concept, different CEQ type — pick a different format (e.g. multiple choice if seed is short answer).",
+  adjacent_concept: "Adjacent concept — use the seed's common_mistake and teaching notes to derive a closely related trap/concept.",
+  harder: "Harder version — add a wrinkle (extra step, edge case, more accounts).",
+  easier: "Easier version — strip a complication so a struggling student can build confidence.",
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -32,8 +61,6 @@ Deno.serve(async (req) => {
     if (!apiKey) throw new Error("OPENAI_API_KEY not configured");
 
     const body = (await req.json()) as Body;
-    const { teachingAssetId, ceqType, difficulty, draftInstruction, title, includeBlocks, focusParts } = body;
-    const hasFocus = Array.isArray(focusParts) && focusParts.length > 0;
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -43,31 +70,16 @@ Deno.serve(async (req) => {
     const { data: asset, error } = await supabase
       .from("teaching_assets")
       .select("asset_name, source_number, problem_type, survive_problem_text, survive_solution_text, journal_entry_block")
-      .eq("id", teachingAssetId)
+      .eq("id", body.teachingAssetId)
       .single();
     if (error || !asset) throw new Error("Source problem not found");
 
-    const blocksList = Object.entries(includeBlocks)
-      .filter(([, v]) => v)
-      .map(([k]) => k)
-      .join(", ") || "(none)";
-
-    const systemPrompt = `You are Lee Ingram, accounting tutor at Survive Accounting. You craft "Common Exam Questions" (CEQs) — sharp, exam-style practice problems derived from textbook problems.
-
-VOICE: Conversational, second-person "you", short punchy sentences, cause-and-effect. No textbook jargon. No AI hedging.
-ENTITY NAMING: Always "Survive Company A [role]" (seller, buyer, manufacturer, borrower, lender, lessee, lessor).
-EXPLANATIONS: Bold part headers like **(a)**. Blank lines between blocks. Math and journal entries in monospace blocks.
-CURRENCY: Whole dollars unless precision matters.
-
-Return ONLY valid JSON. No markdown fences, no commentary.`;
-
-    const focusBlock = hasFocus
-      ? `\nFOCUSED INSTRUCTION PARTS (generate CEQs that test ONLY these — ignore other parts of the original problem):\n${focusParts!
-          .map((p) => `${p.label} ${p.text}`)
-          .join("\n")}\n`
+    const focusBlock = body.focusParts && body.focusParts.length > 0
+      ? `\nFOCUSED INSTRUCTION PARTS (scope strictly to these — ignore other parts of the original problem):\n${body
+          .focusParts!.map((p) => `${p.label} ${p.text}`).join("\n")}\n`
       : "";
 
-    const userPrompt = `SOURCE TEXTBOOK PROBLEM (${asset.source_number ?? asset.asset_name}):
+    const sourceBlock = `SOURCE TEXTBOOK PROBLEM (${asset.source_number ?? asset.asset_name}):
 ---
 ${asset.survive_problem_text}
 ---
@@ -76,16 +88,72 @@ SOURCE SOLUTION:
 ---
 ${asset.survive_solution_text}
 ---
-${asset.journal_entry_block ? `\nSOURCE JE BLOCK:\n${asset.journal_entry_block}\n` : ""}
-${focusBlock}
+${asset.journal_entry_block ? `\nSOURCE JE BLOCK:\n${asset.journal_entry_block}\n` : ""}${focusBlock}`;
+
+    let userPrompt: string;
+    let isVariants = false;
+
+    if (body.mode === "variants") {
+      isVariants = true;
+      const seed = body.seedCeq ?? {};
+      const styles = (body.styles ?? []).map((s) => `- ${STYLE_LABEL[s] ?? s}`).join("\n");
+      const count = Math.max(1, Math.min(10, body.count ?? 3));
+
+      userPrompt = `${sourceBlock}
+
+SEED CEQ (Lee's hand-crafted CEQ — use as the primary inspiration; preserve voice and teaching angle):
+- title: ${seed.title || "(none)"}
+- ceq_type: ${seed.ceq_type || "short_answer"}
+- difficulty: ${seed.difficulty || "medium"}
+- student_prompt: ${seed.student_prompt || ""}
+- answer: ${seed.answer || ""}
+- explanation: ${seed.explanation || ""}
+- teaching_script: ${seed.teaching_script || ""}
+- common_mistake: ${seed.common_mistake || ""}
+- student_explanation (concept notes / reference lists): ${seed.student_explanation || ""}
+- admin_notes (internal): ${seed.admin_notes || ""}
+
+GENERATE ${count} NEW CEQ VARIANTS using these styles (mix across the set):
+${styles}
+
+Each variant must be a fresh CEQ that riffs on the seed — not a copy. Lean on the seed's teaching_script, common_mistake, and student_explanation to keep Lee's angle.
+
+Return JSON with EXACTLY this shape:
+{
+  "ceqs": [
+    {
+      "title": "...",
+      "ceq_type": "multiple_choice|short_answer|matching|true_false|journal_entry|calculation|t_account|fill_in_blank",
+      "difficulty": "easy|medium|hard",
+      "student_prompt": "...",
+      "answer": "...",
+      "explanation": "...",
+      "mc_choices": [{"id":"a","text":"...","correct":false}],
+      "formula_block": "",
+      "je_block": "",
+      "t_account_block": "",
+      "teaching_script": "",
+      "common_mistake": "",
+      "student_explanation": ""
+    }
+  ]
+}
+Use "" for fields you don't fill and [] for mc_choices unless ceq_type is multiple_choice.`;
+    } else {
+      const single = body as SingleBody;
+      const blocksList = Object.entries(single.includeBlocks ?? {})
+        .filter(([, v]) => v)
+        .map(([k]) => k)
+        .join(", ") || "(none)";
+
+      userPrompt = `${sourceBlock}
 LEE'S DRAFT INSTRUCTION FOR THE NEW CEQ:
-${draftInstruction || "(no draft provided — derive a focused exam-style question from the source)"}
-${hasFocus ? "\nIMPORTANT: Scope every generated field strictly to the FOCUSED INSTRUCTION PARTS above. Do not pull in questions, calculations, or journal entries from other parts of the original problem.\n" : ""}
+${single.draftInstruction || "(no draft provided — derive a focused exam-style question from the source)"}
 
 REQUIREMENTS:
-- CEQ type: ${ceqType}
-- Difficulty: ${difficulty}
-- Working title (optional, refine if blank): ${title || "(blank)"}
+- CEQ type: ${single.ceqType}
+- Difficulty: ${single.difficulty}
+- Working title (optional, refine if blank): ${single.title || "(blank)"}
 - Teaching blocks to fill: ${blocksList}
 
 Produce a fresh CEQ inspired by — not copied from — the source. Numbers may shift; the concept being tested must stay.
@@ -96,14 +164,15 @@ Return JSON with EXACTLY these keys (use "" for fields you don't fill, [] for mc
   "student_prompt": "the exam-style prompt the student sees",
   "answer": "the correct answer, concise",
   "explanation": "full walkthrough with **(a)** style headers and monospace math/JE blocks",
-  "mc_choices": [{"id":"a","text":"...","correct":false}, ...] (only if ceq_type is multiple_choice; else []),
-  "formula_block": ${includeBlocks.formula ? '"the relevant formula with brief why"' : '""'},
-  "je_block": ${includeBlocks.je ? '"the journal entries in monospace"' : '""'},
-  "t_account_block": ${includeBlocks.t_accounts ? '"T-account walkthrough"' : '""'},
-  "teaching_script": ${includeBlocks.teaching_script ? '"how Lee would teach this in 30 seconds"' : '""'},
-  "common_mistake": ${includeBlocks.common_mistake ? '"the trap most students fall into"' : '""'},
-  "student_explanation": ${includeBlocks.student_explanation ? '"plain-English version a struggling student would get"' : '""'}
+  "mc_choices": [{"id":"a","text":"...","correct":false}],
+  "formula_block": ${single.includeBlocks?.formula ? '"the relevant formula with brief why"' : '""'},
+  "je_block": ${single.includeBlocks?.je ? '"the journal entries in monospace"' : '""'},
+  "t_account_block": ${single.includeBlocks?.t_accounts ? '"T-account walkthrough"' : '""'},
+  "teaching_script": ${single.includeBlocks?.teaching_script ? '"how Lee would teach this in 30 seconds"' : '""'},
+  "common_mistake": ${single.includeBlocks?.common_mistake ? '"the trap most students fall into"' : '""'},
+  "student_explanation": ${single.includeBlocks?.student_explanation ? '"plain-English version a struggling student would get"' : '""'}
 }`;
+    }
 
     const callOpenAI = async (model: string) =>
       fetch("https://api.openai.com/v1/chat/completions", {
@@ -115,7 +184,7 @@ Return JSON with EXACTLY these keys (use "" for fields you don't fill, [] for mc
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: systemPrompt },
+            { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: userPrompt },
           ],
           response_format: { type: "json_object" },
@@ -124,7 +193,6 @@ Return JSON with EXACTLY these keys (use "" for fields you don't fill, [] for mc
 
     let resp = await callOpenAI("gpt-5.5");
     if (resp.status === 404 || resp.status === 400) {
-      // Fallback if gpt-5.5 isn't available on this account yet
       resp = await callOpenAI("gpt-5");
     }
 
@@ -146,6 +214,13 @@ Return JSON with EXACTLY these keys (use "" for fields you don't fill, [] for mc
     } catch {
       console.error("Parse failed", cleaned.slice(0, 500));
       throw new Error("AI returned non-JSON output");
+    }
+
+    if (isVariants) {
+      const ceqs = Array.isArray((parsed as any).ceqs) ? (parsed as any).ceqs : [];
+      return new Response(JSON.stringify({ ceqs }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     return new Response(JSON.stringify({ ceq: parsed }), {
