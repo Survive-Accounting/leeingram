@@ -68,6 +68,31 @@ export function useToggleCore() {
   });
 }
 
+export function usePartFocus(chapterId?: string) {
+  return useQuery({
+    queryKey: ceqKeys.partFocus(chapterId),
+    queryFn: () => api.fetchPartFocus(chapterId),
+  });
+}
+
+export function useTogglePartFocus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      teachingAssetId,
+      partIndex,
+      partLabel,
+      on,
+    }: {
+      teachingAssetId: string;
+      partIndex: number;
+      partLabel: string;
+      on: boolean;
+    }) => api.togglePartFocus(teachingAssetId, partIndex, partLabel, on),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["ceq", "partFocus"] }),
+  });
+}
+
 export function useSaveCEQ() {
   const qc = useQueryClient();
   return useMutation({
