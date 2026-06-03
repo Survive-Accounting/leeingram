@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import { useAllCEQs, useChapters, useCourses } from "@/ceq/store";
 import { STATUS_LABEL } from "@/ceq/types";
-import { ceqChapterUrl, COURSE_SLUG_BY_ID } from "@/ceq/slugs";
+import { ceqChapterUrl } from "@/ceq/slugs";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
