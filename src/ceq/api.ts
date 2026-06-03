@@ -75,19 +75,19 @@ export async function fetchCEQs(filters?: { teachingAssetId?: string; chapterId?
   }
   const { data, error } = await q;
   if (error) throw error;
-  return (data ?? []) as CEQ[];
+  return (data ?? []) as unknown as CEQ[];
 }
 
 export async function fetchAllCEQs(): Promise<CEQ[]> {
   const { data, error } = await supabase.from("ceqs").select("*").order("updated_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []) as CEQ[];
+  return (data ?? []) as unknown as CEQ[];
 }
 
 export async function fetchCEQ(id: string): Promise<CEQ | null> {
   const { data, error } = await supabase.from("ceqs").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
-  return data as CEQ | null;
+  return data as unknown as CEQ | null;
 }
 
 export async function createCEQ(teachingAssetId: string, partial?: Partial<CEQ>): Promise<CEQ> {
@@ -97,7 +97,7 @@ export async function createCEQ(teachingAssetId: string, partial?: Partial<CEQ>)
     .select("*")
     .single();
   if (error) throw error;
-  return data as CEQ;
+  return data as unknown as CEQ;
 }
 
 export async function updateCEQ(id: string, patch: Partial<CEQ>): Promise<CEQ> {
@@ -109,7 +109,7 @@ export async function updateCEQ(id: string, patch: Partial<CEQ>): Promise<CEQ> {
     .select("*")
     .single();
   if (error) throw error;
-  return data as CEQ;
+  return data as unknown as CEQ;
 }
 
 export async function duplicateCEQ(id: string): Promise<CEQ> {
