@@ -76,6 +76,7 @@ export interface TeachingAssetLite {
   source_number: string | null;
   source_type: string | null;
   problem_type: string | null;
+  problem_title?: string | null;
   survive_problem_text: string;
   survive_solution_text: string;
   journal_entry_block: string | null;
