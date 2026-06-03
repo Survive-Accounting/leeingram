@@ -210,9 +210,30 @@ export default function CeqChapter() {
                               </TooltipContent>
                             </Tooltip>
 
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  onClick={() => setPreview(a)}
+                                  className="mt-0.5 shrink-0 rounded p-1 text-primary transition hover:bg-accent"
+                                  aria-label="Preview in helper console"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent>Preview in helper console</TooltipContent>
+                            </Tooltip>
+
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-mono text-sm font-medium">{a.source_number || a.asset_name}</span>
+                                {a.problem_title && (
+                                  <span
+                                    className="truncate text-xs text-muted-foreground"
+                                    title={a.problem_title}
+                                  >
+                                    · {a.problem_title}
+                                  </span>
+                                )}
                                 {list.length > 0 && (
                                   <Badge variant="outline" className="text-[10px]">
                                     {list.length} CEQ{list.length === 1 ? "" : "s"}
@@ -224,7 +245,6 @@ export default function CeqChapter() {
                                   </Badge>
                                 ))}
                               </div>
-                              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{a.survive_problem_text}</p>
                             </div>
 
                             <div className="flex shrink-0 items-center gap-1">
