@@ -156,6 +156,10 @@ const CampusLandingPageV2 = lazy(() => import("./pages/admin/v2/CampusLandingPag
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const LeesStory = lazy(() => import("./pages/LeesStory"));
+const CeqDashboard = lazy(() => import("./pages/ceq/CeqDashboard"));
+const CeqChapter = lazy(() => import("./pages/ceq/CeqChapter"));
+const CeqCreate = lazy(() => import("./pages/ceq/CeqCreate"));
+const CeqTutor = lazy(() => import("./pages/ceq/CeqTutor"));
 
 // ── Suspense fallback ────────────────────────────────────────────────
 const PageLoader = () => (
@@ -350,6 +354,10 @@ const AppRoutes = () => {
         <Route path="/share-leaderboard" element={<Navigate to="/asset-stats" replace />} />
         <Route path="/asset-stats" element={<ProtectedRoute><AssetStatsDashboard /></ProtectedRoute>} />
         <Route path="/beta-spring2026" element={<ProtectedRoute><BetaSpring2026Dashboard /></ProtectedRoute>} />
+        <Route path="/ceq" element={<ProtectedRoute><CeqDashboard /></ProtectedRoute>} />
+        <Route path="/ceq/course/:courseId/chapter/:chapterId" element={<ProtectedRoute><CeqChapter /></ProtectedRoute>} />
+        <Route path="/ceq/create/:sourceProblemId" element={<ProtectedRoute><CeqCreate /></ProtectedRoute>} />
+        <Route path="/ceq/tutor/:ceqId" element={<ProtectedRoute><CeqTutor /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
