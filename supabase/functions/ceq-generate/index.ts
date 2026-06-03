@@ -21,6 +21,7 @@ interface Body {
     common_mistake?: boolean;
     student_explanation?: boolean;
   };
+  focusParts?: { index: number; label: string; text: string }[];
 }
 
 Deno.serve(async (req) => {
