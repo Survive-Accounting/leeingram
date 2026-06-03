@@ -1,226 +1,74 @@
-import { useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { CeqLayout } from "@/ceq/CeqLayout";
-import { COURSES, CHAPTERS, SOURCE_PROBLEMS } from "@/ceq/mockData";
-import { duplicateCEQ, saveCEQ, useCEQs, useCoreAssets } from "@/ceq/store";
+import { useAllCEQs, useChapters, useCourses } from "@/ceq/store";
+import { STATUS_LABEL } from "@/ceq/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { CEQ_TYPE_LABEL, STATUS_LABEL, type CEQ } from "@/ceq/types";
-import { ArrowRight, Copy, Pencil, Play, Star } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 export default function CeqDashboard() {
-  const ceqs = useCEQs();
-  const coreMap = useCoreAssets();
-  const navigate = useNavigate();
+  const { data: courses = [] } = useCourses();
+  const { data: chapters = [] } = useChapters();
+  const { data: ceqs = [] } = useAllCEQs();
 
-  const isCore = (problemId: string) => {
-    const seed = SOURCE_PROBLEMS.find((p) => p.id === problemId)?.core_asset ?? false;
-    return coreMap[problemId] ?? seed;
-  };
+  const ceqsByChapter = new Map<string, number>();
+  // need chapter via teaching_asset — for now, just count totals; per-chapter shown elsewhere
+  ceqs.forEach(() => { /* placeholder */ });
 
-  const totals = useMemo(() => {
-    const t = { drafted: 0, approved: 0, ready_to_tutor: 0, ready_to_film: 0, published: 0 };
-    ceqs.forEach((c) => {
-      if (c.status in t) (t as any)[c.status]++;
-    });
-    return { ...t, total: ceqs.length };
-  }, [ceqs]);
-
-  const recent = useMemo(
-    () => [...ceqs].sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(0, 8),
-    [ceqs],
-  );
-
-  const readyToTutor = useMemo(
-    () => ceqs.filter((c) => c.status === "ready_to_tutor" || c.status === "ready_to_film"),
-    [ceqs],
-  );
-
-  const continueBuilding = useMemo(
-    () => ceqs.filter((c) => c.status === "drafted").slice(0, 5),
-    [ceqs],
-  );
-
-  const coreWithoutCEQ = useMemo(() => {
-    const ceqProblemIds = new Set(ceqs.map((c) => c.source_problem_id));
-    return SOURCE_PROBLEMS.filter((p) => isCore(p.id) && !ceqProblemIds.has(p.id)).slice(0, 6);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ceqs, coreMap]);
-
-  const duplicate = (ceq: CEQ) => {
-    const copy = duplicateCEQ(ceq);
-    saveCEQ(copy);
-    navigate(`/ceq/create/${copy.source_problem_id}`);
-  };
-
-  const chapterMeta = (chapterId: string) => {
-    const problemIds = SOURCE_PROBLEMS.filter((p) => p.chapter_id === chapterId).map((p) => p.id);
-    const chCeqs = ceqs.filter((c) => problemIds.includes(c.source_problem_id));
-    return {
-      problems: problemIds.length,
-      ceqs: chCeqs.length,
-      core: problemIds.filter(isCore).length,
-      ready: chCeqs.filter((c) => c.status === "ready_to_tutor" || c.status === "ready_to_film").length,
-      published: chCeqs.filter((c) => c.status === "published").length,
-    };
-  };
-
-  const problemLabel = (problemId: string) => {
-    const p = SOURCE_PROBLEMS.find((x) => x.id === problemId);
-    return p?.problem_number ?? "—";
-  };
-
-  const chapterFor = (problemId: string) => {
-    const p = SOURCE_PROBLEMS.find((x) => x.id === problemId);
-    if (!p) return null;
-    const ch = CHAPTERS.find((c) => c.id === p.chapter_id);
-    const course = ch ? COURSES.find((co) => co.id === ch.course_id) : null;
-    return { ch, course };
+  const stats = {
+    total: ceqs.length,
+    drafted: ceqs.filter((c) => c.status === "drafted").length,
+    approved: ceqs.filter((c) => c.status === "approved").length,
+    readyTutor: ceqs.filter((c) => c.status === "ready_to_tutor").length,
+    readyFilm: ceqs.filter((c) => c.status === "ready_to_film").length,
+    published: ceqs.filter((c) => c.status === "published").length,
   };
 
   return (
     <CeqLayout>
-      {/* Header */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">CEQ Workspace</h1>
-          <p className="text-sm text-muted-foreground">
-            Build and organize Common Exam Questions from textbook source problems.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 text-xs">
-          <StatPill label="Total" value={totals.total} />
-          <StatPill label="Drafted" value={totals.drafted} />
-          <StatPill label="Approved" value={totals.approved} />
-          <StatPill label="Ready to Tutor" value={totals.ready_to_tutor} tone="violet" />
-          <StatPill label="Ready to Film" value={totals.ready_to_film} tone="violet" />
-          <StatPill label="Published" value={totals.published} tone="emerald" />
-        </div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold">CEQ Command Center</h1>
+        <p className="text-sm text-muted-foreground">Build Common Exam Questions from textbook problems.</p>
       </div>
 
-      {/* Quick Access */}
-      <div className="mb-8 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <QuickCard
-          title="Continue Building"
-          empty="No drafts in progress."
-          items={continueBuilding.map((c) => ({
-            id: c.id,
-            primary: c.title || "Untitled CEQ",
-            secondary: problemLabel(c.source_problem_id),
-            to: `/ceq/create/${c.source_problem_id}`,
-          }))}
-        />
-        <QuickCard
-          title="Ready to Tutor"
-          empty="Nothing queued for tutoring yet."
-          items={readyToTutor.slice(0, 5).map((c) => ({
-            id: c.id,
-            primary: c.title || "Untitled CEQ",
-            secondary: problemLabel(c.source_problem_id),
-            to: `/ceq/tutor/${c.id}`,
-          }))}
-        />
-        <QuickCard
-          title="Recently Updated"
-          empty="No CEQs yet."
-          items={recent.slice(0, 5).map((c) => ({
-            id: c.id,
-            primary: c.title || "Untitled CEQ",
-            secondary: STATUS_LABEL[c.status],
-            to: `/ceq/create/${c.source_problem_id}`,
-          }))}
-        />
-        <QuickCard
-          title="Core Assets Without CEQs"
-          empty="All core assets have a CEQ. Nice."
-          items={coreWithoutCEQ.map((p) => {
-            const meta = chapterFor(p.id);
-            return {
-              id: p.id,
-              primary: p.problem_number,
-              secondary: meta?.ch ? `Ch ${meta.ch.chapter_number} · ${meta.ch.title}` : "",
-              to: meta?.ch && meta?.course ? `/ceq/course/${meta.course.id}/chapter/${meta.ch.id}` : "/ceq",
-              icon: <Star className="h-3 w-3 fill-amber-500 text-amber-500" />,
-            };
-          })}
-        />
+      {/* Status pills */}
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <StatPill label="Total" value={stats.total} />
+        <StatPill label="Drafted" value={stats.drafted} tone="amber" />
+        <StatPill label="Approved" value={stats.approved} tone="blue" />
+        <StatPill label="Ready to Tutor" value={stats.readyTutor} tone="violet" />
+        <StatPill label="Ready to Film" value={stats.readyFilm} tone="orange" />
+        <StatPill label="Published" value={stats.published} tone="emerald" />
       </div>
 
-      {/* Courses + chapters */}
-      <div className="space-y-6">
-        {COURSES.map((course) => {
-          const chapters = CHAPTERS.filter((c) => c.course_id === course.id);
-          const courseProblemIds = SOURCE_PROBLEMS.filter((p) =>
-            chapters.some((ch) => ch.id === p.chapter_id),
-          ).map((p) => p.id);
-          const courseCeqs = ceqs.filter((c) => courseProblemIds.includes(c.source_problem_id));
-          const courseStats = {
-            chapters: chapters.length,
-            problems: courseProblemIds.length,
-            ceqs: courseCeqs.length,
-            core: courseProblemIds.filter(isCore).length,
-            ready: courseCeqs.filter((c) => c.status === "ready_to_tutor" || c.status === "ready_to_film")
-              .length,
-            published: courseCeqs.filter((c) => c.status === "published").length,
-          };
-
+      {/* Courses → chapters */}
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Courses</h2>
+      <div className="mb-8 space-y-4">
+        {courses.map((course) => {
+          const courseChapters = chapters
+            .filter((c) => c.course_id === course.id)
+            .sort((a, b) => a.chapter_number - b.chapter_number);
           return (
-            <Card key={course.id} className="overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/30 px-5 py-3">
+            <Card key={course.id} className="p-4">
+              <div className="mb-3 flex items-center justify-between">
                 <div>
-                  <div className="text-base font-semibold">{course.name}</div>
-                  <div className="text-xs text-muted-foreground">{course.shortCode}</div>
-                </div>
-                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                  <span>{courseStats.chapters} chapters</span>
-                  <span>{courseStats.problems} source problems</span>
-                  <span>{courseStats.ceqs} CEQs</span>
-                  <span>{courseStats.core} core</span>
-                  <span className="text-violet-600 dark:text-violet-400">
-                    {courseStats.ready} ready to tutor
-                  </span>
-                  <span className="text-emerald-600 dark:text-emerald-400">
-                    {courseStats.published} published
-                  </span>
+                  <h3 className="font-semibold">{course.course_name}</h3>
+                  <p className="text-xs text-muted-foreground">{course.code} · {courseChapters.length} chapters</p>
                 </div>
               </div>
-              <div className="divide-y divide-border">
-                {chapters.map((ch) => {
-                  const m = chapterMeta(ch.id);
-                  return (
-                    <Link
-                      key={ch.id}
-                      to={`/ceq/course/${course.id}/chapter/${ch.id}`}
-                      className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/40"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">
-                          <span className="text-muted-foreground">Ch {ch.chapter_number}</span>{" "}
-                          · {ch.title}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-                          <span>{m.ceqs} CEQs</span>
-                          <span>{m.core} core</span>
-                          {m.ready > 0 && (
-                            <span className="text-violet-600 dark:text-violet-400">
-                              {m.ready} ready to tutor
-                            </span>
-                          )}
-                          {m.published > 0 && (
-                            <span className="text-emerald-600 dark:text-emerald-400">
-                              {m.published} published
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        Open Chapter <ArrowRight className="h-3 w-3" />
-                      </span>
-                    </Link>
-                  );
-                })}
+              <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                {courseChapters.map((ch) => (
+                  <Link
+                    key={ch.id}
+                    to={`/ceq/course/${course.id}/chapter/${ch.id}`}
+                    className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm hover:bg-accent/40"
+                  >
+                    <span className="truncate">
+                      <span className="font-mono text-xs text-muted-foreground">Ch {ch.chapter_number}</span>{" "}
+                      <span>{ch.chapter_name}</span>
+                    </span>
+                    <span className="ml-2 text-xs text-muted-foreground">→</span>
+                  </Link>
+                ))}
               </div>
             </Card>
           );
@@ -228,115 +76,44 @@ export default function CeqDashboard() {
       </div>
 
       {/* Recent CEQs */}
-      <div className="mt-10">
-        <h2 className="mb-3 text-lg font-semibold">Recent CEQs</h2>
-        {recent.length === 0 ? (
-          <Card className="p-6 text-center text-sm text-muted-foreground">
-            Start by opening a chapter and creating your first CEQ from a source problem.
-          </Card>
-        ) : (
-          <Card className="divide-y divide-border">
-            {recent.map((c) => {
-              const meta = chapterFor(c.source_problem_id);
-              return (
-                <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{c.title || "Untitled CEQ"}</div>
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {meta?.course?.shortCode}
-                      {meta?.ch && ` · Ch ${meta.ch.chapter_number} ${meta.ch.title}`}
-                      {" · "}
-                      {problemLabel(c.source_problem_id)}
-                    </div>
-                  </div>
-                  <Badge variant="outline" className="text-[10px]">
-                    {CEQ_TYPE_LABEL[c.ceq_type]}
-                  </Badge>
-                  <Badge className="text-[10px]">{STATUS_LABEL[c.status]}</Badge>
-                  <div className="flex gap-1">
-                    <Button asChild size="sm" variant="ghost">
-                      <Link to={`/ceq/create/${c.source_problem_id}`}>
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Link>
-                    </Button>
-                    <Button asChild size="sm" variant="ghost">
-                      <Link to={`/ceq/tutor/${c.id}`}>
-                        <Play className="h-3.5 w-3.5" />
-                      </Link>
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => duplicate(c)}>
-                      <Copy className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Recent CEQs</h2>
+      {ceqs.length === 0 ? (
+        <Card className="p-6 text-center text-sm text-muted-foreground">
+          No CEQs yet. Pick a chapter above, mark which textbook problems are core, then build CEQs from them.
+        </Card>
+      ) : (
+        <Card className="divide-y divide-border">
+          {ceqs.slice(0, 8).map((c) => (
+            <div key={c.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{c.title || "(untitled)"}</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">
+                  Updated {new Date(c.updated_at).toLocaleString()}
                 </div>
-              );
-            })}
-          </Card>
-        )}
-      </div>
+              </div>
+              <Badge variant="outline" className="text-[10px]">{STATUS_LABEL[c.status]}</Badge>
+              <Link to={`/ceq/create/${c.teaching_asset_id}`} className="text-xs text-primary hover:underline">Edit</Link>
+              <Link to={`/ceq/tutor/${c.id}`} className="text-xs text-primary hover:underline">Tutor</Link>
+            </div>
+          ))}
+        </Card>
+      )}
     </CeqLayout>
   );
 }
 
-function StatPill({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone?: "violet" | "emerald";
-}) {
+function StatPill({ label, value, tone }: { label: string; value: number; tone?: "amber" | "blue" | "violet" | "orange" | "emerald" }) {
+  const color =
+    tone === "amber" ? "text-amber-600"
+    : tone === "blue" ? "text-blue-600"
+    : tone === "violet" ? "text-violet-600"
+    : tone === "orange" ? "text-orange-600"
+    : tone === "emerald" ? "text-emerald-600"
+    : "text-foreground";
   return (
-    <div
-      className={cn(
-        "flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1",
-        tone === "violet" && "border-violet-500/30",
-        tone === "emerald" && "border-emerald-500/30",
-      )}
-    >
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-semibold tabular-nums">{value}</span>
-    </div>
-  );
-}
-
-function QuickCard({
-  title,
-  items,
-  empty,
-}: {
-  title: string;
-  empty: string;
-  items: { id: string; primary: string; secondary?: string; to: string; icon?: React.ReactNode }[];
-}) {
-  return (
-    <Card className="p-4">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {title}
-      </div>
-      {items.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{empty}</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {items.map((it) => (
-            <li key={it.id}>
-              <Link
-                to={it.to}
-                className="flex items-start gap-2 rounded px-1.5 py-1 hover:bg-muted/50"
-              >
-                {it.icon}
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm">{it.primary}</div>
-                  {it.secondary && (
-                    <div className="truncate text-[11px] text-muted-foreground">{it.secondary}</div>
-                  )}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+    <Card className="px-3 py-2">
+      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={`text-xl font-semibold ${color}`}>{value}</div>
     </Card>
   );
 }
