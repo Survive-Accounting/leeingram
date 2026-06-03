@@ -1,77 +1,115 @@
+
 ## Goal
 
-Slim down `/` (StagingLandingPage), gate the laptop study tools by admin role, add a "Common Exam Questions" waitlist card visible to everyone, add an admin-only "Coming Later" section, and simplify the bottom contact form.
+Turn /ceq into a real tool wired to our actual courses / chapters / teaching_assets, with a workflow that mirrors how Lee actually works:
 
-## Assumptions (please confirm)
+1. Pick a chapter
+2. Scroll its real source problems, mark which ones are **core**
+3. Open a core problem → see the textbook instruction + solution
+4. Draft a CEQ idea: pick **type**, write a **draft instruction**, toggle which **teaching blocks** to include
+5. Hit **Generate with AI** → Claude drafts the full CEQ (prompt, answer, explanation, requested teaching blocks)
+6. Refine inline, save, status flow (draft → approved → ready to tutor → ready to film → published)
 
-- "Admin" = the `useIsStaff()` hook already in the codebase (admins + VAs). Used for all the admin-only logic below.
-- Non-admin handling of Journal Entry Helper: **completely hidden** (not even greyed out). Admins still see it as a clickable, fully-functional card alongside Homework Problem Helper.
-- "Common Exam Questions" card sits next to Homework Problem Helper in the main tool grid (visible to everyone). It is a coming-soon card with a "Join Waitlist for 20% off" button instead of "Open Helper". TikTok-style video tutorials are described in the card copy only — no actual video player yet.
-- Waitlist email storage: insert into a new `exam_questions_waitlist` table (email, created_at, source) and fire a notification email to lee@survivestudios.com via the existing `send-contact-notification` edge function (with a `subject` like "New Common Exam Questions waitlist signup").
+Wipe all mock data. Start empty.
 
-## Changes
+## Scope
 
-### 1. Hero copy (`StagingHero.tsx`)
-- Replace the headline/subhead area with:
-  - H1: "Help build the best way to cram for accounting exams."
-  - Sub: "Try Survive Accounting for free. Paid exam prep content coming soon."
-- Keep CTA buttons as-is.
+- Replace mock COURSES / CHAPTERS / SOURCE_PROBLEMS with live Supabase data
+- Replace localStorage CEQ store + core-asset store with real tables
+- Simplify the four /ceq pages to match the new workflow
+- Add one Anthropic-powered edge function to generate a CEQ draft
 
-### 2. Remove the red "Free Beta / Your exam is coming up" section
-- In `StagingLandingPage.tsx`, remove the `<StagingFinalCtaSection />` render and the navy→red gradient bridge above it.
+Out of scope (keep for later): tutor whiteboard polish, variables, student-facing publishing, analytics, PDF export.
 
-### 3. Reorder sections on the landing page
-New order:
-1. Navbar
-2. Hero
-3. SocialProofStrip
-4. LandingStudyPreviewerSection (laptop)
-5. StagingTestimonialsSection
-6. **WelcomeVideoSection** ("A quick hello from Lee") — moved here from above the laptop
-7. ContactForm (simplified)
-8. Footer
+## Database (new tables)
 
-### 4. Laptop study tools — role-gated (`StudyPreviewer.tsx` + `RetroTerminalFrame.tsx`)
-- Pass `isAdmin` (from `useIsStaff`) into `StudyPreviewer`, forward into `RetroTerminalFrame` as a new prop.
-- TERMINAL_TOOLS becomes dynamic:
-  - Everyone: **Homework Problem Helper** — CTA label changes from "Open helper" to a **"BETA"** badge/pill style at the bottom-right of the card (replacing the "Open helper ▸" line).
-  - Everyone: new **Common Exam Questions** card — copy: "TikTok-style video tutorials of what you'll see on exams." Bottom CTA = "Join Waitlist for 20% off ▸". Clicking opens the new waitlist modal (does not open a tool iframe).
-  - Admins only: **Journal Entry Helper** card, fully clickable, normal CTA. (Hidden entirely for non-admins.)
-- RetroTerminalFrame: add a `ctaVariant?: "default" | "beta-badge"` per-tool so the Homework Helper card renders a small "BETA" pill instead of the "▸" arrow line, while everything else keeps the existing footer cue.
-- Card click handler in `StudyPreviewer` already supports tool keys; add `common-exam` key that opens the waitlist modal instead of an iframe.
+**`ceqs`** — one row per CEQ
+- `id uuid pk`
+- `teaching_asset_id uuid fk → teaching_assets(id) on delete cascade`
+- `title text`
+- `ceq_type text` (multiple_choice | short_answer | journal_entry | calculation | t_account | true_false | matching | fill_in_blank)
+- `difficulty text` (easy | medium | hard)
+- `status text` (drafted | approved | ready_to_tutor | ready_to_film | published) default 'drafted'
+- `draft_instruction text` — Lee's seed prompt before AI runs
+- `student_prompt text`, `answer text`, `explanation text`
+- `mc_choices jsonb` default `'[]'`
+- Teaching block content: `formula_block`, `je_block`, `t_account_block`, `teaching_script`, `common_mistake`, `student_explanation`, `admin_notes` (all text)
+- Teaching block toggles: `include_formula`, `include_je`, `include_t_accounts`, `include_teaching_script`, `include_common_mistake`, `include_student_explanation`, `progressive_reveal` (all bool)
+- `thinking jsonb` default `'{}'` (keep optional journal fields)
+- `created_at`, `updated_at` (with trigger)
 
-### 5. Admin-only "Coming Later" section (bottom of the laptop screen)
-- Replace the existing "MORE STUDY TOOLS ARE COMING / Share Feedback" strip with admin-gated rendering inside `RetroTerminalFrame`:
-  - Non-admin: hide the strip entirely.
-  - Admin: render a labeled "COMING LATER" block listing four read-only chips:
-    - Practice Exams & Quizzes
-    - Journal Entry Helper
-    - Concepts to Know
-    - Get 1on1 Tutoring
-  - Keep the existing phosphor/dashed styling consistent with the terminal.
-- Note: `JEHelperPanel.tsx` also has a "Share Feedback" button — leave that one alone (it's inside the JE tool, not the laptop chrome).
+**`teaching_asset_ceq_flags`** — marks a textbook problem as a CEQ-worthy core asset
+- `teaching_asset_id uuid pk fk → teaching_assets(id)`
+- `is_core boolean not null default true`
+- `marked_by uuid` (nullable), `marked_at timestamptz default now()`
 
-### 6. Waitlist modal + backend
-- New component `CommonExamQuestionsWaitlistModal.tsx` (dashboard folder): minimal modal — title, one short sentence, email input, "Join Waitlist" button, success state.
-- New migration: `exam_questions_waitlist` table (id, email, source, created_at) with GRANT INSERT to `anon` + `authenticated` and `SELECT` to authenticated only, plus appropriate RLS (allow public insert, no public select).
-- On submit: insert row, then invoke `send-contact-notification` with `{ name: "Waitlist signup", email, subject: "Common Exam Questions waitlist", message: "New waitlist signup for Common Exam Questions / 20% off." }`. (No new edge function needed — reuses the existing Resend pipeline that already emails Lee.)
+Both tables: GRANT SELECT/INSERT/UPDATE/DELETE to `authenticated`, GRANT ALL to `service_role`, RLS on, allow all for `authenticated` (internal tool, gated by existing /ceq RoleRouteGuard).
 
-### 7. Contact form simplification (`ContactForm.tsx`)
-- Header copy: "Get in touch with Lee" (replace "Stuck, confused, or have an idea? Send it to Lee.").
-- Remove the subject dropdown entirely (and the `SUBJECTS` constant). Send `subject: "Message from landing page"` to the edge function so notifications still work.
-- Left column copy: "I personally read and reply to all messages." (Replace whatever is there now — confirm by reading lines 80–204 during build.)
-- Keep name / email / message fields and submit button. Button label: "Send Lee a message".
+## UI changes
 
-## Out of scope
-- No changes to GetAccess.tsx, CourseLanding.tsx, StudentDashboard.tsx, or any other page that mentions "Free Beta" / "Your exam is coming up" — only `/` (StagingLandingPage) is being slimmed.
-- No actual TikTok video player — only the card + waitlist flow.
-- No new admin tools UI; the bottom "Coming Later" block is read-only chips.
+### `/ceq` (dashboard) — simplify
+- Pull real courses + chapters from Supabase
+- Per course: chapter list with counts of `source problems`, `core marked`, `CEQs`, `ready to tutor`, `published`
+- "Recent CEQs" list (last 8) — still links to edit/tutor
+- Remove all dummy "Continue Building / Core Assets Without CEQs" hero cards until we have real data; show empty states
 
-## Files touched
-- `src/pages/StagingLandingPage.tsx` (reorder, remove final CTA)
-- `src/components/landing/StagingHero.tsx` (copy)
-- `src/components/landing/ContactForm.tsx` (simplify)
-- `src/components/study-previewer/StudyPreviewer.tsx` (role-aware tool list, waitlist click)
-- `src/components/study-previewer/RetroTerminalFrame.tsx` (BETA badge variant, admin-only Coming Later block)
-- `src/components/dashboard/CommonExamQuestionsWaitlistModal.tsx` (new)
-- Supabase migration: `exam_questions_waitlist` table + RLS + GRANTs
+### `/ceq/course/:courseId/chapter/:chapterId` — Chapter explorer (the main workspace)
+Two modes via tabs at top:
+- **Mark Core** (default) — fast scrollable list of every `teaching_assets` row in the chapter, grouped by `source_type` (BE / E / P). Each row: `source_number`, truncated `survive_problem_text`, star toggle → writes to `teaching_asset_ceq_flags`. No CEQ noise here.
+- **Build CEQs** — only rows flagged core. For each: shows full instruction + solution side-by-side preview, list of existing CEQs, and a "+ New CEQ" button → opens creator.
+
+Filters: All / Needs CEQ / Has CEQ / Ready to Tutor / Published.
+
+### `/ceq/create/:teachingAssetId` — Creator (renamed param)
+Two-pane layout:
+- **Left (read-only source):** course/chapter header, `survive_problem_text`, `survive_solution_text`, JE block if present
+- **Right (CEQ form):**
+  1. Type (dropdown), Difficulty, Title
+  2. Draft instruction (textarea) — Lee's seed of what the CEQ should ask
+  3. Teaching blocks to include (checkboxes: Formula, JE, T-Accounts, Teaching Script, Common Mistake, Student Explanation, Progressive Reveal)
+  4. **[ Generate with AI ]** button → calls edge function, fills student_prompt / answer / explanation / requested block contents
+  5. Editable fields for everything (so Lee can refine after AI)
+  6. Status selector + Save / Save & Tutor / Duplicate
+
+Multiple CEQs per asset supported — list existing ones at top of right pane to switch between.
+
+### `/ceq/tutor/:ceqId`
+- Fetch CEQ + parent teaching_asset from Supabase; keep current focus-mode skeleton; no other changes.
+
+## Edge function
+
+**`supabase/functions/ceq-generate/index.ts`**
+- Auth: verify_jwt = true (internal tool)
+- Input: `{ teachingAssetId, ceqType, difficulty, draftInstruction, includeBlocks: {...} }`
+- Loads source problem text + solution from Supabase
+- Calls Anthropic directly (`claude-sonnet-4-20250514`, `ANTHROPIC_API_KEY`, per project rules — NOT Lovable AI gateway)
+- Returns JSON: `{ title, student_prompt, answer, explanation, mc_choices, formula_block, je_block, t_account_block, teaching_script, common_mistake, student_explanation }` (only fills blocks that were toggled on)
+- Frontend merges into the form — Lee refines from there
+
+## Files
+
+New:
+- `supabase/migrations/...` create the two tables + grants + RLS + updated_at trigger
+- `supabase/functions/ceq-generate/index.ts`
+- `src/ceq/api.ts` — Supabase queries (courses, chapters, assets-by-chapter, ceqs, flags, save/duplicate)
+- `src/ceq/hooks.ts` — React Query hooks wrapping `api.ts`
+
+Rewrite:
+- `src/ceq/types.ts` — align to DB schema, drop mock-specific fields
+- `src/pages/ceq/CeqDashboard.tsx`
+- `src/pages/ceq/CeqChapter.tsx` (two-tab Mark Core / Build CEQs)
+- `src/pages/ceq/CeqCreate.tsx` (two-pane creator + AI button)
+- `src/pages/ceq/CeqTutor.tsx` (swap data source to Supabase)
+
+Delete:
+- `src/ceq/mockData.ts`
+- localStorage logic in `src/ceq/store.ts` (replace with React Query hooks)
+
+## Routing
+- Keep current routes; only the `:sourceProblemId` param becomes `:teachingAssetId` (uuid). Update `App.tsx` route + links.
+
+## Non-goals for this pass
+- No student-facing rendering
+- No tutor whiteboard upgrades
+- No variable generation, no validators
+- No bulk operations / batch AI

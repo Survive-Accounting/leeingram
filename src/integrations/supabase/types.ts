@@ -2091,6 +2091,107 @@ export type Database = {
         }
         Relationships: []
       }
+      ceqs: {
+        Row: {
+          admin_notes: string
+          answer: string
+          ceq_type: string
+          common_mistake: string
+          created_at: string
+          difficulty: string
+          draft_instruction: string
+          explanation: string
+          formula_block: string
+          id: string
+          include_common_mistake: boolean
+          include_formula: boolean
+          include_je: boolean
+          include_student_explanation: boolean
+          include_t_accounts: boolean
+          include_teaching_script: boolean
+          je_block: string
+          mc_choices: Json
+          progressive_reveal: boolean
+          status: string
+          student_explanation: string
+          student_prompt: string
+          t_account_block: string
+          teaching_asset_id: string
+          teaching_script: string
+          thinking: Json
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          admin_notes?: string
+          answer?: string
+          ceq_type?: string
+          common_mistake?: string
+          created_at?: string
+          difficulty?: string
+          draft_instruction?: string
+          explanation?: string
+          formula_block?: string
+          id?: string
+          include_common_mistake?: boolean
+          include_formula?: boolean
+          include_je?: boolean
+          include_student_explanation?: boolean
+          include_t_accounts?: boolean
+          include_teaching_script?: boolean
+          je_block?: string
+          mc_choices?: Json
+          progressive_reveal?: boolean
+          status?: string
+          student_explanation?: string
+          student_prompt?: string
+          t_account_block?: string
+          teaching_asset_id: string
+          teaching_script?: string
+          thinking?: Json
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_notes?: string
+          answer?: string
+          ceq_type?: string
+          common_mistake?: string
+          created_at?: string
+          difficulty?: string
+          draft_instruction?: string
+          explanation?: string
+          formula_block?: string
+          id?: string
+          include_common_mistake?: boolean
+          include_formula?: boolean
+          include_je?: boolean
+          include_student_explanation?: boolean
+          include_t_accounts?: boolean
+          include_teaching_script?: boolean
+          je_block?: string
+          mc_choices?: Json
+          progressive_reveal?: boolean
+          status?: string
+          student_explanation?: string
+          student_prompt?: string
+          t_account_block?: string
+          teaching_asset_id?: string
+          teaching_script?: string
+          thinking?: Json
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ceqs_teaching_asset_id_fkey"
+            columns: ["teaching_asset_id"]
+            isOneToOne: false
+            referencedRelation: "teaching_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       changelog: {
         Row: {
           created_at: string
@@ -8119,6 +8220,35 @@ export type Database = {
           tag?: string
         }
         Relationships: []
+      }
+      teaching_asset_ceq_flags: {
+        Row: {
+          is_core: boolean
+          marked_at: string
+          marked_by: string | null
+          teaching_asset_id: string
+        }
+        Insert: {
+          is_core?: boolean
+          marked_at?: string
+          marked_by?: string | null
+          teaching_asset_id: string
+        }
+        Update: {
+          is_core?: boolean
+          marked_at?: string
+          marked_by?: string | null
+          teaching_asset_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teaching_asset_ceq_flags_teaching_asset_id_fkey"
+            columns: ["teaching_asset_id"]
+            isOneToOne: true
+            referencedRelation: "teaching_assets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       teaching_assets: {
         Row: {

@@ -356,7 +356,7 @@ const AppRoutes = () => {
         <Route path="/beta-spring2026" element={<ProtectedRoute><BetaSpring2026Dashboard /></ProtectedRoute>} />
         <Route path="/ceq" element={<ProtectedRoute><CeqDashboard /></ProtectedRoute>} />
         <Route path="/ceq/course/:courseId/chapter/:chapterId" element={<ProtectedRoute><CeqChapter /></ProtectedRoute>} />
-        <Route path="/ceq/create/:sourceProblemId" element={<ProtectedRoute><CeqCreate /></ProtectedRoute>} />
+        <Route path="/ceq/create/:teachingAssetId" element={<ProtectedRoute><CeqCreate /></ProtectedRoute>} />
         <Route path="/ceq/tutor/:ceqId" element={<ProtectedRoute><CeqTutor /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
