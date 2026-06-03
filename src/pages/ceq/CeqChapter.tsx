@@ -209,29 +209,6 @@ export default function CeqChapter() {
           )}
         </DialogContent>
       </Dialog>
-
-      {/* Helper console preview modal */}
-      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
-        <DialogContent className="max-w-5xl">
-          <DialogHeader>
-            <DialogTitle className="font-mono">
-              {preview?.source_number || preview?.asset_name}
-              {preview?.problem_title && (
-                <span className="ml-2 font-sans text-sm font-normal text-muted-foreground">
-                  · {preview.problem_title}
-                </span>
-              )}
-            </DialogTitle>
-          </DialogHeader>
-          {preview && (
-            <iframe
-              src={`/solutions/${preview.asset_name}`}
-              title={`Preview ${preview.asset_name}`}
-              className="h-[80vh] w-full rounded border border-border bg-background"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
     </CeqLayout>
   );
 }
