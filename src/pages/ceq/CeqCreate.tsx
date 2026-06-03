@@ -134,7 +134,7 @@ export default function CeqCreate() {
                 <Select value={draft.difficulty} onChange={(v) => update("difficulty", v as CEQDifficulty)} options={DIFFICULTIES} />
               </Field>
               <Field label="Status">
-                <Select value={draft.status} onChange={(v) => update("status", v as CEQStatus)} options={STATUSES} labels={STATUS_LABEL} />
+                <Select value={draft.status} onChange={(v) => update("status", v as Exclude<CEQStatus, "no_ceq">)} options={STATUSES} labels={STATUS_LABEL} />
               </Field>
             </div>
 
