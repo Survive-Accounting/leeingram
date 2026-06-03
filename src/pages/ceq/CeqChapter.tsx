@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Star, Plus, Loader2, Image as ImageIcon, ChevronRight, Eye } from "lucide-react";
+import { Star, Plus, Loader2, Image as ImageIcon, ChevronRight } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import { useCoreFlags, useToggleCore, useAllCEQs } from "@/ceq/store";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
