@@ -8250,6 +8250,41 @@ export type Database = {
           },
         ]
       }
+      teaching_asset_ceq_part_focus: {
+        Row: {
+          created_at: string
+          id: string
+          part_index: number
+          part_label: string
+          teaching_asset_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          part_index: number
+          part_label?: string
+          teaching_asset_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          part_index?: number
+          part_label?: string
+          teaching_asset_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teaching_asset_ceq_part_focus_teaching_asset_id_fkey"
+            columns: ["teaching_asset_id"]
+            isOneToOne: false
+            referencedRelation: "teaching_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teaching_assets: {
         Row: {
           admin_notes: Json

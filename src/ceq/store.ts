@@ -9,6 +9,7 @@ export const ceqKeys = {
   chapterAssets: (chapterId: string) => ["ceq", "assets", chapterId] as const,
   asset: (id: string) => ["ceq", "asset", id] as const,
   coreFlags: (chapterId?: string) => ["ceq", "coreFlags", chapterId ?? "all"] as const,
+  partFocus: (chapterId?: string) => ["ceq", "partFocus", chapterId ?? "all"] as const,
   ceqs: (teachingAssetId?: string) => ["ceq", "ceqs", teachingAssetId ?? "all"] as const,
   allCeqs: ["ceq", "ceqs", "all"] as const,
   ceq: (id: string) => ["ceq", "ceq", id] as const,
@@ -64,6 +65,31 @@ export function useToggleCore() {
     mutationFn: ({ teachingAssetId, isCore }: { teachingAssetId: string; isCore: boolean }) =>
       api.setCoreFlag(teachingAssetId, isCore),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ceq", "coreFlags"] }),
+  });
+}
+
+export function usePartFocus(chapterId?: string) {
+  return useQuery({
+    queryKey: ceqKeys.partFocus(chapterId),
+    queryFn: () => api.fetchPartFocus(chapterId),
+  });
+}
+
+export function useTogglePartFocus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      teachingAssetId,
+      partIndex,
+      partLabel,
+      on,
+    }: {
+      teachingAssetId: string;
+      partIndex: number;
+      partLabel: string;
+      on: boolean;
+    }) => api.togglePartFocus(teachingAssetId, partIndex, partLabel, on),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["ceq", "partFocus"] }),
   });
 }
 

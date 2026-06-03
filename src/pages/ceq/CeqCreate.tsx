@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Loader2, Sparkles, Save, Copy, Trash2, Play } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
-import { useCEQsForAsset, useCreateCEQ, useDeleteCEQ, useDuplicateCEQ, useSaveCEQ } from "@/ceq/store";
+import { useCEQsForAsset, useCreateCEQ, useDeleteCEQ, useDuplicateCEQ, useSaveCEQ, usePartFocus } from "@/ceq/store";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqChapterUrl } from "@/ceq/slugs";
 import { generateCEQDraft } from "@/ceq/api";
+import { getInstructions, partLabel } from "@/ceq/instructions";
 import { CEQ_TYPE_LABEL, DIFFICULTY_LABEL, STATUS_LABEL, type CEQ, type CEQDifficulty, type CEQStatus, type CEQType } from "@/ceq/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +54,20 @@ export default function CeqCreate() {
   const { course, chapter, asset, isLoading: resolveLoading } = useCeqResolve({ courseSlug, chapterSlug, assetSlug });
   const teachingAssetId = asset?.id;
   const { data: existing = [] } = useCEQsForAsset(teachingAssetId);
+  const { data: allFocus = [] } = usePartFocus(chapter?.id);
+
+  // Build focus parts for this asset by mapping focused indexes onto the parsed instruction list
+  const focusParts = useMemo(() => {
+    if (!asset) return [] as { index: number; label: string; text: string }[];
+    const focused = new Set(
+      allFocus.filter((f) => f.teaching_asset_id === asset.id).map((f) => f.part_index),
+    );
+    if (focused.size === 0) return [];
+    const instructions = getInstructions(asset as any);
+    return instructions
+      .map((text, index) => ({ index, label: partLabel(text, index), text }))
+      .filter((p) => focused.has(p.index));
+  }, [asset, allFocus]);
 
   const createMut = useCreateCEQ();
   const saveMut = useSaveCEQ();
@@ -63,15 +78,20 @@ export default function CeqCreate() {
   const [draft, setDraft] = useState<Draft>(BLANK_DRAFT(teachingAssetId ?? ""));
   const [generating, setGenerating] = useState(false);
 
-  // Load active ceq into draft
+  // Load active ceq into draft; for new drafts, prefill with focus parts when present
   useEffect(() => {
     if (activeId) {
       const found = existing.find((c) => c.id === activeId);
       if (found) setDraft(found);
     } else if (teachingAssetId) {
-      setDraft(BLANK_DRAFT(teachingAssetId));
+      const blank = BLANK_DRAFT(teachingAssetId);
+      if (focusParts.length > 0 && !blank.draft_instruction) {
+        blank.draft_instruction =
+          "Focus on:\n" + focusParts.map((p) => `${p.label} ${p.text}`).join("\n");
+      }
+      setDraft(blank);
     }
-  }, [activeId, existing, teachingAssetId]);
+  }, [activeId, existing, teachingAssetId, focusParts]);
 
   if (resolveLoading) {
     return <CeqLayout><div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading source problem…</div></CeqLayout>;
@@ -101,9 +121,14 @@ export default function CeqCreate() {
         draftInstruction: draft.draft_instruction ?? "",
         title: draft.title,
         includeBlocks,
+        focusParts: focusParts.length > 0 ? focusParts : undefined,
       });
       setDraft((d) => ({ ...d, ...result }));
-      toast.success("AI draft generated — refine as needed");
+      toast.success(
+        focusParts.length > 0
+          ? `AI draft generated — scoped to ${focusParts.map((p) => p.label).join(", ")}`
+          : "AI draft generated — refine as needed",
+      );
     } catch (e: any) {
       toast.error(e?.message ?? "Generation failed");
     } finally {
@@ -155,6 +180,12 @@ export default function CeqCreate() {
           <Link to="/ceq" className="text-xs text-muted-foreground hover:text-foreground">← Dashboard</Link>
         )}
         <h1 className="mt-1 font-mono text-lg font-semibold">{asset.source_number || asset.asset_name}</h1>
+        {focusParts.length > 0 && (
+          <div className="mt-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+            <span className="font-semibold">CEQ scoped to focused parts:</span>{" "}
+            {focusParts.map((p) => p.label).join(", ")}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

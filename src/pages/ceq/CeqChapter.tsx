@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Star, Plus, Loader2, Image as ImageIcon, ChevronRight } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
-import { useCoreFlags, useToggleCore, useAllCEQs } from "@/ceq/store";
+import {
+  useCoreFlags,
+  useToggleCore,
+  useAllCEQs,
+  usePartFocus,
+  useTogglePartFocus,
+} from "@/ceq/store";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqAssetUrl } from "@/ceq/slugs";
 import {
@@ -12,6 +18,7 @@ import {
   type SourceGroup,
   type TeachingAssetLite,
 } from "@/ceq/types";
+import { getInstructions, partLabel } from "@/ceq/instructions";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,10 +37,22 @@ export default function CeqChapter() {
   const { course, chapter, assets, isLoading } = useCeqResolve({ courseSlug, chapterSlug });
   const { data: coreSet = new Set<string>() } = useCoreFlags(chapter?.id);
   const { data: allCeqs = [] } = useAllCEQs();
+  const { data: partFocusRows = [] } = usePartFocus(chapter?.id);
   const toggleCore = useToggleCore();
+  const togglePartFocus = useTogglePartFocus();
 
   const [mode, setMode] = useState<Mode>("mark_core");
   const [screenshot, setScreenshot] = useState<TeachingAssetLite | null>(null);
+
+  // Map assetId -> Set<partIndex> of focused parts
+  const focusByAsset = useMemo(() => {
+    const m = new Map<string, Set<number>>();
+    partFocusRows.forEach((r) => {
+      if (!m.has(r.teaching_asset_id)) m.set(r.teaching_asset_id, new Set());
+      m.get(r.teaching_asset_id)!.add(r.part_index);
+    });
+    return m;
+  }, [partFocusRows]);
 
   // Per-chapter persisted collapse state
   const storageKey = chapter ? `ceq-chapter-open:${chapter.id}` : "";
@@ -176,7 +195,14 @@ export default function CeqChapter() {
                           ceqs={ceqsByAsset.get(a.id) ?? []}
                           mode={mode}
                           isStudent={isStudent}
+                          focusedParts={focusByAsset.get(a.id) ?? new Set<number>()}
                           onToggleCore={() => handleToggle(a.id)}
+                          onTogglePart={(idx, label, on) =>
+                            togglePartFocus.mutate(
+                              { teachingAssetId: a.id, partIndex: idx, partLabel: label, on },
+                              { onError: (e: any) => toast.error(e?.message ?? "Failed") },
+                            )
+                          }
                           onOpenScreenshot={() => setScreenshot(a)}
                           ceqHref={ceqAssetUrl(course, chapter, a)}
                         />
@@ -215,25 +241,15 @@ export default function CeqChapter() {
 
 // ---------- Slimmed inline preview row ----------
 
-function getInstructions(a: TeachingAssetLite): string[] {
-  if (a.instruction_list && a.instruction_list.trim()) {
-    return a.instruction_list
-      .split(/\r?\n/)
-      .map((s) => s.replace(/^\s*[-•*]\s*/, "").trim())
-      .filter(Boolean);
-  }
-  return [a.instruction_1, a.instruction_2, a.instruction_3, a.instruction_4, a.instruction_5]
-    .map((s) => (s ?? "").trim())
-    .filter(Boolean);
-}
-
 interface AssetRowProps {
   asset: TeachingAssetLite;
   isCore: boolean;
   ceqs: { id: string; status: keyof typeof STATUS_LABEL }[];
   mode: Mode;
   isStudent: boolean;
+  focusedParts: Set<number>;
   onToggleCore: () => void;
+  onTogglePart: (index: number, label: string, on: boolean) => void;
   onOpenScreenshot: () => void;
   ceqHref: string;
 }
@@ -244,7 +260,9 @@ function AssetRow({
   ceqs,
   mode,
   isStudent,
+  focusedParts,
   onToggleCore,
+  onTogglePart,
   onOpenScreenshot,
   ceqHref,
 }: AssetRowProps) {
@@ -252,6 +270,15 @@ function AssetRow({
   const hasShot = !!a.solution_screenshot_url;
   const instructions = useMemo(() => getInstructions(a), [a]);
   const hasExplanation = !!(a.survive_solution_text && a.survive_solution_text.trim());
+  const canFocusParts = !isStudent && isCore && instructions.length > 0;
+  const focusedLabels = useMemo(
+    () =>
+      instructions
+        .map((ins, i) => ({ i, label: partLabel(ins, i) }))
+        .filter(({ i }) => focusedParts.has(i))
+        .map(({ label }) => label),
+    [instructions, focusedParts],
+  );
 
   return (
     <div
@@ -307,6 +334,11 @@ function AssetRow({
                 {STATUS_LABEL[c.status]}
               </Badge>
             ))}
+            {focusedLabels.length > 0 && (
+              <Badge className="bg-amber-500/15 text-[10px] font-mono text-amber-600 border border-amber-500/40">
+                Focus: {focusedLabels.join(", ")}
+              </Badge>
+            )}
           </div>
         </div>
 
@@ -331,11 +363,45 @@ function AssetRow({
         )}
 
         {instructions.length > 0 && (
-          <ol className="ml-5 list-decimal space-y-0.5 text-xs text-muted-foreground">
-            {instructions.map((ins, i) => (
-              <li key={i} className="leading-relaxed">{ins}</li>
-            ))}
-          </ol>
+          <ul className="space-y-1 text-xs text-muted-foreground">
+            {instructions.map((ins, i) => {
+              const label = partLabel(ins, i);
+              const isFocused = focusedParts.has(i);
+              return (
+                <li key={i} className="flex items-start gap-1.5 leading-relaxed">
+                  {canFocusParts ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => onTogglePart(i, label, !isFocused)}
+                          className="mt-0.5 shrink-0 rounded p-0.5 hover:bg-accent"
+                          aria-label={isFocused ? "Remove focus" : "Focus CEQ on this part"}
+                        >
+                          <Star
+                            className={cn(
+                              "h-3.5 w-3.5",
+                              isFocused
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-muted-foreground/40",
+                            )}
+                          />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {isFocused ? "Remove focus" : "Focus CEQ generation on this part"}
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <span className="mt-0.5 inline-block w-4 shrink-0 text-right font-mono text-muted-foreground/60">
+                      {i + 1}.
+                    </span>
+                  )}
+                  <span className={cn(isFocused && "text-foreground")}>{ins}</span>
+                </li>
+              );
+            })}
+          </ul>
         )}
 
         {hasExplanation && (
