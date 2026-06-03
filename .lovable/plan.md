@@ -1,78 +1,35 @@
-## 1. Pretty, SEO-friendly URLs for /ceq
+## Changes to CEQ Mark Core (`src/pages/ceq/CeqChapter.tsx`)
 
-Switch from UUIDs to readable slugs.
+### 1. Show the textbook topic descriptor
+Each row currently shows just `source_number` (e.g. `Ex 12-14`). Add the short descriptor that lives in `teaching_assets.problem_title` (e.g. "Using the Cash account to determine cash flows").
 
-**New routes** (old UUID routes kept as redirects so existing links don't break):
+Row format:
 ```
-/ceq/:courseSlug/ch:chapterNumber           e.g. /ceq/intro2/ch12
-/ceq/:courseSlug/ch:chapterNumber/:assetSlug   for the CEQ creator
+[★]  Ex 12-14  ·  Using the Cash account to determine cash flows   [screenshot icon] [preview icon]
 ```
 
-**Course slug map** (hard-coded — only 4 courses ever):
-- `11111111…` → `intro1`
-- `22222222…` → `intro2`
-- `33333333…` → `ia1`
-- `44444444…` → `ia2`
+- Muted color for the title text so the source number stays scannable.
+- Truncate with `line-clamp-1` on narrow widths; show full on hover via `title=`.
+- Include `problem_title` in the existing `fetchAssets` select in `src/ceq/store.ts` (and the `TeachingAsset` type in `src/ceq/types.ts`).
 
-**Chapter** = `ch12` (just the number — chapter name in `<h1>` and `<title>` for SEO, not the URL — keeps URLs short and stable if names get renamed).
+### 2. New "Preview problem" icon (per row)
+Add a second icon button next to the textbook-screenshot icon, using lucide `Eye` (or `Maximize2`). Clicking it opens a shadcn `Dialog` that embeds the existing Practice Problem Helper view for that asset.
 
-**Asset** = the source number lower-cased and slugified (`Ex 12-1` → `ex-12-1`).
+- Reuse the already-built student practice console at `/solutions/:assetCode` by rendering it inside the modal via `<iframe src={`/solutions/${asset.asset_name}`} />`.
+- Modal size: `max-w-5xl`, height `85vh`, iframe fills it.
+- Icon is always enabled (every asset has a practice view), unlike the screenshot icon which is conditional on `solution_screenshot_url`.
+- Tooltip: "Preview in helper console".
 
-**Backward compat:** old `/ceq/course/:uuid/chapter/:uuid` and `/ceq/create/:uuid` routes stay mounted and 301-redirect (client-side `<Navigate>`) to the new slug URLs.
+### Icons summary on each row
+| Icon | Library | Action |
+|---|---|---|
+| Star (filled when core) | lucide `Star` | toggle core |
+| Image | lucide `Image` | textbook screenshot modal (only if `solution_screenshot_url`) |
+| Eye | lucide `Eye` | preview problem in helper console modal (always) |
 
-### Future student-facing view
+### Files touched
+- `src/pages/ceq/CeqChapter.tsx` — row UI, new preview Dialog
+- `src/ceq/store.ts` — include `problem_title` in select
+- `src/ceq/types.ts` — add `problem_title?: string`
 
-When this becomes student-facing, **no URL change needed** — same slug routes work. We add a `?view=student` (or a `/learn/...` mirror) and branch the UI inside the page component:
-- `view=student` → hide Mark Core / Build CEQs admin tabs, show only published CEQs in a clean learner layout
-- default → current admin workflow
-
-This keeps SEO on one canonical URL and avoids splintering the route tree.
-
----
-
-## 2. CEQ Mark Core — group toggles + screenshot modal
-
-On `/ceq/:course/ch:chapter` (Mark Core tab):
-
-**Collapsible group sections.** Each of the three groups becomes an accordion-style toggle, defaulting to collapsed except the first non-empty group:
-- ▸ Brief Exercises / Quick Studies · 28
-- ▸ Exercises · X
-- ▸ Problems · X
-
-Click header → expand/collapse. Group header shows count + how many are already marked core. State persisted in `localStorage` per chapter so Lee's last open/closed state sticks.
-
-**Screenshot icon per row.** Add a small image icon (lucide `Image`) next to the star, between Star and source number. Behavior:
-- If `teaching_assets.solution_screenshot_url` is set → icon is active (navy), click opens a modal showing the textbook screenshot.
-- If empty → icon is muted/disabled with tooltip "No screenshot uploaded".
-
-Modal: shadcn Dialog, just the image fitted into the viewport with the source number as title and a Close button. No editing in V1.
-
-**Note:** only 1 of 2,531 assets currently has `solution_screenshot_url` populated. The icon will work the moment we (or a future uploader flow) populate that column. No new table needed — we reuse the existing field.
-
----
-
-## 3. Fix source-number sort (12-1, 12-2, … 12-10)
-
-Currently sorted alphabetically as strings → `12-1, 12-10, 12-11, … 12-2`.
-
-Fix by sorting on a derived numeric key client-side in `useChapterAssets`:
-- Parse `source_number` (e.g. `Ex 12-10A`) into `(prefix, chapterNum, problemNum, suffix)` and sort by `(prefix-group, chapterNum, problemNum, suffix)`.
-- Prefix-group sorts already happen via grouping (BE/QS → EX → P), so the natural sort just needs to handle the trailing `12-N[A]?` segment as a real number.
-
-This same sort is applied wherever source problems are listed.
-
----
-
-## Files touched (no new tables, no schema changes)
-
-- `src/App.tsx` — add new slug routes, keep UUID routes as redirects
-- `src/ceq/slugs.ts` *(new)* — course/chapter/asset slug helpers
-- `src/ceq/store.ts` — natural source-number sort in `useChapterAssets`; add lookups by slug
-- `src/pages/ceq/CeqChapter.tsx` — read slug params, collapsible group sections, screenshot icon + modal, `view=student` branching stub
-- `src/pages/ceq/CeqCreate.tsx` — accept slug param, update back-link to slug URL
-- `src/pages/ceq/CeqDashboard.tsx` — emit slug links instead of UUID links
-
-## Out of scope for this pass
-- Uploading screenshots (separate flow — bucket already exists, no UI yet)
-- Building the full student-facing variant (just the `?view=student` branch hook; visual design comes later)
-- Renaming the existing `solution_screenshot_url` field
+No DB schema changes, no backend changes.

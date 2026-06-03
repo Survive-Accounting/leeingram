@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Star, Plus, Loader2, Image as ImageIcon, ChevronRight } from "lucide-react";
+import { Star, Plus, Loader2, Image as ImageIcon, ChevronRight, Eye } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import { useCoreFlags, useToggleCore, useAllCEQs } from "@/ceq/store";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
@@ -34,6 +34,7 @@ export default function CeqChapter() {
 
   const [mode, setMode] = useState<Mode>("mark_core");
   const [screenshot, setScreenshot] = useState<TeachingAssetLite | null>(null);
+  const [preview, setPreview] = useState<TeachingAssetLite | null>(null);
 
   // Per-chapter persisted collapse state
   const storageKey = chapter ? `ceq-chapter-open:${chapter.id}` : "";
@@ -209,9 +210,30 @@ export default function CeqChapter() {
                               </TooltipContent>
                             </Tooltip>
 
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  onClick={() => setPreview(a)}
+                                  className="mt-0.5 shrink-0 rounded p-1 text-primary transition hover:bg-accent"
+                                  aria-label="Preview in helper console"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent>Preview in helper console</TooltipContent>
+                            </Tooltip>
+
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-mono text-sm font-medium">{a.source_number || a.asset_name}</span>
+                                {a.problem_title && (
+                                  <span
+                                    className="truncate text-xs text-muted-foreground"
+                                    title={a.problem_title}
+                                  >
+                                    · {a.problem_title}
+                                  </span>
+                                )}
                                 {list.length > 0 && (
                                   <Badge variant="outline" className="text-[10px]">
                                     {list.length} CEQ{list.length === 1 ? "" : "s"}
@@ -223,7 +245,6 @@ export default function CeqChapter() {
                                   </Badge>
                                 ))}
                               </div>
-                              <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{a.survive_problem_text}</p>
                             </div>
 
                             <div className="flex shrink-0 items-center gap-1">
@@ -264,6 +285,29 @@ export default function CeqChapter() {
             />
           ) : (
             <p className="text-sm text-muted-foreground">No screenshot available.</p>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Helper console preview modal */}
+      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
+        <DialogContent className="max-w-5xl">
+          <DialogHeader>
+            <DialogTitle className="font-mono">
+              {preview?.source_number || preview?.asset_name}
+              {preview?.problem_title && (
+                <span className="ml-2 font-sans text-sm font-normal text-muted-foreground">
+                  · {preview.problem_title}
+                </span>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          {preview && (
+            <iframe
+              src={`/solutions/${preview.asset_name}`}
+              title={`Preview ${preview.asset_name}`}
+              className="h-[80vh] w-full rounded border border-border bg-background"
+            />
           )}
         </DialogContent>
       </Dialog>
