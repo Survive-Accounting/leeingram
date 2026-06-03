@@ -180,6 +180,12 @@ export default function CeqCreate() {
           <Link to="/ceq" className="text-xs text-muted-foreground hover:text-foreground">← Dashboard</Link>
         )}
         <h1 className="mt-1 font-mono text-lg font-semibold">{asset.source_number || asset.asset_name}</h1>
+        {focusParts.length > 0 && (
+          <div className="mt-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+            <span className="font-semibold">CEQ scoped to focused parts:</span>{" "}
+            {focusParts.map((p) => p.label).join(", ")}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
