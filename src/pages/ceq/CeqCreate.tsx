@@ -121,9 +121,14 @@ export default function CeqCreate() {
         draftInstruction: draft.draft_instruction ?? "",
         title: draft.title,
         includeBlocks,
+        focusParts: focusParts.length > 0 ? focusParts : undefined,
       });
       setDraft((d) => ({ ...d, ...result }));
-      toast.success("AI draft generated — refine as needed");
+      toast.success(
+        focusParts.length > 0
+          ? `AI draft generated — scoped to ${focusParts.map((p) => p.label).join(", ")}`
+          : "AI draft generated — refine as needed",
+      );
     } catch (e: any) {
       toast.error(e?.message ?? "Generation failed");
     } finally {
