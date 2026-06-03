@@ -18,7 +18,7 @@ import {
   type SourceGroup,
   type TeachingAssetLite,
 } from "@/ceq/types";
-import { getInstructions, partLabel } from "@/ceq/instructions";
+import { getInstructions, getProblemTextForDisplay, partLabel } from "@/ceq/instructions";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
