@@ -195,7 +195,14 @@ export default function CeqChapter() {
                           ceqs={ceqsByAsset.get(a.id) ?? []}
                           mode={mode}
                           isStudent={isStudent}
+                          focusedParts={focusByAsset.get(a.id) ?? new Set<number>()}
                           onToggleCore={() => handleToggle(a.id)}
+                          onTogglePart={(idx, label, on) =>
+                            togglePartFocus.mutate(
+                              { teachingAssetId: a.id, partIndex: idx, partLabel: label, on },
+                              { onError: (e: any) => toast.error(e?.message ?? "Failed") },
+                            )
+                          }
                           onOpenScreenshot={() => setScreenshot(a)}
                           ceqHref={ceqAssetUrl(course, chapter, a)}
                         />
