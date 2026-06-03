@@ -18,7 +18,7 @@ import {
   type SourceGroup,
   type TeachingAssetLite,
 } from "@/ceq/types";
-import { getInstructions, partLabel } from "@/ceq/instructions";
+import { getInstructions, getProblemTextForDisplay, partLabel } from "@/ceq/instructions";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -269,6 +269,7 @@ function AssetRow({
   const [showExplain, setShowExplain] = useState(false);
   const hasShot = !!a.solution_screenshot_url;
   const instructions = useMemo(() => getInstructions(a), [a]);
+  const problemTextDisplay = useMemo(() => getProblemTextForDisplay(a), [a]);
   const hasExplanation = !!(a.survive_solution_text && a.survive_solution_text.trim());
   const canFocusParts = !isStudent && isCore && instructions.length > 0;
   const focusedLabels = useMemo(
@@ -356,9 +357,9 @@ function AssetRow({
 
       {/* Slimmed inline preview */}
       <div className="mt-2 ml-8 space-y-2 text-sm">
-        {a.survive_problem_text && (
+        {problemTextDisplay && (
           <p className="whitespace-pre-wrap leading-relaxed text-foreground/90">
-            {a.survive_problem_text}
+            {problemTextDisplay}
           </p>
         )}
 

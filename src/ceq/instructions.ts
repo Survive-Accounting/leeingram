@@ -26,6 +26,28 @@ export function getInstructions(a: TeachingAssetLite): string[] {
 }
 
 /**
+ * Returns the problem text with any extracted instruction-part lines removed,
+ * so the UI doesn't show the same lettered list twice. Only strips when the
+ * parts were actually pulled from `survive_problem_text` (i.e. no
+ * `instruction_list` / `instruction_*` fields are present).
+ */
+export function getProblemTextForDisplay(a: TeachingAssetLite): string {
+  const text = a.survive_problem_text ?? "";
+  if (!text.trim()) return "";
+  const hasExplicit =
+    (a.instruction_list && a.instruction_list.trim()) ||
+    [a.instruction_1, a.instruction_2, a.instruction_3, a.instruction_4, a.instruction_5]
+      .some((s) => (s ?? "").trim());
+  if (hasExplicit) return text;
+  const startRe = /^\s*(?:\(([a-zA-Z]|\d{1,2})\)|([a-zA-Z]|\d{1,2})[\.\)])\s+\S/;
+  const lines = text.split(/\r?\n/);
+  // Find first line that starts a part; drop it and everything after.
+  const firstPartIdx = lines.findIndex((l) => startRe.test(l));
+  if (firstPartIdx === -1) return text;
+  return lines.slice(0, firstPartIdx).join("\n").trimEnd();
+}
+
+/**
  * Walk through the problem text and split it on lines that start a new lettered
  * or numbered instruction part — e.g. `(a)`, `(b)`, `1.`, `2)`. Subsequent
  * non-starting lines are appended to the current part.
