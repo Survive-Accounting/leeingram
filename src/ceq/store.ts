@@ -9,6 +9,7 @@ export const ceqKeys = {
   chapterAssets: (chapterId: string) => ["ceq", "assets", chapterId] as const,
   asset: (id: string) => ["ceq", "asset", id] as const,
   coreFlags: (chapterId?: string) => ["ceq", "coreFlags", chapterId ?? "all"] as const,
+  partFocus: (chapterId?: string) => ["ceq", "partFocus", chapterId ?? "all"] as const,
   ceqs: (teachingAssetId?: string) => ["ceq", "ceqs", teachingAssetId ?? "all"] as const,
   allCeqs: ["ceq", "ceqs", "all"] as const,
   ceq: (id: string) => ["ceq", "ceq", id] as const,
