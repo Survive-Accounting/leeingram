@@ -61,6 +61,12 @@ CURRENCY: Whole dollars unless precision matters.
 
 Return ONLY valid JSON. No markdown fences, no commentary.`;
 
+    const focusBlock = hasFocus
+      ? `\nFOCUSED INSTRUCTION PARTS (generate CEQs that test ONLY these — ignore other parts of the original problem):\n${focusParts!
+          .map((p) => `${p.label} ${p.text}`)
+          .join("\n")}\n`
+      : "";
+
     const userPrompt = `SOURCE TEXTBOOK PROBLEM (${asset.source_number ?? asset.asset_name}):
 ---
 ${asset.survive_problem_text}
@@ -71,9 +77,10 @@ SOURCE SOLUTION:
 ${asset.survive_solution_text}
 ---
 ${asset.journal_entry_block ? `\nSOURCE JE BLOCK:\n${asset.journal_entry_block}\n` : ""}
-
+${focusBlock}
 LEE'S DRAFT INSTRUCTION FOR THE NEW CEQ:
 ${draftInstruction || "(no draft provided — derive a focused exam-style question from the source)"}
+${hasFocus ? "\nIMPORTANT: Scope every generated field strictly to the FOCUSED INSTRUCTION PARTS above. Do not pull in questions, calculations, or journal entries from other parts of the original problem.\n" : ""}
 
 REQUIREMENTS:
 - CEQ type: ${ceqType}
