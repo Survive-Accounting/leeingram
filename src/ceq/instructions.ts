@@ -4,8 +4,11 @@ import type { TeachingAssetLite } from "./types";
  * Parse the instruction parts for an asset. Returns an array of trimmed strings
  * in the same order they appear to the student.
  *
- * Prefers `instruction_list` (newline-separated) when present, otherwise falls
- * back to `instruction_1..instruction_5` fields.
+ * Order of preference:
+ *   1. `instruction_list` (newline-separated)
+ *   2. `instruction_1..instruction_5` fields
+ *   3. Lettered/numbered parts embedded inside `survive_problem_text`
+ *      (lines that start with `(a)`, `(b)`, `1.`, `2)`, etc.)
  */
 export function getInstructions(a: TeachingAssetLite): string[] {
   if (a.instruction_list && a.instruction_list.trim()) {
@@ -14,10 +17,39 @@ export function getInstructions(a: TeachingAssetLite): string[] {
       .map((s) => s.replace(/^\s*[-•*]\s*/, "").trim())
       .filter(Boolean);
   }
-  return [a.instruction_1, a.instruction_2, a.instruction_3, a.instruction_4, a.instruction_5]
+  const fromFields = [a.instruction_1, a.instruction_2, a.instruction_3, a.instruction_4, a.instruction_5]
     .map((s) => (s ?? "").trim())
     .filter(Boolean);
+  if (fromFields.length > 0) return fromFields;
+
+  return extractPartsFromText(a.survive_problem_text ?? "");
 }
+
+/**
+ * Walk through the problem text and split it on lines that start a new lettered
+ * or numbered instruction part — e.g. `(a)`, `(b)`, `1.`, `2)`. Subsequent
+ * non-starting lines are appended to the current part.
+ */
+export function extractPartsFromText(text: string): string[] {
+  if (!text || !text.trim()) return [];
+  const lines = text.split(/\r?\n/);
+  const startRe = /^\s*(?:\(([a-zA-Z]|\d{1,2})\)|([a-zA-Z]|\d{1,2})[\.\)])\s+\S/;
+  const parts: string[] = [];
+  let current: string | null = null;
+  for (const raw of lines) {
+    if (startRe.test(raw)) {
+      if (current !== null) parts.push(current.trim());
+      current = raw.trim();
+    } else if (current !== null) {
+      // Continuation line for the in-progress part
+      if (raw.trim()) current += " " + raw.trim();
+    }
+  }
+  if (current !== null) parts.push(current.trim());
+  // Need at least 2 parts to be considered a multi-part instruction set
+  return parts.length >= 2 ? parts : [];
+}
+
 
 /**
  * Try to pull a short label (e.g. "(a)", "1.") from the start of an instruction.
