@@ -1,0 +1,142 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { CEQ, Chapter, Course, TeachingAssetLite } from "./types";
+
+export async function fetchCourses(): Promise<Course[]> {
+  const { data, error } = await supabase
+    .from("courses")
+    .select("id, course_name, code")
+    .order("code");
+  if (error) throw error;
+  return (data ?? []) as Course[];
+}
+
+export async function fetchChapters(): Promise<Chapter[]> {
+  const { data, error } = await supabase
+    .from("chapters")
+    .select("id, course_id, chapter_number, chapter_name")
+    .order("chapter_number");
+  if (error) throw error;
+  return (data ?? []) as Chapter[];
+}
+
+export async function fetchChapterAssets(chapterId: string): Promise<TeachingAssetLite[]> {
+  const { data, error } = await supabase
+    .from("teaching_assets")
+    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block")
+    .eq("chapter_id", chapterId)
+    .order("source_number", { ascending: true, nullsFirst: false });
+  if (error) throw error;
+  return (data ?? []) as TeachingAssetLite[];
+}
+
+export async function fetchAsset(id: string): Promise<TeachingAssetLite | null> {
+  const { data, error } = await supabase
+    .from("teaching_assets")
+    .select("id, chapter_id, asset_name, source_number, source_type, problem_type, survive_problem_text, survive_solution_text, journal_entry_block")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data as TeachingAssetLite | null;
+}
+
+export async function fetchCoreFlags(chapterId?: string): Promise<Set<string>> {
+  let q = supabase.from("teaching_asset_ceq_flags").select("teaching_asset_id, is_core, teaching_assets!inner(chapter_id)");
+  if (chapterId) q = q.eq("teaching_assets.chapter_id", chapterId);
+  const { data, error } = await q;
+  if (error) throw error;
+  return new Set((data ?? []).filter((r: any) => r.is_core).map((r: any) => r.teaching_asset_id));
+}
+
+export async function setCoreFlag(teachingAssetId: string, isCore: boolean) {
+  if (!isCore) {
+    const { error } = await supabase
+      .from("teaching_asset_ceq_flags")
+      .delete()
+      .eq("teaching_asset_id", teachingAssetId);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase
+    .from("teaching_asset_ceq_flags")
+    .upsert({ teaching_asset_id: teachingAssetId, is_core: true }, { onConflict: "teaching_asset_id" });
+  if (error) throw error;
+}
+
+export async function fetchCEQs(filters?: { teachingAssetId?: string; chapterId?: string }): Promise<CEQ[]> {
+  let q = supabase.from("ceqs").select("*").order("updated_at", { ascending: false });
+  if (filters?.teachingAssetId) q = q.eq("teaching_asset_id", filters.teachingAssetId);
+  if (filters?.chapterId) {
+    // join via teaching_assets
+    q = supabase
+      .from("ceqs")
+      .select("*, teaching_assets!inner(chapter_id)")
+      .eq("teaching_assets.chapter_id", filters.chapterId)
+      .order("updated_at", { ascending: false });
+  }
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []) as CEQ[];
+}
+
+export async function fetchAllCEQs(): Promise<CEQ[]> {
+  const { data, error } = await supabase.from("ceqs").select("*").order("updated_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as CEQ[];
+}
+
+export async function fetchCEQ(id: string): Promise<CEQ | null> {
+  const { data, error } = await supabase.from("ceqs").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data as CEQ | null;
+}
+
+export async function createCEQ(teachingAssetId: string, partial?: Partial<CEQ>): Promise<CEQ> {
+  const { data, error } = await supabase
+    .from("ceqs")
+    .insert({ teaching_asset_id: teachingAssetId, ...(partial ?? {}) })
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data as CEQ;
+}
+
+export async function updateCEQ(id: string, patch: Partial<CEQ>): Promise<CEQ> {
+  const { id: _ignore, created_at, updated_at, ...rest } = patch as any;
+  const { data, error } = await supabase
+    .from("ceqs")
+    .update(rest)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data as CEQ;
+}
+
+export async function duplicateCEQ(id: string): Promise<CEQ> {
+  const src = await fetchCEQ(id);
+  if (!src) throw new Error("CEQ not found");
+  const { id: _i, created_at, updated_at, ...rest } = src;
+  return await createCEQ(src.teaching_asset_id, {
+    ...rest,
+    title: src.title ? `Copy of ${src.title}` : "Copy of (untitled)",
+    status: "drafted",
+  });
+}
+
+export async function deleteCEQ(id: string) {
+  const { error } = await supabase.from("ceqs").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function generateCEQDraft(input: {
+  teachingAssetId: string;
+  ceqType: string;
+  difficulty: string;
+  draftInstruction: string;
+  title?: string;
+  includeBlocks: Record<string, boolean>;
+}): Promise<Partial<CEQ>> {
+  const { data, error } = await supabase.functions.invoke("ceq-generate", { body: input });
+  if (error) throw error;
+  return (data?.ceq ?? {}) as Partial<CEQ>;
+}
