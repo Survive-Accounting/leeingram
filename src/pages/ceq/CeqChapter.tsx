@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Star, Plus, Loader2, Image as ImageIcon, ChevronRight, Eye } from "lucide-react";
+import { Star, Plus, Loader2, Image as ImageIcon, ChevronRight } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import { useCoreFlags, useToggleCore, useAllCEQs } from "@/ceq/store";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
@@ -34,7 +34,6 @@ export default function CeqChapter() {
 
   const [mode, setMode] = useState<Mode>("mark_core");
   const [screenshot, setScreenshot] = useState<TeachingAssetLite | null>(null);
-  const [preview, setPreview] = useState<TeachingAssetLite | null>(null);
 
   // Per-chapter persisted collapse state
   const storageKey = chapter ? `ceq-chapter-open:${chapter.id}` : "";
@@ -169,97 +168,19 @@ export default function CeqChapter() {
                         {mode === "mark_core" ? "No source problems in this group." : "No core-marked problems in this group yet."}
                       </div>
                     ) : (
-                      rows.map((a) => {
-                        const isCore = coreSet.has(a.id);
-                        const list = ceqsByAsset.get(a.id) ?? [];
-                        const hasShot = !!a.solution_screenshot_url;
-                        return (
-                          <div
-                            key={a.id}
-                            className={cn(
-                              "flex items-start gap-2 px-4 py-3",
-                              isCore && list.length === 0 && mode === "build_ceqs" && "bg-amber-500/5",
-                            )}
-                          >
-                            {!isStudent && (
-                              <button
-                                onClick={() => handleToggle(a.id)}
-                                className="mt-0.5 shrink-0 rounded p-1 hover:bg-accent"
-                                title={isCore ? "Unmark as core" : "Mark as core"}
-                              >
-                                <Star className={cn("h-4 w-4", isCore ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} />
-                              </button>
-                            )}
-
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <button
-                                  onClick={() => hasShot && setScreenshot(a)}
-                                  disabled={!hasShot}
-                                  className={cn(
-                                    "mt-0.5 shrink-0 rounded p-1 transition",
-                                    hasShot ? "text-primary hover:bg-accent" : "cursor-not-allowed text-muted-foreground/40",
-                                  )}
-                                  aria-label="View textbook screenshot"
-                                >
-                                  <ImageIcon className="h-4 w-4" />
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {hasShot ? "View textbook screenshot" : "No screenshot uploaded"}
-                              </TooltipContent>
-                            </Tooltip>
-
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <button
-                                  onClick={() => setPreview(a)}
-                                  className="mt-0.5 shrink-0 rounded p-1 text-primary transition hover:bg-accent"
-                                  aria-label="Preview in helper console"
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent>Preview in helper console</TooltipContent>
-                            </Tooltip>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-sm font-medium">{a.source_number || a.asset_name}</span>
-                                {a.problem_title && (
-                                  <span
-                                    className="truncate text-xs text-muted-foreground"
-                                    title={a.problem_title}
-                                  >
-                                    · {a.problem_title}
-                                  </span>
-                                )}
-                                {list.length > 0 && (
-                                  <Badge variant="outline" className="text-[10px]">
-                                    {list.length} CEQ{list.length === 1 ? "" : "s"}
-                                  </Badge>
-                                )}
-                                {list.slice(0, 2).map((c) => (
-                                  <Badge key={c.id} variant="outline" className="text-[10px]">
-                                    {STATUS_LABEL[c.status]}
-                                  </Badge>
-                                ))}
-                              </div>
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-1">
-                              {!isStudent && mode === "build_ceqs" && (
-                                <Link to={ceqAssetUrl(course, chapter, a)}>
-                                  <Button size="sm">
-                                    <Plus className="h-3.5 w-3.5" />
-                                    {list.length === 0 ? "Create CEQ" : "Open"}
-                                  </Button>
-                                </Link>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })
+                      rows.map((a) => (
+                        <AssetRow
+                          key={a.id}
+                          asset={a}
+                          isCore={coreSet.has(a.id)}
+                          ceqs={ceqsByAsset.get(a.id) ?? []}
+                          mode={mode}
+                          isStudent={isStudent}
+                          onToggleCore={() => handleToggle(a.id)}
+                          onOpenScreenshot={() => setScreenshot(a)}
+                          ceqHref={ceqAssetUrl(course, chapter, a)}
+                        />
+                      ))
                     )}
                   </div>
                 )}
@@ -288,29 +209,152 @@ export default function CeqChapter() {
           )}
         </DialogContent>
       </Dialog>
-
-      {/* Helper console preview modal */}
-      <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
-        <DialogContent className="max-w-5xl">
-          <DialogHeader>
-            <DialogTitle className="font-mono">
-              {preview?.source_number || preview?.asset_name}
-              {preview?.problem_title && (
-                <span className="ml-2 font-sans text-sm font-normal text-muted-foreground">
-                  · {preview.problem_title}
-                </span>
-              )}
-            </DialogTitle>
-          </DialogHeader>
-          {preview && (
-            <iframe
-              src={`/solutions/${preview.asset_name}`}
-              title={`Preview ${preview.asset_name}`}
-              className="h-[80vh] w-full rounded border border-border bg-background"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
     </CeqLayout>
+  );
+}
+
+// ---------- Slimmed inline preview row ----------
+
+function getInstructions(a: TeachingAssetLite): string[] {
+  if (a.instruction_list && a.instruction_list.trim()) {
+    return a.instruction_list
+      .split(/\r?\n/)
+      .map((s) => s.replace(/^\s*[-•*]\s*/, "").trim())
+      .filter(Boolean);
+  }
+  return [a.instruction_1, a.instruction_2, a.instruction_3, a.instruction_4, a.instruction_5]
+    .map((s) => (s ?? "").trim())
+    .filter(Boolean);
+}
+
+interface AssetRowProps {
+  asset: TeachingAssetLite;
+  isCore: boolean;
+  ceqs: { id: string; status: keyof typeof STATUS_LABEL }[];
+  mode: Mode;
+  isStudent: boolean;
+  onToggleCore: () => void;
+  onOpenScreenshot: () => void;
+  ceqHref: string;
+}
+
+function AssetRow({
+  asset: a,
+  isCore,
+  ceqs,
+  mode,
+  isStudent,
+  onToggleCore,
+  onOpenScreenshot,
+  ceqHref,
+}: AssetRowProps) {
+  const [showExplain, setShowExplain] = useState(false);
+  const hasShot = !!a.solution_screenshot_url;
+  const instructions = useMemo(() => getInstructions(a), [a]);
+  const hasExplanation = !!(a.survive_solution_text && a.survive_solution_text.trim());
+
+  return (
+    <div
+      className={cn(
+        "px-4 py-3",
+        isCore && ceqs.length === 0 && mode === "build_ceqs" && "bg-amber-500/5",
+      )}
+    >
+      {/* Header line */}
+      <div className="flex items-start gap-2">
+        {!isStudent && (
+          <button
+            onClick={onToggleCore}
+            className="mt-0.5 shrink-0 rounded p-1 hover:bg-accent"
+            title={isCore ? "Unmark as core" : "Mark as core"}
+          >
+            <Star className={cn("h-4 w-4", isCore ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} />
+          </button>
+        )}
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              onClick={() => hasShot && onOpenScreenshot()}
+              disabled={!hasShot}
+              className={cn(
+                "mt-0.5 shrink-0 rounded p-1 transition",
+                hasShot ? "text-primary hover:bg-accent" : "cursor-not-allowed text-muted-foreground/40",
+              )}
+              aria-label="View textbook screenshot"
+            >
+              <ImageIcon className="h-4 w-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {hasShot ? "View textbook screenshot" : "No screenshot uploaded"}
+          </TooltipContent>
+        </Tooltip>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="font-mono text-sm font-semibold">{a.source_number || a.asset_name}</span>
+            {a.problem_title && (
+              <span className="text-xs text-muted-foreground">· {a.problem_title}</span>
+            )}
+            {ceqs.length > 0 && (
+              <Badge variant="outline" className="text-[10px]">
+                {ceqs.length} CEQ{ceqs.length === 1 ? "" : "s"}
+              </Badge>
+            )}
+            {ceqs.slice(0, 2).map((c) => (
+              <Badge key={c.id} variant="outline" className="text-[10px]">
+                {STATUS_LABEL[c.status]}
+              </Badge>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {!isStudent && mode === "build_ceqs" && (
+            <Link to={ceqHref}>
+              <Button size="sm">
+                <Plus className="h-3.5 w-3.5" />
+                {ceqs.length === 0 ? "Create CEQ" : "Open"}
+              </Button>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* Slimmed inline preview */}
+      <div className="mt-2 ml-8 space-y-2 text-sm">
+        {a.survive_problem_text && (
+          <p className="whitespace-pre-wrap leading-relaxed text-foreground/90">
+            {a.survive_problem_text}
+          </p>
+        )}
+
+        {instructions.length > 0 && (
+          <ol className="ml-5 list-decimal space-y-0.5 text-xs text-muted-foreground">
+            {instructions.map((ins, i) => (
+              <li key={i} className="leading-relaxed">{ins}</li>
+            ))}
+          </ol>
+        )}
+
+        {hasExplanation && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowExplain((v) => !v)}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              {showExplain ? "Hide explanation" : "Show explanation"}
+            </button>
+            {showExplain && (
+              <pre className="mt-1.5 max-h-80 overflow-auto whitespace-pre-wrap rounded border border-border bg-muted/40 p-2 font-mono text-[11px] leading-snug text-foreground/90">
+                {a.survive_solution_text}
+              </pre>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
