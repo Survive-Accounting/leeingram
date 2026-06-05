@@ -490,6 +490,9 @@ export default function CeqCreate() {
             </Button>
           </Card>
 
+          {/* Dictation */}
+          <CeqDictation onUseDictation={handleDictation} busy={dictating} />
+
           {/* AI output / refine */}
           <Card className="space-y-3 p-4">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">CEQ Content</h3>
