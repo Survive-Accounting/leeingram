@@ -184,6 +184,14 @@ Return JSON with EXACTLY this shape:
 Use "" for fields you don't fill and [] for mc_choices unless ceq_type is multiple_choice.`;
       }
     } else if (body.mode === "variants") {
+      isVariants = true;
+      const seed = body.seedCeq ?? {};
+      const styles = (body.styles ?? []).map((s) => `- ${STYLE_LABEL[s] ?? s}`).join("\n");
+      const count = Math.max(1, Math.min(10, body.count ?? 3));
+
+      userPrompt = `${sourceBlock}
+
+SEED CEQ (Lee's hand-crafted CEQ — use as the primary inspiration; preserve voice and teaching angle):
 - title: ${seed.title || "(none)"}
 - ceq_type: ${seed.ceq_type || "short_answer"}
 - difficulty: ${seed.difficulty || "medium"}
