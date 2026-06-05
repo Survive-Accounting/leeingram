@@ -252,6 +252,52 @@ export default function CeqCreate() {
     }
   };
 
+  const handleDictation = async ({
+    transcript,
+    mode,
+    splitInto,
+  }: { transcript: string; mode: "focused" | "brainstorm"; splitInto: number }) => {
+    setDictating(true);
+    try {
+      const result = await generateCEQFromDictation({
+        teachingAssetId: asset.id,
+        dictation: transcript,
+        splitInto: mode === "focused" ? 1 : splitInto,
+        focusParts: focusParts.length > 0 ? focusParts : undefined,
+        currentDraft: mode === "focused" ? draft : undefined,
+        includeBlocks,
+      });
+      if (mode === "focused") {
+        const ceq = (result.ceq ?? {}) as Partial<CEQ>;
+        const { merged, kept, filled } = mergeAi(draft, ceq, mergeMode);
+        setDraft(merged);
+        toast.success(
+          mergeMode === "overwrite"
+            ? "Dictation applied — all fields overwritten"
+            : `Dictation merged. Filled: ${filled.length ? filled.join(", ") : "none"}. Kept: ${kept.length ? kept.join(", ") : "none"}.`,
+        );
+      } else {
+        const items = (result.ceqs ?? []) as Partial<CEQ>[];
+        if (!items.length) {
+          toast.error("AI returned no CEQs from the dictation.");
+          return;
+        }
+        for (const item of items) {
+          await createMut.mutateAsync({
+            teachingAssetId: asset.id,
+            partial: { ...item, status: "drafted" },
+          });
+        }
+        toast.success(`Created ${items.length} new CEQ drafts from your dictation.`);
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Dictation failed");
+    } finally {
+      setDictating(false);
+    }
+  };
+
+
   const handleSave = async (afterAction?: "tutor") => {
     try {
       if (activeId) {
