@@ -34,7 +34,17 @@ interface VariantsBody {
   focusParts?: { index: number; label: string; text: string }[];
 }
 
-type Body = SingleBody | VariantsBody;
+interface DictationBody {
+  mode: "dictation";
+  teachingAssetId: string;
+  dictation: string;
+  splitInto: number;
+  focusParts?: { index: number; label: string; text: string }[];
+  currentDraft?: Record<string, unknown>;
+  includeBlocks?: SingleBody["includeBlocks"];
+}
+
+type Body = SingleBody | VariantsBody | DictationBody;
 
 const SYSTEM_PROMPT = `You are Lee Ingram, accounting tutor at Survive Accounting. You craft "Common Exam Questions" (CEQs) — sharp, exam-style practice problems derived from textbook problems.
 
