@@ -143,6 +143,7 @@ export default function CeqCreate() {
   const [draft, setDraft] = useState<Draft>(BLANK_DRAFT(teachingAssetId ?? ""));
   const [generating, setGenerating] = useState(false);
   const [generatingVariants, setGeneratingVariants] = useState(false);
+  const [dictating, setDictating] = useState(false);
   const [mergeMode, setMergeMode] = useState<MergeMode>("fill_blanks");
 
   // Variants config
