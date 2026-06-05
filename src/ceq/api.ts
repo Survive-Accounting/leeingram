@@ -211,3 +211,35 @@ export async function generateCEQVariants(input: {
   if (error) throw error;
   return (data?.ceqs ?? []) as Partial<CEQ>[];
 }
+
+export async function transcribeAudio(blob: Blob): Promise<{ text: string }> {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < buf.length; i += CHUNK) {
+    binary += String.fromCharCode.apply(null, Array.from(buf.subarray(i, i + CHUNK)) as any);
+  }
+  const audioBase64 = btoa(binary);
+  const { data, error } = await supabase.functions.invoke("ceq-transcribe", {
+    body: { audioBase64, mimeType: blob.type || "audio/webm" },
+  });
+  if (error) throw error;
+  if ((data as any)?.error) throw new Error((data as any).error);
+  return { text: (data as any)?.text ?? "" };
+}
+
+export async function generateCEQFromDictation(input: {
+  teachingAssetId: string;
+  dictation: string;
+  splitInto: number;
+  focusParts?: { index: number; label: string; text: string }[];
+  currentDraft?: Partial<CEQ>;
+  includeBlocks?: Record<string, boolean>;
+}): Promise<{ ceq?: Partial<CEQ>; ceqs?: Partial<CEQ>[] }> {
+  const { data, error } = await supabase.functions.invoke("ceq-generate", {
+    body: { ...input, mode: "dictation" },
+  });
+  if (error) throw error;
+  return data as { ceq?: Partial<CEQ>; ceqs?: Partial<CEQ>[] };
+}
+

@@ -34,7 +34,17 @@ interface VariantsBody {
   focusParts?: { index: number; label: string; text: string }[];
 }
 
-type Body = SingleBody | VariantsBody;
+interface DictationBody {
+  mode: "dictation";
+  teachingAssetId: string;
+  dictation: string;
+  splitInto: number;
+  focusParts?: { index: number; label: string; text: string }[];
+  currentDraft?: Record<string, unknown>;
+  includeBlocks?: SingleBody["includeBlocks"];
+}
+
+type Body = SingleBody | VariantsBody | DictationBody;
 
 const SYSTEM_PROMPT = `You are Lee Ingram, accounting tutor at Survive Accounting. You craft "Common Exam Questions" (CEQs) — sharp, exam-style practice problems derived from textbook problems.
 
@@ -93,7 +103,87 @@ ${asset.journal_entry_block ? `\nSOURCE JE BLOCK:\n${asset.journal_entry_block}\
     let userPrompt: string;
     let isVariants = false;
 
-    if (body.mode === "variants") {
+    if (body.mode === "dictation") {
+      const dict = body as DictationBody;
+      const splitInto = Math.max(1, Math.min(10, dict.splitInto ?? 1));
+      const cur = dict.currentDraft ?? {};
+      const blocksList = Object.entries(dict.includeBlocks ?? {})
+        .filter(([, v]) => v)
+        .map(([k]) => k)
+        .join(", ") || "(use your judgment based on the dictation)";
+
+      if (splitInto === 1) {
+        userPrompt = `${sourceBlock}
+LEE'S DICTATION (transcribed from voice — this is the primary source of intent. Listen for what he wants tested, what's tricky, common traps, and the teaching angle):
+"""
+${dict.dictation}
+"""
+
+CURRENT DRAFT (any non-empty fields are Lee's typed notes — incorporate them, do NOT contradict them):
+- title: ${cur.title || "(blank)"}
+- ceq_type: ${cur.ceq_type || "short_answer"}
+- difficulty: ${cur.difficulty || "medium"}
+- student_prompt: ${cur.student_prompt || "(blank)"}
+- answer: ${cur.answer || "(blank)"}
+- explanation: ${cur.explanation || "(blank)"}
+- teaching_script: ${cur.teaching_script || "(blank)"}
+- common_mistake: ${cur.common_mistake || "(blank)"}
+- student_explanation: ${cur.student_explanation || "(blank)"}
+- admin_notes: ${cur.admin_notes || "(blank)"}
+
+Teaching blocks Lee wants filled (in addition to whatever the dictation implies): ${blocksList}
+
+Build ONE polished CEQ that captures the test angle Lee described. Use his words and framing where they make the question sharper. Fill the teaching_script, common_mistake, and student_explanation when the dictation gave you material for them.
+
+Return JSON with EXACTLY these keys (use "" for blanks, [] for mc_choices unless multiple_choice):
+{
+  "title": "...",
+  "ceq_type": "multiple_choice|short_answer|matching|true_false|journal_entry|calculation|t_account|fill_in_blank",
+  "difficulty": "easy|medium|hard",
+  "student_prompt": "...",
+  "answer": "...",
+  "explanation": "...",
+  "mc_choices": [{"id":"a","text":"...","correct":false}],
+  "formula_block": "",
+  "je_block": "",
+  "t_account_block": "",
+  "teaching_script": "",
+  "common_mistake": "",
+  "student_explanation": ""
+}`;
+      } else {
+        isVariants = true;
+        userPrompt = `${sourceBlock}
+LEE'S DICTATION (transcribed from voice — he rambled through several CEQ ideas in one take. Split into distinct CEQs):
+"""
+${dict.dictation}
+"""
+
+GENERATE EXACTLY ${splitInto} distinct CEQs from the dictation. Each one should capture a separate idea or angle Lee mentioned. Preserve his voice and teaching framing. Fill teaching_script and common_mistake when the dictation gave you material.
+
+Return JSON with EXACTLY this shape:
+{
+  "ceqs": [
+    {
+      "title": "...",
+      "ceq_type": "multiple_choice|short_answer|matching|true_false|journal_entry|calculation|t_account|fill_in_blank",
+      "difficulty": "easy|medium|hard",
+      "student_prompt": "...",
+      "answer": "...",
+      "explanation": "...",
+      "mc_choices": [{"id":"a","text":"...","correct":false}],
+      "formula_block": "",
+      "je_block": "",
+      "t_account_block": "",
+      "teaching_script": "",
+      "common_mistake": "",
+      "student_explanation": ""
+    }
+  ]
+}
+Use "" for fields you don't fill and [] for mc_choices unless ceq_type is multiple_choice.`;
+      }
+    } else if (body.mode === "variants") {
       isVariants = true;
       const seed = body.seedCeq ?? {};
       const styles = (body.styles ?? []).map((s) => `- ${STYLE_LABEL[s] ?? s}`).join("\n");
