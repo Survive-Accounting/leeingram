@@ -28,6 +28,8 @@ import {
 import { useChapterNotes, useUploadNote, useDeleteNote, getSignedNoteUrl, type TutoringNote } from "@/ceq/notes";
 import { CeqPdfViewer } from "@/ceq/CeqPdfViewer";
 import { CeqTeachingBlocks } from "@/ceq/CeqTeachingBlocks";
+import { useChapterBlocks, type BlockType } from "@/ceq/teachingBlocks";
+import { AddToBankButton } from "@/ceq/AddToBankButton";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqAssetUrl } from "@/ceq/slugs";
 import {
