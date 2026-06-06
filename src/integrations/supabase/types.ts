@@ -2091,6 +2091,53 @@ export type Database = {
         }
         Relationships: []
       }
+      ceq_tutoring_notes: {
+        Row: {
+          chapter_id: string
+          created_at: string
+          file_name: string
+          id: string
+          ocr_error: string | null
+          ocr_status: string
+          ocr_text: string | null
+          page_count: number | null
+          storage_path: string
+          updated_at: string
+        }
+        Insert: {
+          chapter_id: string
+          created_at?: string
+          file_name: string
+          id?: string
+          ocr_error?: string | null
+          ocr_status?: string
+          ocr_text?: string | null
+          page_count?: number | null
+          storage_path: string
+          updated_at?: string
+        }
+        Update: {
+          chapter_id?: string
+          created_at?: string
+          file_name?: string
+          id?: string
+          ocr_error?: string | null
+          ocr_status?: string
+          ocr_text?: string | null
+          page_count?: number | null
+          storage_path?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ceq_tutoring_notes_chapter_id_fkey"
+            columns: ["chapter_id"]
+            isOneToOne: false
+            referencedRelation: "chapters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ceqs: {
         Row: {
           admin_notes: string

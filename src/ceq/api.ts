@@ -235,6 +235,7 @@ export async function generateCEQFromDictation(input: {
   focusParts?: { index: number; label: string; text: string }[];
   currentDraft?: Partial<CEQ>;
   includeBlocks?: Record<string, boolean>;
+  chapterNotes?: string[];
 }): Promise<{ ceq?: Partial<CEQ>; ceqs?: Partial<CEQ>[] }> {
   const { data, error } = await supabase.functions.invoke("ceq-generate", {
     body: { ...input, mode: "dictation" },

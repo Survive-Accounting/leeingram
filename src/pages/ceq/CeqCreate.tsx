@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Loader2, Sparkles, Save, Copy, Trash2, Play, Wand2 } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import { useCEQsForAsset, useCreateCEQ, useDeleteCEQ, useDuplicateCEQ, useSaveCEQ, usePartFocus } from "@/ceq/store";
+import { useChapterNotes } from "@/ceq/notes";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqChapterUrl } from "@/ceq/slugs";
 import { generateCEQDraft, generateCEQVariants, generateCEQFromDictation, type VariantStyle } from "@/ceq/api";
@@ -121,6 +122,11 @@ export default function CeqCreate() {
   const teachingAssetId = asset?.id;
   const { data: existing = [] } = useCEQsForAsset(teachingAssetId);
   const { data: allFocus = [] } = usePartFocus(chapter?.id);
+  const { data: chapterNotesRows = [] } = useChapterNotes(chapter?.id);
+  const chapterNotes = useMemo(
+    () => chapterNotesRows.filter((n) => n.ocr_status === "ready" && n.ocr_text).map((n) => n.ocr_text as string),
+    [chapterNotesRows],
+  );
 
   const focusParts = useMemo(() => {
     if (!asset) return [] as { index: number; label: string; text: string }[];
@@ -266,6 +272,7 @@ export default function CeqCreate() {
         focusParts: focusParts.length > 0 ? focusParts : undefined,
         currentDraft: mode === "focused" ? draft : undefined,
         includeBlocks,
+        chapterNotes: chapterNotes.length > 0 ? chapterNotes : undefined,
       });
       if (mode === "focused") {
         const ceq = (result.ceq ?? {}) as Partial<CEQ>;

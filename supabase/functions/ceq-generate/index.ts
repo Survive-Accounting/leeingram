@@ -42,6 +42,7 @@ interface DictationBody {
   focusParts?: { index: number; label: string; text: string }[];
   currentDraft?: Record<string, unknown>;
   includeBlocks?: SingleBody["includeBlocks"];
+  chapterNotes?: string[];
 }
 
 type Body = SingleBody | VariantsBody | DictationBody;
@@ -112,8 +113,12 @@ ${asset.journal_entry_block ? `\nSOURCE JE BLOCK:\n${asset.journal_entry_block}\
         .map(([k]) => k)
         .join(", ") || "(use your judgment based on the dictation)";
 
+      const notesBlock = (dict.chapterNotes && dict.chapterNotes.length > 0)
+        ? `\nTUTORING NOTES (Lee's prior session notes for this chapter — use as supporting reference; he may refer to examples or angles from these. Do NOT quote verbatim):\n"""\n${dict.chapterNotes.filter(Boolean).map((n, i) => `--- NOTE ${i + 1} ---\n${n.slice(0, 8000)}`).join("\n\n")}\n"""\n`
+        : "";
+
       if (splitInto === 1) {
-        userPrompt = `${sourceBlock}
+        userPrompt = `${sourceBlock}${notesBlock}
 LEE'S DICTATION (transcribed from voice — this is the primary source of intent. Listen for what he wants tested, what's tricky, common traps, and the teaching angle):
 """
 ${dict.dictation}
@@ -153,7 +158,7 @@ Return JSON with EXACTLY these keys (use "" for blanks, [] for mc_choices unless
 }`;
       } else {
         isVariants = true;
-        userPrompt = `${sourceBlock}
+        userPrompt = `${sourceBlock}${notesBlock}
 LEE'S DICTATION (transcribed from voice — he rambled through several CEQ ideas in one take. Split into distinct CEQs):
 """
 ${dict.dictation}
