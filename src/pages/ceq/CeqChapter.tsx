@@ -98,10 +98,10 @@ export default function CeqChapter() {
   const coreCount = assets.filter((a) => coreSet.has(a.id)).length;
   const ceqCount = allCeqs.filter((c) => assets.some((a) => a.id === c.teaching_asset_id)).length;
   const readyCount = allCeqs.filter(
-    (c) => assets.some((a) => a.id === c.teaching_asset_id) && (c.status === "ready" || c.status === "approved"),
+    (c) => assets.some((a) => a.id === c.teaching_asset_id) && (c.status === "ready_to_film" || c.status === "approved"),
   ).length;
   const filmedCount = allCeqs.filter(
-    (c) => assets.some((a) => a.id === c.teaching_asset_id) && c.status === "filmed",
+    (c) => assets.some((a) => a.id === c.teaching_asset_id) && c.status === "published",
   ).length;
 
   const stageCounts: Record<Stage, string> = {
@@ -735,7 +735,7 @@ function StageFilmCEQs({
   const filmReady = allCeqs.filter(
     (c) =>
       assets.some((a) => a.id === c.teaching_asset_id) &&
-      (c.status === "ready" || c.status === "approved"),
+      (c.status === "ready_to_film" || c.status === "approved"),
   );
 
   if (filmReady.length === 0) {
