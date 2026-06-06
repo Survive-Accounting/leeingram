@@ -118,7 +118,7 @@ ${asset.journal_entry_block ? `\nSOURCE JE BLOCK:\n${asset.journal_entry_block}\
         : "";
 
       if (splitInto === 1) {
-        userPrompt = `${sourceBlock}
+        userPrompt = `${sourceBlock}${notesBlock}
 LEE'S DICTATION (transcribed from voice — this is the primary source of intent. Listen for what he wants tested, what's tricky, common traps, and the teaching angle):
 """
 ${dict.dictation}
@@ -158,7 +158,7 @@ Return JSON with EXACTLY these keys (use "" for blanks, [] for mc_choices unless
 }`;
       } else {
         isVariants = true;
-        userPrompt = `${sourceBlock}
+        userPrompt = `${sourceBlock}${notesBlock}
 LEE'S DICTATION (transcribed from voice — he rambled through several CEQ ideas in one take. Split into distinct CEQs):
 """
 ${dict.dictation}
