@@ -182,7 +182,8 @@ Return JSON with EXACTLY these keys (use "" for blanks, [] for mc_choices unless
 }`;
       } else {
         isVariants = true;
-        userPrompt = `${sourceBlock}${notesBlock}
+        userPrompt = `${sourceBlock}${notesBlock}${teachingBlocksBlock}
+
 LEE'S DICTATION (transcribed from voice — he rambled through several CEQ ideas in one take. Split into distinct CEQs):
 """
 ${dict.dictation}
