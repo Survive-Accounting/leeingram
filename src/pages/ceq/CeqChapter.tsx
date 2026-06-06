@@ -489,6 +489,7 @@ function TextbookProblemsPanel({
                         }
                         onOpenScreenshot={() => setScreenshot(a)}
                         ceqHref={courseChapterUrlFor(a)}
+                        chapterId={chapterId}
                       />
                     ))
                   )}
