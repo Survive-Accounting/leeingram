@@ -26,6 +26,7 @@ import {
 } from "@/ceq/store";
 import { useChapterNotes, useUploadNote, useDeleteNote, getSignedNoteUrl, type TutoringNote } from "@/ceq/notes";
 import { CeqPdfViewer } from "@/ceq/CeqPdfViewer";
+import { CeqTeachingBlocks } from "@/ceq/CeqTeachingBlocks";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqAssetUrl } from "@/ceq/slugs";
 import {
@@ -47,10 +48,11 @@ import { toast } from "sonner";
 type Stage = "inject" | "build" | "film";
 
 const STAGE_META: Record<Stage, { label: string; icon: typeof BookOpen }> = {
-  inject: { label: "1. Inject Resources", icon: BookOpen },
+  inject: { label: "1. Teaching Resources", icon: BookOpen },
   build: { label: "2. Build CEQs", icon: Sparkles },
   film: { label: "3. Film CEQs", icon: Clapperboard },
 };
+
 
 export default function CeqChapter() {
   const { courseSlug, chapterSlug } = useParams();
@@ -217,48 +219,74 @@ function StageInjectResources({
   const coreCount = assets.filter((a) => coreSet.has(a.id)).length;
 
   return (
-    <div className="space-y-3">
-      <ResourceAccordion
-        title="Textbook Problems"
-        icon={BookOpen}
-        meta={`${assets.length} problems · ${coreCount} core`}
-        isOpen={open.textbook}
-        onToggle={() => setOpen((p) => ({ ...p, textbook: !p.textbook }))}
-      >
-        <TextbookProblemsPanel
-          assets={assets}
-          coreSet={coreSet}
-          allCeqs={allCeqs}
-          isStudent={isStudent}
-          courseChapterUrlFor={courseChapterUrlFor}
-          chapterId={chapterId}
-        />
-      </ResourceAccordion>
-
-      <ResourceAccordion
-        title="Upload Tutoring Notes"
-        icon={FileText}
-        meta={`${notes.length} note${notes.length === 1 ? "" : "s"}`}
-        isOpen={open.notes}
-        onToggle={() => setOpen((p) => ({ ...p, notes: !p.notes }))}
-      >
-        <TutoringNotesPanel chapterId={chapterId} notes={notes} />
-      </ResourceAccordion>
-
-      <ResourceAccordion
-        title="Upload Past Videos"
-        icon={Video}
-        meta="Coming soon"
-        isOpen={open.videos}
-        onToggle={() => setOpen((p) => ({ ...p, videos: !p.videos }))}
-      >
-        <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-          Transcripts will be wired up later — for now, dictate off textbook problems and tutoring notes.
+    <div className="space-y-6">
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            Source Resources
+          </h2>
+          <span className="text-[11px] text-muted-foreground">
+            Textbook problems, tutoring notes, past videos
+          </span>
         </div>
-      </ResourceAccordion>
+
+        <ResourceAccordion
+          title="Textbook Problems"
+          icon={BookOpen}
+          meta={`${assets.length} problems · ${coreCount} core`}
+          isOpen={open.textbook}
+          onToggle={() => setOpen((p) => ({ ...p, textbook: !p.textbook }))}
+        >
+          <TextbookProblemsPanel
+            assets={assets}
+            coreSet={coreSet}
+            allCeqs={allCeqs}
+            isStudent={isStudent}
+            courseChapterUrlFor={courseChapterUrlFor}
+            chapterId={chapterId}
+          />
+        </ResourceAccordion>
+
+        <ResourceAccordion
+          title="Upload Tutoring Notes"
+          icon={FileText}
+          meta={`${notes.length} note${notes.length === 1 ? "" : "s"}`}
+          isOpen={open.notes}
+          onToggle={() => setOpen((p) => ({ ...p, notes: !p.notes }))}
+        >
+          <TutoringNotesPanel chapterId={chapterId} notes={notes} />
+        </ResourceAccordion>
+
+        <ResourceAccordion
+          title="Upload Past Videos"
+          icon={Video}
+          meta="Coming soon"
+          isOpen={open.videos}
+          onToggle={() => setOpen((p) => ({ ...p, videos: !p.videos }))}
+        >
+          <div className="px-4 py-6 text-center text-sm text-muted-foreground">
+            Transcripts will be wired up later — for now, dictate off textbook problems and tutoring notes.
+          </div>
+        </ResourceAccordion>
+      </section>
+
+      {!isStudent && (
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              Teaching Blocks
+            </h2>
+            <span className="text-[11px] text-muted-foreground">
+              Chapter-wide library — grows as you review each resource
+            </span>
+          </div>
+          <CeqTeachingBlocks chapterId={chapterId} />
+        </section>
+      )}
     </div>
   );
 }
+
 
 function ResourceAccordion({
   title,
@@ -661,9 +689,10 @@ function StageBuildCEQs({
   if (totalCore === 0) {
     return (
       <Card className="p-6 text-center text-sm text-muted-foreground">
-        No core problems yet. Head to <strong>Stage 1 · Inject Resources</strong> and star the textbook problems you want CEQs for.
+        No core problems yet. Head to <strong>Stage 1 · Teaching Resources</strong> and star the textbook problems you want CEQs for.
       </Card>
     );
+
   }
 
   return (

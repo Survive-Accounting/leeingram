@@ -2091,6 +2091,57 @@ export type Database = {
         }
         Relationships: []
       }
+      ceq_teaching_blocks: {
+        Row: {
+          block_type: string
+          body: string
+          chapter_id: string
+          created_at: string
+          id: string
+          sort_order: number
+          source_asset_id: string | null
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          block_type: string
+          body: string
+          chapter_id: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          source_asset_id?: string | null
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          block_type?: string
+          body?: string
+          chapter_id?: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          source_asset_id?: string | null
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ceq_teaching_blocks_chapter_id_fkey"
+            columns: ["chapter_id"]
+            isOneToOne: false
+            referencedRelation: "chapters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ceq_teaching_blocks_source_asset_id_fkey"
+            columns: ["source_asset_id"]
+            isOneToOne: false
+            referencedRelation: "teaching_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ceq_tutoring_notes: {
         Row: {
           chapter_id: string

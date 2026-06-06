@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Loader2, Sparkles, Save, Copy, Trash2, Play, Wand2 } from "lucide-react";
+import { Loader2, Save, Copy, Trash2, Play, Wand2, BookOpen } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import { useCEQsForAsset, useCreateCEQ, useDeleteCEQ, useDuplicateCEQ, useSaveCEQ, usePartFocus } from "@/ceq/store";
 import { useChapterNotes } from "@/ceq/notes";
+import { useChapterBlocks } from "@/ceq/teachingBlocks";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqChapterUrl } from "@/ceq/slugs";
-import { generateCEQDraft, generateCEQVariants, generateCEQFromDictation, type VariantStyle } from "@/ceq/api";
+import { generateCEQVariants, generateCEQFromDictation, type VariantStyle } from "@/ceq/api";
 import { CeqDictation } from "@/ceq/CeqDictation";
 import { getInstructions, partLabel } from "@/ceq/instructions";
 import { CEQ_TYPE_LABEL, DIFFICULTY_LABEL, STATUS_LABEL, type CEQ, type CEQDifficulty, type CEQStatus, type CEQType } from "@/ceq/types";
@@ -17,7 +18,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
 
 type Draft = Partial<CEQ> & { teaching_asset_id: string };
 
@@ -127,6 +130,16 @@ export default function CeqCreate() {
     () => chapterNotesRows.filter((n) => n.ocr_status === "ready" && n.ocr_text).map((n) => n.ocr_text as string),
     [chapterNotesRows],
   );
+  const { data: chapterBlocks = [] } = useChapterBlocks(chapter?.id);
+  const teachingBlocksPayload = useMemo(
+    () =>
+      chapterBlocks
+        .filter((b) => b.body && b.body.trim())
+        .map((b) => ({ type: b.block_type, title: b.title, body: b.body })),
+    [chapterBlocks],
+  );
+  const [blocksOpen, setBlocksOpen] = useState(false);
+
 
   const focusParts = useMemo(() => {
     if (!asset) return [] as { index: number; label: string; text: string }[];
@@ -147,7 +160,6 @@ export default function CeqCreate() {
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(BLANK_DRAFT(teachingAssetId ?? ""));
-  const [generating, setGenerating] = useState(false);
   const [generatingVariants, setGeneratingVariants] = useState(false);
   const [dictating, setDictating] = useState(false);
   const [mergeMode, setMergeMode] = useState<MergeMode>("fill_blanks");
@@ -188,33 +200,6 @@ export default function CeqCreate() {
     student_explanation: !!draft.include_student_explanation,
   };
 
-  const handleGenerate = async () => {
-    setGenerating(true);
-    try {
-      const result = await generateCEQDraft({
-        teachingAssetId: asset.id,
-        ceqType: draft.ceq_type ?? "short_answer",
-        difficulty: draft.difficulty ?? "medium",
-        draftInstruction: draft.draft_instruction ?? "",
-        title: draft.title,
-        includeBlocks,
-        focusParts: focusParts.length > 0 ? focusParts : undefined,
-      });
-      const { merged, kept, filled } = mergeAi(draft, result, mergeMode);
-      setDraft(merged);
-      if (mergeMode === "overwrite") {
-        toast.success("AI draft generated — all fields overwritten");
-      } else {
-        const keptStr = kept.length ? `Kept: ${kept.join(", ")}` : "Nothing to preserve";
-        const filledStr = filled.length ? `Filled: ${filled.join(", ")}` : "No new fields filled";
-        toast.success(`AI draft merged. ${keptStr}. ${filledStr}.`);
-      }
-    } catch (e: any) {
-      toast.error(e?.message ?? "Generation failed");
-    } finally {
-      setGenerating(false);
-    }
-  };
 
   const canGenerateVariants =
     !!activeId &&
@@ -273,6 +258,8 @@ export default function CeqCreate() {
         currentDraft: mode === "focused" ? draft : undefined,
         includeBlocks,
         chapterNotes: chapterNotes.length > 0 ? chapterNotes : undefined,
+        teachingBlocks: teachingBlocksPayload.length > 0 ? teachingBlocksPayload : undefined,
+
       });
       if (mode === "focused") {
         const ceq = (result.ceq ?? {}) as Partial<CEQ>;
@@ -414,7 +401,7 @@ export default function CeqCreate() {
             </Card>
           )}
 
-          {/* Form */}
+          {/* Metadata */}
           <Card className="space-y-3 p-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -446,31 +433,8 @@ export default function CeqCreate() {
               <Input value={draft.title ?? ""} onChange={(e) => set("title", e.target.value)} placeholder="Short title for this CEQ" />
             </div>
 
-            <div>
-              <Label>Draft instruction <span className="text-muted-foreground">(what you want the CEQ to test)</span></Label>
-              <Textarea
-                rows={3}
-                value={draft.draft_instruction ?? ""}
-                onChange={(e) => set("draft_instruction", e.target.value)}
-                placeholder="e.g. Issue 2,000 shares of $5 par common at $18. Test that they split par vs APIC correctly."
-              />
-            </div>
-
-            <div>
-              <Label>Teaching blocks to include</Label>
-              <div className="mt-2 grid grid-cols-2 gap-1.5 text-sm">
-                <BlockToggle label="Formula" checked={!!draft.include_formula} onChange={(v) => set("include_formula", v)} />
-                <BlockToggle label="Journal Entry" checked={!!draft.include_je} onChange={(v) => set("include_je", v)} />
-                <BlockToggle label="T-Accounts" checked={!!draft.include_t_accounts} onChange={(v) => set("include_t_accounts", v)} />
-                <BlockToggle label="Teaching Script" checked={!!draft.include_teaching_script} onChange={(v) => set("include_teaching_script", v)} />
-                <BlockToggle label="Common Mistake" checked={!!draft.include_common_mistake} onChange={(v) => set("include_common_mistake", v)} />
-                <BlockToggle label="Student Explanation" checked={!!draft.include_student_explanation} onChange={(v) => set("include_student_explanation", v)} />
-                <BlockToggle label="Progressive Reveal" checked={!!draft.progressive_reveal} onChange={(v) => set("progressive_reveal", v)} />
-              </div>
-            </div>
-
             <div className="rounded border border-border bg-muted/30 p-2">
-              <Label className="text-xs">Generate mode</Label>
+              <Label className="text-xs">Dictation merge mode</Label>
               <div className="mt-1 flex flex-wrap gap-3 text-xs">
                 <label className="flex items-center gap-1.5">
                   <input
@@ -491,14 +455,20 @@ export default function CeqCreate() {
               </div>
             </div>
 
-            <Button onClick={handleGenerate} disabled={generating} className="w-full">
-              {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {generating ? "Generating…" : "Generate with AI"}
-            </Button>
+            <div className="flex items-center justify-between rounded border border-border bg-muted/20 px-3 py-2 text-xs">
+              <span className="text-muted-foreground">
+                Grounding: {chapterNotes.length} note{chapterNotes.length === 1 ? "" : "s"} · {teachingBlocksPayload.length} teaching block{teachingBlocksPayload.length === 1 ? "" : "s"}
+              </span>
+              <Button size="sm" variant="outline" onClick={() => setBlocksOpen(true)} disabled={teachingBlocksPayload.length === 0}>
+                <BookOpen className="h-3.5 w-3.5" /> View teaching blocks
+              </Button>
+            </div>
           </Card>
 
           {/* Dictation */}
           <CeqDictation onUseDictation={handleDictation} busy={dictating} />
+
+
 
           {/* AI output / refine */}
           <Card className="space-y-3 p-4">
@@ -626,7 +596,29 @@ export default function CeqCreate() {
           </Card>
         </div>
       </div>
+
+      <Dialog open={blocksOpen} onOpenChange={setBlocksOpen}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Chapter teaching blocks</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {teachingBlocksPayload.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No teaching blocks yet for this chapter.</p>
+            ) : (
+              teachingBlocksPayload.map((b, i) => (
+                <div key={i} className="rounded border border-border p-3">
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{b.type.replace("_", " ")}</div>
+                  {b.title && <div className="text-sm font-semibold">{b.title}</div>}
+                  <pre className="mt-1 whitespace-pre-wrap font-mono text-xs leading-snug text-foreground/90">{b.body}</pre>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </CeqLayout>
+
   );
 }
 

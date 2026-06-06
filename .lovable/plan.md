@@ -1,110 +1,105 @@
 ## Goal
-Re-skin `/ceq/:course/:chapter` around three sequential stages, and turn today's "Mark Core" tab into a richer **Inject Resources** stage with three collapsible sources: textbook problems, uploaded tutoring notes (with OCR + zoom-pan PDF viewer), and past videos (placeholder). Build CEQs and Film CEQs become the next two stages.
 
-## New stage structure (replaces current Mode tabs)
+Restructure `/ceq/:course/:chapter` so Stage 1 owns both **source resources** and a growing chapter-wide **Teaching Blocks library**. Stage 2 becomes dictation-only (fed by both resources and blocks). Stage 3 unchanged scaffold.
 
-Stepper at top of `CeqChapter.tsx`:
+## Renames
 
-```text
-[ 1. Inject Resources ] → [ 2. Build CEQs ] → [ 3. Film CEQs ]
-```
+- "Inject Resources" → **Teaching Resources**
+- Stepper: `[ 1. Teaching Resources ] → [ 2. Build CEQs ] → [ 3. Film CEQs ]`
 
-- All three are clickable tabs (no hard gating). Show counts on each: `12 core · 3 notes`, `5 drafted · 2 ready`, `0 filmed`.
-- Default to **Inject Resources** when chapter has zero core flags and zero notes; otherwise default to last-used (localStorage per chapter).
-- Student view (`?view=student`) keeps today's behavior — stages hidden, just the asset list.
+## Stage 1 — Teaching Resources
 
-## Stage 1 — Inject Resources
+Two top-level sections inside Stage 1:
 
-Three collapsed-by-default accordions inside Stage 1, each with a count badge:
+### Section A — Source Resources (existing, collapsed by default)
+Three accordions, unchanged behavior:
+1. **Textbook Problems** (existing Mark Core UI)
+2. **Upload Tutoring Notes** (existing PDF upload + viewer + OCR)
+3. **Upload Past Videos** (placeholder)
 
-### A. Textbook Problems (existing Mark Core UI, moved in)
-- Star problems, focus parts (a)(b)(c). Exactly today's behavior, just nested under this accordion.
-- Header badge: `N core` across the chapter.
+### Section B — Teaching Blocks (NEW, chapter-scoped, accumulating)
 
-### B. Upload Tutoring Notes (new)
-- Drag-and-drop or file picker for **1+ PDFs** (multi-file).
-- Each upload row shows: filename, page count, status pill (`Uploading → OCR running → Ready`), trash button.
-- Clicking a Ready row opens the **PDF Viewer Modal** (see below).
-- Stored in Supabase Storage bucket `ceq-tutoring-notes/{chapter_id}/{uuid}.pdf`, metadata row in new table `ceq_tutoring_notes` (chapter_id, file_name, storage_path, page_count, ocr_text, ocr_status, created_at).
-- OCR runs in a new edge function `ceq-ocr-notes` using `unpdf` (same lib already used in `parse-solutions-pdf`). Text is saved to `ocr_text` but **never displayed** in the UI — it's only fed to the dictation prompt as a resource.
-- Header badge: `N notes`.
+Header explains: *"These accumulate across the whole chapter. As you review each textbook problem or tutoring note, add to this growing library. Blocks here feed CEQ dictation in Stage 2."*
 
-### C. Upload Past Videos (placeholder)
-- Disabled accordion with a "Coming soon" pill. Empty body says "Transcripts will be wired up later — for now, dictate off textbook problems and tutoring notes."
+Grid of 6 block-type cards (each shows count badge + "Add" button + expandable list of existing blocks):
 
-### PDF Viewer Modal (zoom + pan, for dictation)
-- Full-screen modal (`max-w-[95vw] h-[90vh]`).
-- Renders PDF via `react-pdf` (pdfjs-dist) one page at a time with:
-  - Zoom in/out buttons + Ctrl/Cmd-scroll zoom
-  - Click-and-drag pan
-  - Page nav (prev/next, jump to page)
-  - Keyboard: arrow keys for pages, +/- for zoom
-- No OCR text shown. Just the visual PDF for Lee to reference while dictating.
-- The existing dictation card from `CeqCreate.tsx` is **not** moved here — Stage 1 is just resource injection. Dictation still lives inside Stage 2 (Build CEQs) on each CEQ create page.
+| Card | Implementation now |
+|---|---|
+| **Journal Entries** | Placeholder card — "Coming soon" pill, disabled Add. Empty body explains pre-fill logic will come later. |
+| **T Accounts** | Placeholder card — "Coming soon, auto-derived from Journal Entries." Disabled. |
+| **Formulas to Memorize** | Full CRUD. Multiline textarea (preserves line breaks — `whitespace-pre-wrap` on display). One textarea per block (top-down formula). Optional title field. |
+| **Concepts to Discuss** | Full CRUD. Title + multiline body. |
+| **Real World Examples** | Full CRUD. Title + multiline body. |
+| **Common Mistakes** | Full CRUD. Title + multiline body. |
 
-## Stage 2 — Build CEQs
+For each functional card:
+- Inline "+ Add" opens a small form (title optional, body required, Save / Cancel).
+- List shows each block with title (or first line), preview snippet, edit (pencil) and delete (trash) icons.
+- All blocks scoped by `chapter_id` only — they accumulate across every textbook problem and note in the chapter.
+- No per-asset linking required. Optional: capture `source_asset_id` (nullable) when the user adds a block while viewing a specific asset, purely for later traceability — not surfaced in UI this round.
 
-- Same as today's "Build CEQs" mode: shows only core-marked assets, with Create CEQ / Open buttons.
-- New: when opening a CEQ, the chapter's tutoring-note OCR text is passed to `ceq-generate` (dictation mode) as an additional grounding resource so dictation can reference notes ("the example I showed in the second PDF…"). Pass as `chapterNotes: string[]` in the body; edge function appends them under a `TUTORING NOTES (Lee's prior session notes — use as supporting reference):` block.
-- Quick "Open notes" button on the Build CEQs toolbar that re-opens the PDF Viewer Modal without leaving Stage 2.
+## Stage 2 — Build CEQs (dictation-only)
 
-## Stage 3 — Film CEQs (scaffold only)
+- Remove the manual "type/difficulty/draft instruction" generate path from the CEQ create page. Only the **Dictation card** remains as the generator.
+- Remove the per-CEQ "include blocks" toggle UI (Teaching Script / Common Mistake / Student Explanation) since those move to Stage 1 as chapter-level blocks. The CEQ record keeps those columns (no schema removal) but they're populated by AI from the chapter's teaching blocks during dictation rather than authored per-CEQ.
+- Dictation request now also passes the chapter's teaching blocks (grouped by type) as an additional grounding block in the prompt, alongside `chapterNotes`:
+  ```
+  CHAPTER TEACHING BLOCKS (Lee's accumulated notes for this chapter — use as grounding):
+  Formulas to Memorize: ...
+  Concepts to Discuss: ...
+  Real World Examples: ...
+  Common Mistakes: ...
+  ```
+- Stage 2 toolbar gets a "View teaching blocks" button that pops a read-only summary modal (so Lee can glance while dictating without leaving the CEQ).
 
-- Lists CEQs with `status = 'ready'` (or similar) grouped by core asset.
-- Each row has placeholder buttons: `Mark filmed`, `Upload take`. No backend wiring this round — just the empty UI shell so the three-stage IA is real.
-- Empty state: "Approve CEQs in Stage 2 to queue them for filming."
+## Stage 3 — Film CEQs
+
+Unchanged scaffold.
 
 ## Technical details
 
 ### New table
 ```sql
-create table public.ceq_tutoring_notes (
+create table public.ceq_teaching_blocks (
   id uuid primary key default gen_random_uuid(),
   chapter_id uuid not null references public.chapters(id) on delete cascade,
-  file_name text not null,
-  storage_path text not null,
-  page_count int,
-  ocr_text text,
-  ocr_status text not null default 'pending', -- pending | running | ready | error
-  ocr_error text,
+  block_type text not null check (block_type in (
+    'journal_entry','t_account','formula','concept','real_world','common_mistake'
+  )),
+  title text,
+  body text not null,
+  source_asset_id uuid references public.teaching_assets(id) on delete set null,
+  sort_order int not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
--- + GRANTs (authenticated CRUD, service_role all), RLS (authenticated full access — admin-only area), updated_at trigger.
+-- GRANTs (authenticated CRUD, service_role all), RLS (authenticated full access — admin area), updated_at trigger.
+create index on public.ceq_teaching_blocks(chapter_id, block_type);
 ```
 
-### New storage bucket
-- `ceq-tutoring-notes` (private). RLS: authenticated read/write/delete.
-
-### New edge function `ceq-ocr-notes`
-- Body: `{ noteId }`. Downloads PDF from storage, runs `unpdf` extractText, writes `ocr_text` + `page_count` + `ocr_status='ready'`. Uses service role.
+Journal-entry and t-account block types are reserved now but unused in UI; full structured schema for those will be added in a future round.
 
 ### Frontend additions
-- `src/ceq/notes.ts` — hooks: `useChapterNotes(chapterId)`, `useUploadNote`, `useDeleteNote`.
-- `src/ceq/CeqPdfViewer.tsx` — modal with `react-pdf` + zoom/pan.
-- `src/ceq/CeqChapter.tsx` — refactor: top-level stepper, three stage components (`StageInjectResources`, `StageBuildCEQs`, `StageFilmCEQs`).
-- `src/ceq/CeqCreate.tsx` — pass chapter notes' `ocr_text` into dictation calls.
-- `src/ceq/api.ts` — add `generateCEQFromDictation` `chapterNotes` field.
-- `supabase/functions/ceq-generate/index.ts` — accept and embed `chapterNotes`.
-
-### Dependencies
-- `react-pdf` + `pdfjs-dist` (new). Worker loaded from same package.
+- `src/ceq/teachingBlocks.ts` — hooks: `useChapterBlocks(chapterId)`, `useCreateBlock`, `useUpdateBlock`, `useDeleteBlock`.
+- `src/ceq/CeqTeachingBlocks.tsx` — grid of 6 cards, inline add/edit forms for the 4 functional types, "Coming soon" placeholders for JE + T Accounts.
+- `src/pages/ceq/CeqChapter.tsx` — rename label, render `<CeqTeachingBlocks/>` under Stage 1 as Section B.
+- `src/pages/ceq/CeqCreate.tsx` — strip the manual generator UI, keep only the Dictation card; add "View teaching blocks" button.
+- `src/ceq/api.ts` + `supabase/functions/ceq-generate/index.ts` — accept `teachingBlocks: { type: string; title?: string; body: string }[]` and embed in the dictation prompt.
 
 ## Files touched
-- `src/pages/ceq/CeqChapter.tsx` (major refactor)
-- `src/ceq/CeqPdfViewer.tsx` (new)
-- `src/ceq/notes.ts` (new)
-- `src/ceq/api.ts`
+- migration (new table + GRANTs + RLS + trigger)
+- `src/ceq/teachingBlocks.ts` (new)
+- `src/ceq/CeqTeachingBlocks.tsx` (new)
+- `src/pages/ceq/CeqChapter.tsx`
 - `src/pages/ceq/CeqCreate.tsx`
-- `supabase/functions/ceq-ocr-notes/index.ts` (new)
+- `src/ceq/api.ts`
 - `supabase/functions/ceq-generate/index.ts`
-- migration + storage bucket
 
 ## Out of scope (this round)
-- Video transcript upload/processing (Stage 1 placeholder only)
-- Filming workflow logic (Stage 3 shell only)
-- Showing OCR text in the UI — strictly background fuel for AI
-- Per-note "focus" toggles — all Ready notes feed the prompt by default; we can add toggles later
+- Journal Entry and T Account block builders (placeholders only).
+- Auto-derivation of T Accounts from JE blocks.
+- Per-asset filtering or linking UI for blocks.
+- Removing unused columns from `ceqs` table — left in place.
 
 ## Result
-- Pick chapter → Stage 1 → expand Textbook Problems, star QS 12-1 → expand Upload Tutoring Notes, drop in `ch12-session-notes.pdf` → it OCRs in the background → click filename to zoom around the PDF while you talk → flip to Stage 2 → open QS 12-1 → dictate ("see page 3 of my notes for the bonds example") → AI uses textbook problem + your notes as grounding → draft CEQ.
+Stage 1 becomes a working chapter knowledge base: source PDFs/textbook problems on top, a growing library of Formulas / Concepts / Real World / Common Mistakes underneath. Stage 2 is pure dictation, grounded in both. JE + T Account blocks shipped as visible placeholders, ready to be built out next round.
