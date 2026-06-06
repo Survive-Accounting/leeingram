@@ -1,105 +1,112 @@
 ## Goal
 
-Restructure `/ceq/:course/:chapter` so Stage 1 owns both **source resources** and a growing chapter-wide **Teaching Blocks library**. Stage 2 becomes dictation-only (fed by both resources and blocks). Stage 3 unchanged scaffold.
+Reframe Stage 1 so reviewing a resource → growing the bank is the core loop. The bank (teaching blocks) is the asset; resources are the input.
 
 ## Renames
 
-- "Inject Resources" → **Teaching Resources**
-- Stepper: `[ 1. Teaching Resources ] → [ 2. Build CEQs ] → [ 3. Film CEQs ]`
+- Stepper step 1 label: **"1. Teaching Resources" → "1. Resource Bank"**
+- Section A header above the three resource accordions: **"Source Resources" → "Teaching Resources"**
+- Section B becomes a collapsible toggle titled **"Resource Bank"** (replaces the current always-visible "Teaching Blocks" section)
 
-## Stage 1 — Teaching Resources
+## New Stage 1 layout
 
-Two top-level sections inside Stage 1:
+```
+[ Stepper: 1. Resource Bank | 2. Build CEQs | 3. Film CEQs ]
 
-### Section A — Source Resources (existing, collapsed by default)
-Three accordions, unchanged behavior:
-1. **Textbook Problems** (existing Mark Core UI)
-2. **Upload Tutoring Notes** (existing PDF upload + viewer + OCR)
-3. **Upload Past Videos** (placeholder)
+── Teaching Resources ───────────────────────────
+  ▸ Textbook Problems        (n problems · n core)
+  ▸ Upload Tutoring Notes    (n notes)
+  ▸ Upload Past Videos       (coming soon)
 
-### Section B — Teaching Blocks (NEW, chapter-scoped, accumulating)
+── Resource Bank ▾ ──────────────────────────────
+  (collapsible header; closed by default. Shows
+   summary counts in the header even when closed:
+   "12 blocks · 3 formulas · 4 concepts · …")
 
-Header explains: *"These accumulate across the whole chapter. As you review each textbook problem or tutoring note, add to this growing library. Blocks here feed CEQ dictation in Stage 2."*
+  When open → the existing 6-card teaching-blocks
+  grid (Journal Entries, T-Accounts, Formulas,
+  Concepts, Real World, Common Mistakes) with
+  count badges, list of items, edit/delete.
+```
 
-Grid of 6 block-type cards (each shows count badge + "Add" button + expandable list of existing blocks):
+## "Add to Bank" action — the key UX
 
-| Card | Implementation now |
-|---|---|
-| **Journal Entries** | Placeholder card — "Coming soon" pill, disabled Add. Empty body explains pre-fill logic will come later. |
-| **T Accounts** | Placeholder card — "Coming soon, auto-derived from Journal Entries." Disabled. |
-| **Formulas to Memorize** | Full CRUD. Multiline textarea (preserves line breaks — `whitespace-pre-wrap` on display). One textarea per block (top-down formula). Optional title field. |
-| **Concepts to Discuss** | Full CRUD. Title + multiline body. |
-| **Real World Examples** | Full CRUD. Title + multiline body. |
-| **Common Mistakes** | Full CRUD. Title + multiline body. |
+Each reviewable resource row in **Teaching Resources** gets a primary **+ Add to Bank** button:
 
-For each functional card:
-- Inline "+ Add" opens a small form (title optional, body required, Save / Cancel).
-- List shows each block with title (or first line), preview snippet, edit (pencil) and delete (trash) icons.
-- All blocks scoped by `chapter_id` only — they accumulate across every textbook problem and note in the chapter.
-- No per-asset linking required. Optional: capture `source_asset_id` (nullable) when the user adds a block while viewing a specific asset, purely for later traceability — not surfaced in UI this round.
+- **Textbook Problems** — button appears on each asset row **only when that asset is marked Core**. Non-core rows show the existing Mark Core star only; once toggled core, the "+ Add to Bank" button becomes available.
+- **Uploaded Tutoring Notes** — button on each uploaded PDF row (next to View / Delete).
+- **Past Videos** — button rendered but disabled with "Coming soon" tooltip (matches existing placeholder treatment).
 
-## Stage 2 — Build CEQs (dictation-only)
+Clicking **+ Add to Bank** opens a small modal:
 
-- Remove the manual "type/difficulty/draft instruction" generate path from the CEQ create page. Only the **Dictation card** remains as the generator.
-- Remove the per-CEQ "include blocks" toggle UI (Teaching Script / Common Mistake / Student Explanation) since those move to Stage 1 as chapter-level blocks. The CEQ record keeps those columns (no schema removal) but they're populated by AI from the chapter's teaching blocks during dictation rather than authored per-CEQ.
-- Dictation request now also passes the chapter's teaching blocks (grouped by type) as an additional grounding block in the prompt, alongside `chapterNotes`:
-  ```
-  CHAPTER TEACHING BLOCKS (Lee's accumulated notes for this chapter — use as grounding):
-  Formulas to Memorize: ...
-  Concepts to Discuss: ...
-  Real World Examples: ...
-  Common Mistakes: ...
-  ```
-- Stage 2 toolbar gets a "View teaching blocks" button that pops a read-only summary modal (so Lee can glance while dictating without leaving the CEQ).
+```
+Add to Bank — [resource label, e.g. IA2_CH13_BE001_A or notes file name]
 
-## Stage 3 — Film CEQs
+Block type:  [ Journal Entry ▾ ]   ← dropdown of 6 types
+                                     (JE + T-Account disabled w/ "Coming soon")
+Title (optional)
+Body (required, multiline)
 
-Unchanged scaffold.
+[ Cancel ]   [ Add to Bank ]
+```
+
+On save: create a `ceq_teaching_blocks` row with `chapter_id`, `block_type`, `title`, `body`, and `source_asset_id` populated (for textbook problems). For tutoring notes we need a `source_note_id` reference — see Technical details.
+
+After save: toast "Added to bank", modal closes, the Resource Bank header count updates live.
+
+## Resource Bank section (collapsible)
+
+- Header: chevron + "Resource Bank" + summary chip (`{totalBlocks} blocks`). Tiny per-type counts to the right (e.g. `JE 0 · TA 0 · F 3 · C 4 · RW 1 · CM 2`).
+- Closed by default; persisted open/closed state in `localStorage` (`ceq-bank-open:${chapterId}`).
+- When open: render the existing `<CeqTeachingBlocks/>` grid unchanged (view + tag + edit + delete in place). Tagging here will be expanded in a later round — for now only the existing edit/delete already in the grid.
+
+## Stage 2 / Stage 3
+
+Unchanged. Stage 2 dictation continues to pull all chapter teaching blocks as grounding (already wired).
 
 ## Technical details
 
-### New table
+### DB migration (small additive change)
+
+Add an optional reference from a teaching block back to a tutoring note, so blocks created from notes carry provenance the same way `source_asset_id` does for textbook problems:
+
 ```sql
-create table public.ceq_teaching_blocks (
-  id uuid primary key default gen_random_uuid(),
-  chapter_id uuid not null references public.chapters(id) on delete cascade,
-  block_type text not null check (block_type in (
-    'journal_entry','t_account','formula','concept','real_world','common_mistake'
-  )),
-  title text,
-  body text not null,
-  source_asset_id uuid references public.teaching_assets(id) on delete set null,
-  sort_order int not null default 0,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
--- GRANTs (authenticated CRUD, service_role all), RLS (authenticated full access — admin area), updated_at trigger.
-create index on public.ceq_teaching_blocks(chapter_id, block_type);
+ALTER TABLE public.ceq_teaching_blocks
+  ADD COLUMN source_note_id uuid
+  REFERENCES public.ceq_tutoring_notes(id) ON DELETE SET NULL;
+
+CREATE INDEX ON public.ceq_teaching_blocks(source_note_id);
 ```
 
-Journal-entry and t-account block types are reserved now but unused in UI; full structured schema for those will be added in a future round.
+No grants/policies change — existing table grants and RLS cover the new column.
 
-### Frontend additions
-- `src/ceq/teachingBlocks.ts` — hooks: `useChapterBlocks(chapterId)`, `useCreateBlock`, `useUpdateBlock`, `useDeleteBlock`.
-- `src/ceq/CeqTeachingBlocks.tsx` — grid of 6 cards, inline add/edit forms for the 4 functional types, "Coming soon" placeholders for JE + T Accounts.
-- `src/pages/ceq/CeqChapter.tsx` — rename label, render `<CeqTeachingBlocks/>` under Stage 1 as Section B.
-- `src/pages/ceq/CeqCreate.tsx` — strip the manual generator UI, keep only the Dictation card; add "View teaching blocks" button.
-- `src/ceq/api.ts` + `supabase/functions/ceq-generate/index.ts` — accept `teachingBlocks: { type: string; title?: string; body: string }[]` and embed in the dictation prompt.
+### Frontend
+
+- `src/ceq/teachingBlocks.ts` — extend `TeachingBlock` type + `useCreateBlock` payload with optional `source_note_id`.
+- New component `src/ceq/AddToBankButton.tsx` — button + dialog. Props: `chapterId`, `sourceAssetId?`, `sourceNoteId?`, `resourceLabel`, `disabled?`. Internally uses `useCreateBlock`. Block-type dropdown reuses the same 6 types from `CeqTeachingBlocks` (JE + T-Account options disabled with "Coming soon" suffix). Body required, title optional, identical validation/UX to the inline form already in `CeqTeachingBlocks`.
+- `src/pages/ceq/CeqChapter.tsx`
+  - Update `STAGE_META.inject.label` to "1. Resource Bank".
+  - In `StageInjectResources`: rename Section A header to "Teaching Resources"; replace the always-visible Section B with a collapsible header that toggles `<CeqTeachingBlocks/>` plus a live summary count derived from `useChapterBlocks(chapterId)` (already-fetched hook).
+  - `AssetRow` in `TextbookProblemsPanel`: when `isCore && !isStudent`, render `<AddToBankButton sourceAssetId={a.id} resourceLabel={a.source_number ?? a.asset_name} chapterId={chapterId} />` next to the existing actions.
+  - `TutoringNotesPanel`: add `<AddToBankButton sourceNoteId={n.id} resourceLabel={n.file_name} chapterId={chapterId} />` to each note row alongside View / Delete.
+  - Past Videos placeholder: render a disabled `<AddToBankButton disabled />` for visual consistency.
+- `src/ceq/CeqTeachingBlocks.tsx` — no behavioral change, but export a small `useBlockCounts(chapterId)` helper (or compute counts inline in `CeqChapter`) so the Resource Bank header can show per-type counts without duplicating the query.
+
+### Out of scope (this round)
+
+- Tagging UI inside the Resource Bank (mentioned for "later").
+- Journal Entry and T-Account structured builders (still placeholders; surfaced as disabled options in the Add-to-Bank dropdown).
+- Filtering the bank by source resource.
+- Any Stage 2 / Stage 3 changes.
 
 ## Files touched
-- migration (new table + GRANTs + RLS + trigger)
-- `src/ceq/teachingBlocks.ts` (new)
-- `src/ceq/CeqTeachingBlocks.tsx` (new)
-- `src/pages/ceq/CeqChapter.tsx`
-- `src/pages/ceq/CeqCreate.tsx`
-- `src/ceq/api.ts`
-- `supabase/functions/ceq-generate/index.ts`
 
-## Out of scope (this round)
-- Journal Entry and T Account block builders (placeholders only).
-- Auto-derivation of T Accounts from JE blocks.
-- Per-asset filtering or linking UI for blocks.
-- Removing unused columns from `ceqs` table — left in place.
+- migration — add `source_note_id` column + index on `ceq_teaching_blocks`
+- `src/ceq/teachingBlocks.ts` — type + create payload
+- `src/ceq/AddToBankButton.tsx` (new) — button + modal
+- `src/ceq/CeqTeachingBlocks.tsx` — minor (optional counts helper)
+- `src/pages/ceq/CeqChapter.tsx` — stage label, section rename, collapsible Resource Bank header, wire Add-to-Bank into asset rows + notes rows + videos placeholder
 
 ## Result
-Stage 1 becomes a working chapter knowledge base: source PDFs/textbook problems on top, a growing library of Formulas / Concepts / Real World / Common Mistakes underneath. Stage 2 is pure dictation, grounded in both. JE + T Account blocks shipped as visible placeholders, ready to be built out next round.
+
+Stage 1 reads as a clear loop: open a resource → review it → tap **Add to Bank** to grow the chapter's library. The bank itself lives below, collapsed by default, with a live count summary so you always see it growing without it dominating the page.
