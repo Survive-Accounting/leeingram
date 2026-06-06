@@ -119,6 +119,27 @@ ${asset.journal_entry_block ? `\nSOURCE JE BLOCK:\n${asset.journal_entry_block}\
         ? `\nTUTORING NOTES (Lee's prior session notes for this chapter — use as supporting reference; he may refer to examples or angles from these. Do NOT quote verbatim):\n"""\n${dict.chapterNotes.filter(Boolean).map((n, i) => `--- NOTE ${i + 1} ---\n${n.slice(0, 8000)}`).join("\n\n")}\n"""\n`
         : "";
 
+      const tbList = (dict.teachingBlocks ?? []).filter((b) => b && b.body && b.body.trim());
+      const BLOCK_LABEL: Record<string, string> = {
+        formula: "Formulas to Memorize",
+        concept: "Concepts to Discuss",
+        real_world: "Real World Examples",
+        common_mistake: "Common Mistakes",
+        journal_entry: "Journal Entries",
+        t_account: "T-Accounts",
+      };
+      const grouped: Record<string, string[]> = {};
+      for (const b of tbList) {
+        const key = BLOCK_LABEL[b.type] ?? b.type;
+        if (!grouped[key]) grouped[key] = [];
+        const header = b.title ? `• ${b.title}\n` : "• ";
+        grouped[key].push(`${header}${b.body}`);
+      }
+      const teachingBlocksBlock = Object.keys(grouped).length > 0
+        ? `\nCHAPTER TEACHING BLOCKS (Lee's accumulated notes for this chapter — use as grounding when crafting the CEQ and its teaching script / common mistake / student explanation):\n${Object.entries(grouped).map(([label, items]) => `\n## ${label}\n${items.join("\n\n")}`).join("\n")}\n`
+        : "";
+
+
       if (splitInto === 1) {
         userPrompt = `${sourceBlock}${notesBlock}
 LEE'S DICTATION (transcribed from voice — this is the primary source of intent. Listen for what he wants tested, what's tricky, common traps, and the teaching angle):
