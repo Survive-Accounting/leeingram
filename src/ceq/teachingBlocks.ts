@@ -50,6 +50,7 @@ export function useCreateBlock() {
       title?: string | null;
       body: string;
       source_asset_id?: string | null;
+      source_note_id?: string | null;
     }) => {
       const { data, error } = await supabase
         .from("ceq_teaching_blocks" as any)
