@@ -1,72 +1,110 @@
 ## Goal
-Add a dictation tool to the CEQ Create screen so you can ramble through ideas and have AI turn them into draft CEQ(s). Two modes: focused (one CEQ) and brainstorm (multiple CEQs from one ramble).
+Re-skin `/ceq/:course/:chapter` around three sequential stages, and turn today's "Mark Core" tab into a richer **Inject Resources** stage with three collapsible sources: textbook problems, uploaded tutoring notes (with OCR + zoom-pan PDF viewer), and past videos (placeholder). Build CEQs and Film CEQs become the next two stages.
 
-## Recommended workflow
-- **Focused mode (default):** Pick core asset → open Create → optionally type a starter prompt → hit mic → talk through one CEQ (what's tricky, why it matters, common trap, the test angle) → Stop → AI merges into the current draft using the existing **fill-blanks-only** merge so your typed notes survive.
-- **Brainstorm mode:** Same mic, but on Stop the AI splits the ramble into multiple CEQ seeds and creates them as new `drafted` rows in the switcher. You review/approve/delete.
+## New stage structure (replaces current Mode tabs)
 
-One-CEQ-at-a-time gives higher quality. Brainstorm is the speed valve.
+Stepper at top of `CeqChapter.tsx`:
 
-## 1. Dictation UI — small, lives inside the CEQ form
+```text
+[ 1. Inject Resources ] → [ 2. Build CEQs ] → [ 3. Film CEQs ]
+```
 
-In `src/pages/ceq/CeqCreate.tsx`, add a new card directly above the "Generate with AI" button:
+- All three are clickable tabs (no hard gating). Show counts on each: `12 core · 3 notes`, `5 drafted · 2 ready`, `0 filmed`.
+- Default to **Inject Resources** when chapter has zero core flags and zero notes; otherwise default to last-used (localStorage per chapter).
+- Student view (`?view=student`) keeps today's behavior — stages hidden, just the asset list.
 
-- Header: **"Talk it out"**
-- Mode toggle (radio): **Focused (one CEQ)** / **Brainstorm (split into N CEQs)**
-- Mic button with three visual states: idle, recording (red pulse, timer), transcribing (spinner)
-- Live transcript area that fills as Whisper returns — editable so you can fix typos before sending to AI
-- "Use this dictation" button (label changes by mode):
-  - Focused → **"Fill this CEQ from my dictation"**
-  - Brainstorm → **"Split into N CEQ drafts"** (with same 1/3/5 count selector as variants)
+## Stage 1 — Inject Resources
 
-Recording uses `MediaRecorder` with `audio/webm;codecs=opus` (broad browser support). Stop emits a Blob, posted to a new edge function.
+Three collapsed-by-default accordions inside Stage 1, each with a count badge:
 
-## 2. New edge function: `ceq-transcribe`
+### A. Textbook Problems (existing Mark Core UI, moved in)
+- Star problems, focus parts (a)(b)(c). Exactly today's behavior, just nested under this accordion.
+- Header badge: `N core` across the chapter.
 
-`supabase/functions/ceq-transcribe/index.ts`
-- Accepts `multipart/form-data` with one `audio` file
-- Posts to `https://api.openai.com/v1/audio/transcriptions` with `model: "whisper-1"`, language `en`, and a `prompt` priming it for accounting jargon ("debit, credit, accrual, APIC, LIFO, FIFO, accumulated depreciation, contra account…")
-- Returns `{ text }`
-- Uses existing `OPENAI_API_KEY`. No new secrets.
-- CORS + size guard (~25 MB Whisper limit; reject larger with a clear message)
+### B. Upload Tutoring Notes (new)
+- Drag-and-drop or file picker for **1+ PDFs** (multi-file).
+- Each upload row shows: filename, page count, status pill (`Uploading → OCR running → Ready`), trash button.
+- Clicking a Ready row opens the **PDF Viewer Modal** (see below).
+- Stored in Supabase Storage bucket `ceq-tutoring-notes/{chapter_id}/{uuid}.pdf`, metadata row in new table `ceq_tutoring_notes` (chapter_id, file_name, storage_path, page_count, ocr_text, ocr_status, created_at).
+- OCR runs in a new edge function `ceq-ocr-notes` using `unpdf` (same lib already used in `parse-solutions-pdf`). Text is saved to `ocr_text` but **never displayed** in the UI — it's only fed to the dictation prompt as a resource.
+- Header badge: `N notes`.
 
-## 3. Extend `ceq-generate` with a `dictation` mode
+### C. Upload Past Videos (placeholder)
+- Disabled accordion with a "Coming soon" pill. Empty body says "Transcripts will be wired up later — for now, dictate off textbook problems and tutoring notes."
 
-Already has `single` and `variants` modes. Add `dictation`:
-- Body: `{ mode: "dictation", teachingAssetId, dictation, splitInto, focusParts?, currentDraft? }`
-- `splitInto = 1` → returns `{ ceq: {...} }` shaped like the single mode response. Prompt: "Use Lee's dictation as the primary source of intent. Build ONE CEQ that captures the test angle he described. Preserve any fields already filled in `currentDraft`."
-- `splitInto > 1` → returns `{ ceqs: [...] }` shaped like variants. Prompt: "Lee dictated several CEQ ideas in one ramble. Split into exactly N distinct CEQs."
-- Source problem + focus parts included as today.
+### PDF Viewer Modal (zoom + pan, for dictation)
+- Full-screen modal (`max-w-[95vw] h-[90vh]`).
+- Renders PDF via `react-pdf` (pdfjs-dist) one page at a time with:
+  - Zoom in/out buttons + Ctrl/Cmd-scroll zoom
+  - Click-and-drag pan
+  - Page nav (prev/next, jump to page)
+  - Keyboard: arrow keys for pages, +/- for zoom
+- No OCR text shown. Just the visual PDF for Lee to reference while dictating.
+- The existing dictation card from `CeqCreate.tsx` is **not** moved here — Stage 1 is just resource injection. Dictation still lives inside Stage 2 (Build CEQs) on each CEQ create page.
 
-## 4. Frontend wiring
+## Stage 2 — Build CEQs
 
-- New `src/ceq/api.ts` helpers:
-  - `transcribeAudio(blob: Blob): Promise<{ text: string }>` → invokes `ceq-transcribe`
-  - `generateCEQFromDictation({ teachingAssetId, dictation, splitInto, focusParts, currentDraft })` → invokes `ceq-generate` with `mode: "dictation"`
-- In `CeqCreate.tsx`:
-  - On Stop → upload blob → fill transcript textarea
-  - On "Fill this CEQ" (Focused) → call dictation API with `splitInto: 1` → run through the existing `mergeAi(draft, result, mergeMode)` so fill-blanks-only still protects typed notes
-  - On "Split into N CEQ drafts" (Brainstorm) → call dictation API with `splitInto: N` → loop `createCEQ` for each, refresh switcher, toast count
+- Same as today's "Build CEQs" mode: shows only core-marked assets, with Create CEQ / Open buttons.
+- New: when opening a CEQ, the chapter's tutoring-note OCR text is passed to `ceq-generate` (dictation mode) as an additional grounding resource so dictation can reference notes ("the example I showed in the second PDF…"). Pass as `chapterNotes: string[]` in the body; edge function appends them under a `TUTORING NOTES (Lee's prior session notes — use as supporting reference):` block.
+- Quick "Open notes" button on the Build CEQs toolbar that re-opens the PDF Viewer Modal without leaving Stage 2.
 
-## 5. Small UX polish
-- Show recording time mm:ss while live
-- Auto-stop at 5 minutes (warn at 4:30) — keeps transcript quality high and avoids huge uploads
-- Mic-permission denied → friendly toast pointing at browser settings
-- Transcript persists in component state until the next recording, so you can edit before sending
-- "Clear transcript" link
+## Stage 3 — Film CEQs (scaffold only)
+
+- Lists CEQs with `status = 'ready'` (or similar) grouped by core asset.
+- Each row has placeholder buttons: `Mark filmed`, `Upload take`. No backend wiring this round — just the empty UI shell so the three-stage IA is real.
+- Empty state: "Approve CEQs in Stage 2 to queue them for filming."
+
+## Technical details
+
+### New table
+```sql
+create table public.ceq_tutoring_notes (
+  id uuid primary key default gen_random_uuid(),
+  chapter_id uuid not null references public.chapters(id) on delete cascade,
+  file_name text not null,
+  storage_path text not null,
+  page_count int,
+  ocr_text text,
+  ocr_status text not null default 'pending', -- pending | running | ready | error
+  ocr_error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+-- + GRANTs (authenticated CRUD, service_role all), RLS (authenticated full access — admin-only area), updated_at trigger.
+```
+
+### New storage bucket
+- `ceq-tutoring-notes` (private). RLS: authenticated read/write/delete.
+
+### New edge function `ceq-ocr-notes`
+- Body: `{ noteId }`. Downloads PDF from storage, runs `unpdf` extractText, writes `ocr_text` + `page_count` + `ocr_status='ready'`. Uses service role.
+
+### Frontend additions
+- `src/ceq/notes.ts` — hooks: `useChapterNotes(chapterId)`, `useUploadNote`, `useDeleteNote`.
+- `src/ceq/CeqPdfViewer.tsx` — modal with `react-pdf` + zoom/pan.
+- `src/ceq/CeqChapter.tsx` — refactor: top-level stepper, three stage components (`StageInjectResources`, `StageBuildCEQs`, `StageFilmCEQs`).
+- `src/ceq/CeqCreate.tsx` — pass chapter notes' `ocr_text` into dictation calls.
+- `src/ceq/api.ts` — add `generateCEQFromDictation` `chapterNotes` field.
+- `supabase/functions/ceq-generate/index.ts` — accept and embed `chapterNotes`.
+
+### Dependencies
+- `react-pdf` + `pdfjs-dist` (new). Worker loaded from same package.
 
 ## Files touched
-- `src/pages/ceq/CeqCreate.tsx` — Talk-it-out card, recording state, calls
-- `src/ceq/api.ts` — `transcribeAudio`, `generateCEQFromDictation`
-- `supabase/functions/ceq-transcribe/index.ts` — new
-- `supabase/functions/ceq-generate/index.ts` — add `dictation` branch
+- `src/pages/ceq/CeqChapter.tsx` (major refactor)
+- `src/ceq/CeqPdfViewer.tsx` (new)
+- `src/ceq/notes.ts` (new)
+- `src/ceq/api.ts`
+- `src/pages/ceq/CeqCreate.tsx`
+- `supabase/functions/ceq-ocr-notes/index.ts` (new)
+- `supabase/functions/ceq-generate/index.ts`
+- migration + storage bucket
 
-## Out of scope
-- No realtime streaming transcription (cost + complexity for little gain at this length)
-- No new secrets, no ElevenLabs
-- No saved audio files — transcripts only
-- No new DB tables
+## Out of scope (this round)
+- Video transcript upload/processing (Stage 1 placeholder only)
+- Filming workflow logic (Stage 3 shell only)
+- Showing OCR text in the UI — strictly background fuel for AI
+- Per-note "focus" toggles — all Ready notes feed the prompt by default; we can add toggles later
 
 ## Result
-- Pick QS 12-1 → mic → "Okay this one's about classifying current vs noncurrent — students miss it because they assume any A/R is current, but a long-term note receivable is noncurrent. I want a short answer where they have to sort five items…" → Stop → click Fill → draft populated, your typed notes preserved → Save → optionally spin off variants.
-- Or in Brainstorm mode: ramble four ideas in one breath → "Split into 4 drafts" → review chips.
+- Pick chapter → Stage 1 → expand Textbook Problems, star QS 12-1 → expand Upload Tutoring Notes, drop in `ch12-session-notes.pdf` → it OCRs in the background → click filename to zoom around the PDF while you talk → flip to Stage 2 → open QS 12-1 → dictate ("see page 3 of my notes for the bonds example") → AI uses textbook problem + your notes as grounding → draft CEQ.
