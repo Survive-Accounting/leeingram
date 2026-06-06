@@ -51,7 +51,7 @@ import { toast } from "sonner";
 type Stage = "inject" | "build" | "film";
 
 const STAGE_META: Record<Stage, { label: string; icon: typeof BookOpen }> = {
-  inject: { label: "1. Teaching Resources", icon: BookOpen },
+  inject: { label: "1. Resource Bank", icon: BookOpen },
   build: { label: "2. Build CEQs", icon: Sparkles },
   film: { label: "3. Film CEQs", icon: Clapperboard },
 };
