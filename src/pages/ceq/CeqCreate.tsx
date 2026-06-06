@@ -259,6 +259,8 @@ export default function CeqCreate() {
         currentDraft: mode === "focused" ? draft : undefined,
         includeBlocks,
         chapterNotes: chapterNotes.length > 0 ? chapterNotes : undefined,
+        teachingBlocks: teachingBlocksPayload.length > 0 ? teachingBlocksPayload : undefined,
+
       });
       if (mode === "focused") {
         const ceq = (result.ceq ?? {}) as Partial<CEQ>;
