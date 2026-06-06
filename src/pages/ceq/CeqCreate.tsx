@@ -201,33 +201,6 @@ export default function CeqCreate() {
     student_explanation: !!draft.include_student_explanation,
   };
 
-  const handleGenerate = async () => {
-    setGenerating(true);
-    try {
-      const result = await generateCEQDraft({
-        teachingAssetId: asset.id,
-        ceqType: draft.ceq_type ?? "short_answer",
-        difficulty: draft.difficulty ?? "medium",
-        draftInstruction: draft.draft_instruction ?? "",
-        title: draft.title,
-        includeBlocks,
-        focusParts: focusParts.length > 0 ? focusParts : undefined,
-      });
-      const { merged, kept, filled } = mergeAi(draft, result, mergeMode);
-      setDraft(merged);
-      if (mergeMode === "overwrite") {
-        toast.success("AI draft generated — all fields overwritten");
-      } else {
-        const keptStr = kept.length ? `Kept: ${kept.join(", ")}` : "Nothing to preserve";
-        const filledStr = filled.length ? `Filled: ${filled.join(", ")}` : "No new fields filled";
-        toast.success(`AI draft merged. ${keptStr}. ${filledStr}.`);
-      }
-    } catch (e: any) {
-      toast.error(e?.message ?? "Generation failed");
-    } finally {
-      setGenerating(false);
-    }
-  };
 
   const canGenerateVariants =
     !!activeId &&
