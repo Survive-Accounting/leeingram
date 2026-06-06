@@ -402,7 +402,7 @@ export default function CeqCreate() {
             </Card>
           )}
 
-          {/* Form */}
+          {/* Metadata */}
           <Card className="space-y-3 p-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -434,31 +434,8 @@ export default function CeqCreate() {
               <Input value={draft.title ?? ""} onChange={(e) => set("title", e.target.value)} placeholder="Short title for this CEQ" />
             </div>
 
-            <div>
-              <Label>Draft instruction <span className="text-muted-foreground">(what you want the CEQ to test)</span></Label>
-              <Textarea
-                rows={3}
-                value={draft.draft_instruction ?? ""}
-                onChange={(e) => set("draft_instruction", e.target.value)}
-                placeholder="e.g. Issue 2,000 shares of $5 par common at $18. Test that they split par vs APIC correctly."
-              />
-            </div>
-
-            <div>
-              <Label>Teaching blocks to include</Label>
-              <div className="mt-2 grid grid-cols-2 gap-1.5 text-sm">
-                <BlockToggle label="Formula" checked={!!draft.include_formula} onChange={(v) => set("include_formula", v)} />
-                <BlockToggle label="Journal Entry" checked={!!draft.include_je} onChange={(v) => set("include_je", v)} />
-                <BlockToggle label="T-Accounts" checked={!!draft.include_t_accounts} onChange={(v) => set("include_t_accounts", v)} />
-                <BlockToggle label="Teaching Script" checked={!!draft.include_teaching_script} onChange={(v) => set("include_teaching_script", v)} />
-                <BlockToggle label="Common Mistake" checked={!!draft.include_common_mistake} onChange={(v) => set("include_common_mistake", v)} />
-                <BlockToggle label="Student Explanation" checked={!!draft.include_student_explanation} onChange={(v) => set("include_student_explanation", v)} />
-                <BlockToggle label="Progressive Reveal" checked={!!draft.progressive_reveal} onChange={(v) => set("progressive_reveal", v)} />
-              </div>
-            </div>
-
             <div className="rounded border border-border bg-muted/30 p-2">
-              <Label className="text-xs">Generate mode</Label>
+              <Label className="text-xs">Dictation merge mode</Label>
               <div className="mt-1 flex flex-wrap gap-3 text-xs">
                 <label className="flex items-center gap-1.5">
                   <input
@@ -479,14 +456,20 @@ export default function CeqCreate() {
               </div>
             </div>
 
-            <Button onClick={handleGenerate} disabled={generating} className="w-full">
-              {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {generating ? "Generating…" : "Generate with AI"}
-            </Button>
+            <div className="flex items-center justify-between rounded border border-border bg-muted/20 px-3 py-2 text-xs">
+              <span className="text-muted-foreground">
+                Grounding: {chapterNotes.length} note{chapterNotes.length === 1 ? "" : "s"} · {teachingBlocksPayload.length} teaching block{teachingBlocksPayload.length === 1 ? "" : "s"}
+              </span>
+              <Button size="sm" variant="outline" onClick={() => setBlocksOpen(true)} disabled={teachingBlocksPayload.length === 0}>
+                <BookOpen className="h-3.5 w-3.5" /> View teaching blocks
+              </Button>
+            </div>
           </Card>
 
           {/* Dictation */}
           <CeqDictation onUseDictation={handleDictation} busy={dictating} />
+
+
 
           {/* AI output / refine */}
           <Card className="space-y-3 p-4">
