@@ -42,6 +42,7 @@ interface DictationBody {
   focusParts?: { index: number; label: string; text: string }[];
   currentDraft?: Record<string, unknown>;
   includeBlocks?: SingleBody["includeBlocks"];
+  chapterNotes?: string[];
 }
 
 type Body = SingleBody | VariantsBody | DictationBody;
