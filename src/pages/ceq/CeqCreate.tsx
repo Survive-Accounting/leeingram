@@ -130,6 +130,16 @@ export default function CeqCreate() {
     () => chapterNotesRows.filter((n) => n.ocr_status === "ready" && n.ocr_text).map((n) => n.ocr_text as string),
     [chapterNotesRows],
   );
+  const { data: chapterBlocks = [] } = useChapterBlocks(chapter?.id);
+  const teachingBlocksPayload = useMemo(
+    () =>
+      chapterBlocks
+        .filter((b) => b.body && b.body.trim())
+        .map((b) => ({ type: b.block_type, title: b.title, body: b.body })),
+    [chapterBlocks],
+  );
+  const [blocksOpen, setBlocksOpen] = useState(false);
+
 
   const focusParts = useMemo(() => {
     if (!asset) return [] as { index: number; label: string; text: string }[];
