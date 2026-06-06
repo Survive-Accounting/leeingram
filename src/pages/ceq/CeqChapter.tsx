@@ -618,6 +618,12 @@ function TutoringNotesPanel({ chapterId, notes }: { chapterId: string; notes: Tu
               {n.page_count ? (
                 <span className="text-[11px] text-muted-foreground">{n.page_count}p</span>
               ) : null}
+              <AddToBankButton
+                chapterId={chapterId}
+                sourceNoteId={n.id}
+                resourceLabel={n.file_name}
+                variant="outline"
+              />
               <Button
                 size="sm"
                 variant="ghost"
