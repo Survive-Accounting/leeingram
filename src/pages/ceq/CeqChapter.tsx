@@ -871,6 +871,7 @@ interface AssetRowProps {
   onOpenScreenshot: () => void;
   ceqHref: string;
   buildMode?: boolean;
+  chapterId?: string;
 }
 
 function AssetRow({
@@ -884,6 +885,7 @@ function AssetRow({
   onOpenScreenshot,
   ceqHref,
   buildMode,
+  chapterId,
 }: AssetRowProps) {
   const [showExplain, setShowExplain] = useState(false);
   const hasShot = !!a.solution_screenshot_url;
