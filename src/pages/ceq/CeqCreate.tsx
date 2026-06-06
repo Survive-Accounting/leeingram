@@ -596,7 +596,29 @@ export default function CeqCreate() {
           </Card>
         </div>
       </div>
+
+      <Dialog open={blocksOpen} onOpenChange={setBlocksOpen}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Chapter teaching blocks</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {teachingBlocksPayload.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No teaching blocks yet for this chapter.</p>
+            ) : (
+              teachingBlocksPayload.map((b, i) => (
+                <div key={i} className="rounded border border-border p-3">
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{b.type.replace("_", " ")}</div>
+                  {b.title && <div className="text-sm font-semibold">{b.title}</div>}
+                  <pre className="mt-1 whitespace-pre-wrap font-mono text-xs leading-snug text-foreground/90">{b.body}</pre>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </CeqLayout>
+
   );
 }
 
