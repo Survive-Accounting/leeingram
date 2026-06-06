@@ -15,6 +15,7 @@ import {
   BookOpen,
   Sparkles,
   Clapperboard,
+  Library,
 } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import {
