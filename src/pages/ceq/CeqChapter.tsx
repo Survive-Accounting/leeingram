@@ -689,9 +689,10 @@ function StageBuildCEQs({
   if (totalCore === 0) {
     return (
       <Card className="p-6 text-center text-sm text-muted-foreground">
-        No core problems yet. Head to <strong>Stage 1 · Inject Resources</strong> and star the textbook problems you want CEQs for.
+        No core problems yet. Head to <strong>Stage 1 · Teaching Resources</strong> and star the textbook problems you want CEQs for.
       </Card>
     );
+
   }
 
   return (
