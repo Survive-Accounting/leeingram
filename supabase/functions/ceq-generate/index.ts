@@ -141,7 +141,8 @@ ${asset.journal_entry_block ? `\nSOURCE JE BLOCK:\n${asset.journal_entry_block}\
 
 
       if (splitInto === 1) {
-        userPrompt = `${sourceBlock}${notesBlock}
+        userPrompt = `${sourceBlock}${notesBlock}${teachingBlocksBlock}
+
 LEE'S DICTATION (transcribed from voice — this is the primary source of intent. Listen for what he wants tested, what's tricky, common traps, and the teaching angle):
 """
 ${dict.dictation}
