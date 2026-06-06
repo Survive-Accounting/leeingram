@@ -43,7 +43,9 @@ interface DictationBody {
   currentDraft?: Record<string, unknown>;
   includeBlocks?: SingleBody["includeBlocks"];
   chapterNotes?: string[];
+  teachingBlocks?: { type: string; title?: string | null; body: string }[];
 }
+
 
 type Body = SingleBody | VariantsBody | DictationBody;
 
