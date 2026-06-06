@@ -953,6 +953,14 @@ function AssetRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {!isStudent && !buildMode && isCore && chapterId && (
+            <AddToBankButton
+              chapterId={chapterId}
+              sourceAssetId={a.id}
+              resourceLabel={a.source_number ?? a.asset_name}
+              variant="outline"
+            />
+          )}
           {buildMode && (
             <Link to={ceqHref}>
               <Button size="sm">
