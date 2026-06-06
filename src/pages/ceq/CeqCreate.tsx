@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Loader2, Sparkles, Save, Copy, Trash2, Play, Wand2 } from "lucide-react";
+import { Loader2, Save, Copy, Trash2, Play, Wand2, BookOpen } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import { useCEQsForAsset, useCreateCEQ, useDeleteCEQ, useDuplicateCEQ, useSaveCEQ, usePartFocus } from "@/ceq/store";
 import { useChapterNotes } from "@/ceq/notes";
+import { useChapterBlocks } from "@/ceq/teachingBlocks";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqChapterUrl } from "@/ceq/slugs";
-import { generateCEQDraft, generateCEQVariants, generateCEQFromDictation, type VariantStyle } from "@/ceq/api";
+import { generateCEQVariants, generateCEQFromDictation, type VariantStyle } from "@/ceq/api";
 import { CeqDictation } from "@/ceq/CeqDictation";
 import { getInstructions, partLabel } from "@/ceq/instructions";
 import { CEQ_TYPE_LABEL, DIFFICULTY_LABEL, STATUS_LABEL, type CEQ, type CEQDifficulty, type CEQStatus, type CEQType } from "@/ceq/types";
@@ -17,7 +18,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+
 
 type Draft = Partial<CEQ> & { teaching_asset_id: string };
 
