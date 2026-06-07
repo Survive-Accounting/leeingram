@@ -2100,6 +2100,7 @@ export type Database = {
           id: string
           sort_order: number
           source_asset_id: string | null
+          source_note_id: string | null
           title: string | null
           updated_at: string
         }
@@ -2111,6 +2112,7 @@ export type Database = {
           id?: string
           sort_order?: number
           source_asset_id?: string | null
+          source_note_id?: string | null
           title?: string | null
           updated_at?: string
         }
@@ -2122,6 +2124,7 @@ export type Database = {
           id?: string
           sort_order?: number
           source_asset_id?: string | null
+          source_note_id?: string | null
           title?: string | null
           updated_at?: string
         }
@@ -2138,6 +2141,13 @@ export type Database = {
             columns: ["source_asset_id"]
             isOneToOne: false
             referencedRelation: "teaching_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ceq_teaching_blocks_source_note_id_fkey"
+            columns: ["source_note_id"]
+            isOneToOne: false
+            referencedRelation: "ceq_tutoring_notes"
             referencedColumns: ["id"]
           },
         ]

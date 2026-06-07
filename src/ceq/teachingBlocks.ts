@@ -16,6 +16,7 @@ export interface TeachingBlock {
   title: string | null;
   body: string;
   source_asset_id: string | null;
+  source_note_id: string | null;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -49,6 +50,7 @@ export function useCreateBlock() {
       title?: string | null;
       body: string;
       source_asset_id?: string | null;
+      source_note_id?: string | null;
     }) => {
       const { data, error } = await supabase
         .from("ceq_teaching_blocks" as any)

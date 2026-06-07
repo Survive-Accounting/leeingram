@@ -15,6 +15,7 @@ import {
   BookOpen,
   Sparkles,
   Clapperboard,
+  Library,
 } from "lucide-react";
 import { CeqLayout } from "@/ceq/CeqLayout";
 import {
@@ -27,6 +28,8 @@ import {
 import { useChapterNotes, useUploadNote, useDeleteNote, getSignedNoteUrl, type TutoringNote } from "@/ceq/notes";
 import { CeqPdfViewer } from "@/ceq/CeqPdfViewer";
 import { CeqTeachingBlocks } from "@/ceq/CeqTeachingBlocks";
+import { useChapterBlocks, type BlockType } from "@/ceq/teachingBlocks";
+import { AddToBankButton } from "@/ceq/AddToBankButton";
 import { useCeqResolve } from "@/ceq/useCeqResolve";
 import { ceqAssetUrl } from "@/ceq/slugs";
 import {
@@ -48,7 +51,7 @@ import { toast } from "sonner";
 type Stage = "inject" | "build" | "film";
 
 const STAGE_META: Record<Stage, { label: string; icon: typeof BookOpen }> = {
-  inject: { label: "1. Teaching Resources", icon: BookOpen },
+  inject: { label: "1. Resource Bank", icon: BookOpen },
   build: { label: "2. Build CEQs", icon: Sparkles },
   film: { label: "3. Film CEQs", icon: Clapperboard },
 };
@@ -216,6 +219,31 @@ function StageInjectResources({
     videos: false,
   });
 
+  const bankKey = `ceq-bank-open:${chapterId}`;
+  const [bankOpen, setBankOpen] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(bankKey);
+      if (raw === "1") setBankOpen(true);
+    } catch {}
+  }, [bankKey]);
+  const toggleBank = () => {
+    setBankOpen((v) => {
+      const next = !v;
+      try { localStorage.setItem(bankKey, next ? "1" : "0"); } catch {}
+      return next;
+    });
+  };
+
+  const { data: blocks = [] } = useChapterBlocks(chapterId);
+  const counts = useMemo(() => {
+    const m: Record<BlockType, number> = {
+      journal_entry: 0, t_account: 0, formula: 0, concept: 0, real_world: 0, common_mistake: 0,
+    };
+    blocks.forEach((b) => { m[b.block_type] = (m[b.block_type] ?? 0) + 1; });
+    return m;
+  }, [blocks]);
+
   const coreCount = assets.filter((a) => coreSet.has(a.id)).length;
 
   return (
@@ -223,10 +251,10 @@ function StageInjectResources({
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Source Resources
+            Teaching Resources
           </h2>
           <span className="text-[11px] text-muted-foreground">
-            Textbook problems, tutoring notes, past videos
+            Review each one, then Add to Bank
           </span>
         </div>
 
@@ -264,23 +292,41 @@ function StageInjectResources({
           isOpen={open.videos}
           onToggle={() => setOpen((p) => ({ ...p, videos: !p.videos }))}
         >
-          <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-            Transcripts will be wired up later — for now, dictate off textbook problems and tutoring notes.
+          <div className="space-y-3 px-4 py-6 text-center text-sm text-muted-foreground">
+            <p>Transcripts will be wired up later — for now, dictate off textbook problems and tutoring notes.</p>
+            <div className="flex justify-center">
+              <AddToBankButton chapterId={chapterId} disabled resourceLabel="Past video" />
+            </div>
           </div>
         </ResourceAccordion>
       </section>
 
       {!isStudent && (
         <section className="space-y-3">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Teaching Blocks
-            </h2>
-            <span className="text-[11px] text-muted-foreground">
-              Chapter-wide library — grows as you review each resource
-            </span>
-          </div>
-          <CeqTeachingBlocks chapterId={chapterId} />
+          <Card className="overflow-hidden">
+            <button
+              type="button"
+              onClick={toggleBank}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-accent/40"
+            >
+              <div className="flex items-center gap-2">
+                <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", bankOpen && "rotate-90")} />
+                <Library className="h-4 w-4 text-primary" />
+                <span className="text-sm font-semibold">Resource Bank</span>
+                <Badge variant="outline" className="text-[10px]">
+                  {blocks.length} block{blocks.length === 1 ? "" : "s"}
+                </Badge>
+              </div>
+              <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">
+                JE {counts.journal_entry} · TA {counts.t_account} · F {counts.formula} · C {counts.concept} · RW {counts.real_world} · CM {counts.common_mistake}
+              </span>
+            </button>
+            {bankOpen && (
+              <div className="border-t border-border p-4">
+                <CeqTeachingBlocks chapterId={chapterId} />
+              </div>
+            )}
+          </Card>
         </section>
       )}
     </div>
@@ -443,6 +489,7 @@ function TextbookProblemsPanel({
                         }
                         onOpenScreenshot={() => setScreenshot(a)}
                         ceqHref={courseChapterUrlFor(a)}
+                        chapterId={chapterId}
                       />
                     ))
                   )}
@@ -572,6 +619,12 @@ function TutoringNotesPanel({ chapterId, notes }: { chapterId: string; notes: Tu
               {n.page_count ? (
                 <span className="text-[11px] text-muted-foreground">{n.page_count}p</span>
               ) : null}
+              <AddToBankButton
+                chapterId={chapterId}
+                sourceNoteId={n.id}
+                resourceLabel={n.file_name}
+                variant="outline"
+              />
               <Button
                 size="sm"
                 variant="ghost"
@@ -819,6 +872,7 @@ interface AssetRowProps {
   onOpenScreenshot: () => void;
   ceqHref: string;
   buildMode?: boolean;
+  chapterId?: string;
 }
 
 function AssetRow({
@@ -832,6 +886,7 @@ function AssetRow({
   onOpenScreenshot,
   ceqHref,
   buildMode,
+  chapterId,
 }: AssetRowProps) {
   const [showExplain, setShowExplain] = useState(false);
   const hasShot = !!a.solution_screenshot_url;
@@ -899,6 +954,14 @@ function AssetRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {!isStudent && !buildMode && isCore && chapterId && (
+            <AddToBankButton
+              chapterId={chapterId}
+              sourceAssetId={a.id}
+              resourceLabel={a.source_number ?? a.asset_name}
+              variant="outline"
+            />
+          )}
           {buildMode && (
             <Link to={ceqHref}>
               <Button size="sm">
