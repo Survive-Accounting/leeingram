@@ -378,7 +378,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
               textShadow: "0 2px 20px rgba(0,0,0,0.3)",
             }}
           >
-            Struggling with Accounting?
+            Let's Make Accounting Simple
           </h1>
 
           {/* Subtext */}
