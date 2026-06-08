@@ -193,6 +193,9 @@ export default function ProfessorOutreachPage() {
               setFilter={setDashboardFilter}
             />
           </TabsContent>
+          <TabsContent value="metrics" className="mt-4">
+            <MetricsPanel />
+          </TabsContent>
           <TabsContent value="schools" className="mt-4">
             <SchoolsPanel />
           </TabsContent>
