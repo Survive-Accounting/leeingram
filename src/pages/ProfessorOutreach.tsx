@@ -44,6 +44,9 @@ interface School {
   course_codes: string[];
   mascot: string | null;
   school_colors: string[];
+  color_primary: string | null;
+  color_secondary: string | null;
+  color_tertiary: string | null;
   landing_page_status: SchoolStatus;
   waitlist_count: number;
   approval_status: ApprovalStatus;
@@ -51,6 +54,7 @@ interface School {
   course_code_notes: string | null;
   textbook_status: TextbookStatus;
   textbook_notes: string | null;
+  course_family_status_json: Record<string, string>;
   colors_reviewed: boolean;
   use_school_colors: boolean | null;
   landing_page_reviewed: boolean;
