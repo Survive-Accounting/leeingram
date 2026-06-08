@@ -122,12 +122,36 @@ function useSchools() {
     queryKey: ["outreach-schools"],
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
-        .from("outreach_schools").select("*").order("school_name");
+        .from("campuses")
+        .select("id,name,slug,course_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status")
+        .order("name");
       if (error) throw error;
-      return data ?? [];
+      const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
+      return (data ?? []).map((c: any): School => {
+        const raw = c.course_codes_json;
+        let codes: string[] = [];
+        if (Array.isArray(raw)) {
+          codes = raw.map((x: any) => (typeof x === "string" ? x : x?.code ?? x?.course_code ?? "")).filter(Boolean);
+        } else if (raw && typeof raw === "object") {
+          codes = Object.keys(raw);
+        }
+        const colors = [c.color_primary, c.color_secondary, c.color_tertiary].filter(Boolean) as string[];
+        const status = allowed.includes(c.landing_page_status) ? (c.landing_page_status as SchoolStatus) : "needs_review";
+        return {
+          id: c.id,
+          school_name: c.name ?? "",
+          slug: c.slug ?? "",
+          course_codes: codes,
+          mascot: c.mascot ?? null,
+          school_colors: colors,
+          landing_page_status: status,
+          waitlist_count: 0,
+        };
+      });
     },
   });
 }
+
 function useTemplates() {
   return useQuery({
     queryKey: ["outreach-templates"],
