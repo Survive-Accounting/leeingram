@@ -9,7 +9,8 @@
 // plus *safe* school-color accents (pill borders, divider, small badge, hero glow).
 // Surface backgrounds, body text, and primary CTAs always stay default.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "react-router-dom";
 import StagingLandingPage from "@/pages/StagingLandingPage";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +20,9 @@ import {
   DEFAULT_PALETTE,
   type SchoolPalette,
 } from "@/lib/schoolColorSafety";
+import BookVirtualTutoring, {
+  type BookVirtualTutoringHandle,
+} from "@/components/campus/BookVirtualTutoring";
 
 const NAVY = "#14213D";
 
@@ -281,12 +285,95 @@ export default function CampusTemplatePage() {
     );
   }
 
+  const bookingRef = useRef<BookVirtualTutoringHandle>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [bookingMount, setBookingMount] = useState<HTMLDivElement | null>(null);
+
+  const scrollToContactAndPrefill = () => {
+    const contact = document.getElementById("contact-form");
+    contact?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => {
+      const textarea = contact?.querySelector("textarea") as HTMLTextAreaElement | null;
+      if (!textarea) return;
+      const msg =
+        "I'm not seeing my course listed, but I still need help with my _________ course.";
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLTextAreaElement.prototype,
+        "value"
+      )?.set;
+      setter?.call(textarea, msg);
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      textarea.focus();
+    }, 700);
+  };
+
+  // Inject the booking section directly below the hero (portal target).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let mount: HTMLDivElement | null = null;
+    let tries = 0;
+    const tryMount = () => {
+      const hero = root.querySelector('[data-export-id="hero"]');
+      if (hero && hero.parentNode) {
+        mount = document.createElement("div");
+        mount.setAttribute("data-campus-booking-slot", "");
+        hero.parentNode.insertBefore(mount, hero.nextSibling);
+        setBookingMount(mount);
+        return true;
+      }
+      return false;
+    };
+    if (!tryMount()) {
+      const iv = setInterval(() => {
+        tries += 1;
+        if (tryMount() || tries > 20) clearInterval(iv);
+      }, 100);
+      return () => {
+        clearInterval(iv);
+        mount?.remove();
+      };
+    }
+    return () => {
+      mount?.remove();
+    };
+  }, []);
+
+  // Intercept hero "Book Tutoring" clicks on this campus page only.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const handler = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const btn = target?.closest("button");
+      if (!btn || !root.contains(btn)) return;
+      if (btn.closest("#book-virtual-tutoring")) return;
+      const text = (btn.textContent || "").trim().toLowerCase();
+      if (text.startsWith("book tutoring")) {
+        e.preventDefault();
+        e.stopPropagation();
+        bookingRef.current?.scrollIntoViewAndPrompt();
+      }
+    };
+    root.addEventListener("click", handler, true);
+    return () => root.removeEventListener("click", handler, true);
+  }, []);
+
   return (
-    <div data-campus-slug={ctx.slug} className="relative">
+    <div ref={rootRef} data-campus-slug={ctx.slug} className="relative">
       {ctx.status !== "approved" && <NeedsReviewBanner />}
       <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
       {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
       <StagingLandingPage />
+      {bookingMount &&
+        createPortal(
+          <BookVirtualTutoring
+            ref={bookingRef}
+            courseCodes={ctx.course_codes}
+            onNotSeeingCourse={scrollToContactAndPrefill}
+          />,
+          bookingMount
+        )}
     </div>
   );
 }
