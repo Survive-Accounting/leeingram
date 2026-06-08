@@ -874,6 +874,56 @@ function SchoolsPanel() {
   const [editing, setEditing] = useState<School | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
+  const [generating, setGenerating] = useState<null | "all" | string>(null);
+
+  const missingCount = useMemo(
+    () => schools.filter((s) => (s.course_codes ?? []).length === 0).length,
+    [schools]
+  );
+
+  const generateForIds = async (ids: string[], label: string) => {
+    if (!ids.length) return;
+    const batches: string[][] = [];
+    for (let i = 0; i < ids.length; i += 10) batches.push(ids.slice(i, i + 10));
+    let done = 0;
+    const toastId = toast.loading(`Generating ${label}… 0/${ids.length}`);
+    for (const batch of batches) {
+      try {
+        await supabase.functions.invoke("campus-ai-enrichment", { body: { campus_ids: batch } });
+      } catch (e: any) {
+        // swallow batch failure, keep going
+        console.warn("campus-ai-enrichment batch failed", e);
+      }
+      done += batch.length;
+      toast.loading(`Generating ${label}… ${done}/${ids.length}`, { id: toastId });
+    }
+    toast.success(`Generated course codes for ${done} school${done === 1 ? "" : "s"}`, { id: toastId });
+    await refetch();
+  };
+
+  const handleBulkGenerate = async () => {
+    const ids = schools.filter((s) => (s.course_codes ?? []).length === 0).map((s) => s.id);
+    if (!ids.length) {
+      toast.info("All schools already have course codes.");
+      return;
+    }
+    if (!confirm(`Generate course codes for ${ids.length} schools? This may take a few minutes.`)) return;
+    setGenerating("all");
+    try {
+      await generateForIds(ids, "course codes");
+    } finally {
+      setGenerating(null);
+    }
+  };
+
+  const handleRowGenerate = async (s: School) => {
+    setGenerating(s.id);
+    try {
+      await generateForIds([s.id], `${s.school_name}`);
+    } finally {
+      setGenerating(null);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -912,7 +962,27 @@ function SchoolsPanel() {
               <SelectItem value="needs_fix">Needs Fix</SelectItem>
             </SelectContent>
           </Select>
-          <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isRefetching} className="ml-auto">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleBulkGenerate}
+            disabled={generating !== null || missingCount === 0}
+            className="ml-auto"
+            title={missingCount === 0 ? "All schools have course codes" : `${missingCount} schools missing codes`}
+          >
+            {generating === "all" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            Generate Missing Course Codes
+            {missingCount > 0 && (
+              <span className="ml-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                {missingCount}
+              </span>
+            )}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isRefetching}>
             {isRefetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             Refresh
           </Button>
@@ -942,11 +1012,24 @@ function SchoolsPanel() {
               <tbody className="divide-y divide-border">
                 {filtered.map((s) => {
                   const codes = s.course_codes ?? [];
+                  const isGen = generating === s.id;
                   return (
                     <tr key={s.id} className="hover:bg-muted/30">
                       <td className="px-3 py-2 font-medium">{s.school_name}</td>
                       <td className="px-3 py-2 text-xs">
-                        {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
+                        {codes.length ? (
+                          codes.join(", ")
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleRowGenerate(s)}
+                            disabled={generating !== null}
+                            className="inline-flex items-center gap-1 text-primary hover:underline disabled:opacity-50"
+                          >
+                            {isGen ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+                            {isGen ? "Generating…" : "Generate"}
+                          </button>
+                        )}
                       </td>
                       <td className="px-3 py-2">
                         <Badge variant="outline" className={`text-[10px] ${APPROVAL_COLOR[s.approval_status]}`}>
@@ -982,6 +1065,7 @@ function SchoolsPanel() {
     </>
   );
 }
+
 
 const APPROVAL_LABEL: Record<ApprovalStatus, string> = {
   not_reviewed: "Not Reviewed",
