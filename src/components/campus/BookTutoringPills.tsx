@@ -7,6 +7,14 @@ import {
 const NAVY = "#14213D";
 const RED = "#CE1126";
 
+const DEFAULT_CODES = ["ACCY 201", "ACCY 202", "ACCY 303", "ACCY 304"];
+const FAMILY_LABELS = [
+  "Intro 1 — Financial Accounting Principles",
+  "Intro 2 — Managerial Accounting Principles",
+  "Intermediate Accounting I",
+  "Intermediate Accounting II",
+];
+
 interface Props {
   open: boolean;
   courseCodes: string[];
@@ -22,16 +30,29 @@ export default function BookTutoringPills({
 }: Props) {
   const innerRef = useRef<HTMLDivElement>(null);
   const [maxHeight, setMaxHeight] = useState(0);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+
+  // Always show 4 pills. Fill from campus codes; fall back to defaults.
+  const displayCodes: string[] = Array.from({ length: 4 }, (_, i) =>
+    courseCodes[i] && courseCodes[i].trim().length > 0 ? courseCodes[i] : DEFAULT_CODES[i]
+  );
 
   useEffect(() => {
-    if (open && innerRef.current) {
-      setMaxHeight(innerRef.current.scrollHeight);
-    } else {
-      setMaxHeight(0);
-    }
-  }, [open, courseCodes.length, schoolName]);
+    const id = requestAnimationFrame(() => {
+      if (open && innerRef.current) {
+        setMaxHeight(innerRef.current.scrollHeight);
+      } else {
+        setMaxHeight(0);
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [open, selectedIdx, schoolName, courseCodes.join("|")]);
 
-  const handlePill = (code: string) => {
+  useEffect(() => {
+    if (!open) setSelectedIdx(null);
+  }, [open]);
+
+  const handleBook = (code: string) => {
     const url = getSquareLinkForCourseCode(code) ?? SQUARE_FALLBACK_URL;
     window.open(url, "_blank", "noopener,noreferrer");
   };
@@ -44,14 +65,14 @@ export default function BookTutoringPills({
         opacity: open ? 1 : 0,
         overflow: "hidden",
         transition:
-          "max-height 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
+          "max-height 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
         willChange: "max-height, opacity",
       }}
     >
       <div
         ref={innerRef}
-        className="mx-auto flex w-full max-w-md flex-col items-center"
-        style={{ padding: "16px 16px 8px" }}
+        className="mx-auto flex w-full max-w-xl flex-col items-center"
+        style={{ padding: "20px 16px 12px" }}
       >
         {schoolName && (
           <div
@@ -67,64 +88,145 @@ export default function BookTutoringPills({
               fontSize: 12,
               fontWeight: 600,
               letterSpacing: "0.01em",
-              marginBottom: 12,
+              marginBottom: 14,
             }}
           >
             <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>🎓</span>
             Supporting students at {schoolName}
           </div>
         )}
+
         <div
           style={{
             fontFamily: "Inter, sans-serif",
-            fontSize: 13,
-            fontWeight: 700,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
+            fontSize: 18,
+            fontWeight: 800,
             color: NAVY,
-            marginBottom: 12,
+            letterSpacing: "-0.01em",
+            textAlign: "center",
           }}
         >
           Select Your Course
         </div>
+        <div
+          style={{
+            fontFamily: "Inter, sans-serif",
+            fontSize: 13,
+            color: NAVY,
+            opacity: 0.7,
+            marginTop: 4,
+            marginBottom: 16,
+            textAlign: "center",
+          }}
+        >
+          Choose the course you need help with.
+        </div>
+
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-          {courseCodes.map((code) => (
-            <button
-              key={code}
-              onClick={() => handlePill(code)}
+          {displayCodes.map((code, i) => {
+            const active = selectedIdx === i;
+            return (
+              <button
+                key={`${code}-${i}`}
+                onClick={() => setSelectedIdx(active ? null : i)}
+                style={{
+                  padding: "10px 18px",
+                  borderRadius: 999,
+                  border: `1.5px solid ${active ? RED : NAVY}`,
+                  background: active ? RED : "#FFFFFF",
+                  color: active ? "#FFFFFF" : NAVY,
+                  fontFamily: "Inter, sans-serif",
+                  fontSize: 14,
+                  fontWeight: 700,
+                  letterSpacing: "0.02em",
+                  cursor: "pointer",
+                  transition: "all 140ms",
+                }}
+                onMouseEnter={(e) => {
+                  if (active) return;
+                  (e.currentTarget as HTMLButtonElement).style.background = "rgba(206, 17, 38, 0.06)";
+                  (e.currentTarget as HTMLButtonElement).style.borderColor = RED;
+                }}
+                onMouseLeave={(e) => {
+                  if (active) return;
+                  (e.currentTarget as HTMLButtonElement).style.background = "#FFFFFF";
+                  (e.currentTarget as HTMLButtonElement).style.borderColor = NAVY;
+                }}
+              >
+                {code}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Booking panel */}
+        {selectedIdx !== null && (
+          <div
+            style={{
+              marginTop: 18,
+              width: "100%",
+              maxWidth: 420,
+              padding: "16px 18px",
+              borderRadius: 14,
+              background: "#FFFFFF",
+              border: `1px solid rgba(20, 33, 61, 0.12)`,
+              boxShadow: "0 8px 24px -16px rgba(20, 33, 61, 0.25)",
+              textAlign: "center",
+            }}
+          >
+            <div
               style={{
-                padding: "10px 18px",
-                borderRadius: 999,
-                border: `1.5px solid ${NAVY}`,
-                background: "#FFFFFF",
+                fontFamily: "Inter, sans-serif",
+                fontSize: 20,
+                fontWeight: 800,
                 color: NAVY,
+                letterSpacing: "-0.01em",
+              }}
+            >
+              {displayCodes[selectedIdx]}
+            </div>
+            <div
+              style={{
+                fontFamily: "Inter, sans-serif",
+                fontSize: 13,
+                color: NAVY,
+                opacity: 0.7,
+                marginTop: 4,
+                marginBottom: 14,
+              }}
+            >
+              {FAMILY_LABELS[selectedIdx]}
+            </div>
+            <button
+              type="button"
+              onClick={() => handleBook(displayCodes[selectedIdx])}
+              style={{
+                display: "inline-block",
+                padding: "11px 22px",
+                borderRadius: 999,
+                background: RED,
+                color: "#FFFFFF",
+                border: "none",
                 fontFamily: "Inter, sans-serif",
                 fontSize: 14,
                 fontWeight: 700,
                 letterSpacing: "0.02em",
                 cursor: "pointer",
-                transition: "all 120ms",
+                transition: "filter 120ms",
               }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.background = RED;
-                (e.currentTarget as HTMLButtonElement).style.color = "#FFFFFF";
-                (e.currentTarget as HTMLButtonElement).style.borderColor = RED;
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.background = "#FFFFFF";
-                (e.currentTarget as HTMLButtonElement).style.color = NAVY;
-                (e.currentTarget as HTMLButtonElement).style.borderColor = NAVY;
-              }}
+              onMouseEnter={(e) => ((e.currentTarget as HTMLButtonElement).style.filter = "brightness(0.92)")}
+              onMouseLeave={(e) => ((e.currentTarget as HTMLButtonElement).style.filter = "none")}
             >
-              {code}
+              Book Tutoring
             </button>
-          ))}
-        </div>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={onNotSeeingCourse}
           style={{
-            marginTop: 10,
+            marginTop: 16,
             background: "transparent",
             border: "none",
             padding: 0,
