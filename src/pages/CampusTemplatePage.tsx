@@ -24,6 +24,7 @@ import BookVirtualTutoring, {
   type BookVirtualTutoringHandle,
 } from "@/components/campus/BookVirtualTutoring";
 import { CampusContactContext } from "@/components/campus/CampusContactContext";
+import { useIsLee } from "@/components/AccessRestrictedGuard";
 
 const NAVY = "#14213D";
 
