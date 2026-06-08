@@ -393,7 +393,7 @@ export default function StagingHero({ onGetStartedClick }: StagingHeroProps) {
               textShadow: "0 2px 20px rgba(0,0,0,0.3)",
             }}
           >
-            Get Zoom tutoring from a real professor who makes accounting simple, fun, and confidence-boosting. Ace your exams with Lee.
+            Get virtual tutoring and study support that helps you understand the material, build confidence, and perform better on exams.
           </p>
 
           {/* CTA */}
