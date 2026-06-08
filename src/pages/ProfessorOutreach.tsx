@@ -841,90 +841,136 @@ function ColorChip({ hex }: { hex: string | null }) {
 }
 
 function SchoolsPanel() {
-  const { data: campuses = [], isLoading, refetch, isRefetching } = useCampuses();
+  const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
+  const { data: leads = [] } = useLeads();
+  const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<School | undefined>(undefined);
+  const [editOpen, setEditOpen] = useState(false);
+
+  const sentBySchool = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of leads) {
+      if (!l.school_id || !l.sent_at) continue;
+      m.set(l.school_id, (m.get(l.school_id) || 0) + 1);
+    }
+    return m;
+  }, [leads]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return campuses;
-    return campuses.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.slug.toLowerCase().includes(q) ||
-        extractCourseCodes(c.course_codes_json).some((cc) => cc.toLowerCase().includes(q)),
+    if (!q) return schools;
+    return schools.filter((s) =>
+      s.school_name.toLowerCase().includes(q) ||
+      s.slug.toLowerCase().includes(q) ||
+      (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q)),
     );
-  }, [campuses, search]);
+  }, [schools, search]);
+
+  const approve = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await (supabase as any)
+        .from("outreach_schools")
+        .update({ landing_page_status: "approved" })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-schools"] }); toast.success("Approved"); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+
+  const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-        <h2 className="text-sm font-semibold">Schools & Landing Pages</h2>
-        <span className="text-xs text-muted-foreground">{filtered.length} of {campuses.length}</span>
-        <Input
-          placeholder="Search schools, slugs, course codes…"
-          className="h-9 max-w-xs"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isRefetching} className="ml-auto">
-          {isRefetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          Refresh
-        </Button>
-      </div>
+    <>
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
+          <h2 className="text-sm font-semibold">Schools</h2>
+          <span className="text-xs text-muted-foreground">{filtered.length} of {schools.length}</span>
+          <Input
+            placeholder="Search schools, slugs, course codes…"
+            className="h-9 max-w-xs"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isRefetching} className="ml-auto">
+            {isRefetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            Refresh
+          </Button>
+          <Button size="sm" onClick={() => open(undefined)}>
+            <Plus className="h-3.5 w-3.5" /> Add School
+          </Button>
+        </div>
 
-      {isLoading ? (
-        <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="p-6 text-center text-sm text-muted-foreground">No campuses match.</div>
-      ) : (
-        <div className="max-h-[70vh] overflow-auto">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
-              <tr className="text-left">
-                <th className="px-3 py-2">School</th>
-                <th className="px-3 py-2">Slug</th>
-                <th className="px-3 py-2">Course Codes</th>
-                <th className="px-3 py-2">School Colors</th>
-                <th className="px-3 py-2 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filtered.map((c) => {
-                const codes = extractCourseCodes(c.course_codes_json);
-                return (
-                  <tr key={c.id} className="hover:bg-muted/30">
-                    <td className="px-3 py-2 font-medium">{c.name}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{c.slug}</td>
-                    <td className="px-3 py-2 text-xs">
-                      {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-wrap gap-1">
-                        <ColorChip hex={c.color_primary} />
-                        <ColorChip hex={c.color_secondary} />
-                        <ColorChip hex={c.color_tertiary} />
-                        {!c.color_primary && !c.color_secondary && !c.color_tertiary && (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex justify-end">
-                        <Button size="sm" variant="outline" disabled title="Coming soon">
-                          Generate Landing Page
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Card>
+        {isLoading ? (
+          <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="p-6 text-center text-sm text-muted-foreground">No schools match.</div>
+        ) : (
+          <div className="max-h-[70vh] overflow-auto">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
+                <tr className="text-left">
+                  <th className="px-3 py-2">School</th>
+                  <th className="px-3 py-2">Slug</th>
+                  <th className="px-3 py-2">Course Codes</th>
+                  <th className="px-3 py-2">Landing Page</th>
+                  <th className="px-3 py-2 text-right">Emails Sent</th>
+                  <th className="px-3 py-2 text-right">Waitlist</th>
+                  <th className="px-3 py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filtered.map((s) => {
+                  const sent = sentBySchool.get(s.id) || 0;
+                  const codes = s.course_codes ?? [];
+                  return (
+                    <tr key={s.id} className="hover:bg-muted/30">
+                      <td className="px-3 py-2 font-medium">{s.school_name}</td>
+                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{s.slug}</td>
+                      <td className="px-3 py-2 text-xs">
+                        {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
+                      </td>
+                      <td className="px-3 py-2">
+                        <Badge variant="outline" className={`text-[10px] ${SCHOOL_STATUS_COLOR[s.landing_page_status]}`}>
+                          {s.landing_page_status === "needs_review" ? "Needs Review" :
+                           s.landing_page_status === "approved" ? "Approved" : "Needs Edit"}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">{sent}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{s.waitlist_count || 0}</td>
+                      <td className="px-3 py-2">
+                        <div className="flex justify-end gap-1.5">
+                          <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
+                            <Button size="sm" variant="ghost" title="Preview page">
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Button>
+                          </a>
+                          <Button size="sm" variant="outline" onClick={() => open(s)}>
+                            <Pencil className="h-3.5 w-3.5" /> Edit
+                          </Button>
+                          {s.landing_page_status !== "approved" && (
+                            <Button size="sm" variant="outline"
+                              disabled={approve.isPending}
+                              onClick={() => approve.mutate(s.id)}>
+                              <Check className="h-3.5 w-3.5" /> Approve
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <SchoolFormDialog open={editOpen} school={editing} onClose={() => setEditOpen(false)} />
+    </>
   );
 }
 
