@@ -201,6 +201,10 @@ export default function CampusPagesPanel() {
                         <Pencil className="h-3.5 w-3.5 mr-1" />
                         Edit
                       </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setReviewPage(p)}>
+                        <Palette className="h-3.5 w-3.5 mr-1" />
+                        Review Colors
+                      </Button>
                       {p.status !== "approved" && (
                         <Button
                           size="sm"
