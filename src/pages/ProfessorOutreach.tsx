@@ -887,7 +887,7 @@ function SchoolsPanel() {
           <h2 className="text-sm font-semibold">Schools</h2>
           <span className="text-xs text-muted-foreground">{filtered.length} of {schools.length}</span>
           <Input
-            placeholder="Search schools, slugs, course codes…"
+            placeholder="Search schools, course codes…"
             className="h-9 max-w-xs"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
