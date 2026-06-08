@@ -308,7 +308,7 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
     if (l.status !== "not_sent" || !l.email) return false;
     const s = l.school_id ? schoolMap.get(l.school_id) : null;
     if (!s) return false;
-    return s.landing_page_status === "approved" || (l as any).skip_landing_page === true;
+    return s.approval_status === "approved" || (l as any).skip_landing_page === true;
   }).length, [leads, schoolMap]);
 
   const dow = new Date().getDay();
