@@ -543,7 +543,7 @@ function AllLeadsPanel() {
       }
       if (filter === "ready_to_send") {
         const s = l.school_id ? schoolMap.get(l.school_id) : null;
-        const lpOk = s?.landing_page_status === "approved" || (l as any).skip_landing_page === true;
+        const lpOk = s?.approval_status === "approved" || (l as any).skip_landing_page === true;
         if (l.status !== "not_sent" || !lpOk) return false;
       }
       if (schoolFilter !== "all" && l.school_id !== schoolFilter) return false;
