@@ -30,6 +30,7 @@ const PostCheckout = lazy(() => import("./pages/PostCheckout"));
 const GreekLandingPage = lazy(() => import("./pages/GreekLandingPage"));
 const SurviveHome = lazy(() => import("./pages/SurviveHome"));
 const ContentFactory = lazy(() => import("./pages/ContentFactory"));
+const ProfessorOutreach = lazy(() => import("./pages/ProfessorOutreach"));
 const ContentRoadmap = lazy(() => import("./pages/ContentRoadmap"));
 const ChapterPage = lazy(() => import("./pages/ChapterPage"));
 const ChapterWorkspace = lazy(() => import("./pages/ChapterWorkspace"));
