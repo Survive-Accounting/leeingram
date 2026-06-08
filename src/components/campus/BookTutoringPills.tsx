@@ -48,52 +48,71 @@ export default function BookTutoringPills({
     >
       <div
         ref={innerRef}
-        className="flex flex-wrap items-center justify-center gap-2 sm:gap-3"
+        className="mx-auto flex w-full max-w-md flex-col items-center"
         style={{ padding: "16px 16px 8px" }}
       >
-        {courseCodes.map((code) => (
-          <button
-            key={code}
-            onClick={() => handlePill(code)}
-            style={{
-              padding: "10px 18px",
-              borderRadius: 999,
-              border: `1.5px solid ${NAVY}`,
-              background: "#FFFFFF",
-              color: NAVY,
-              fontFamily: "Inter, sans-serif",
-              fontSize: 14,
-              fontWeight: 700,
-              letterSpacing: "0.02em",
-              cursor: "pointer",
-              transition: "all 120ms",
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.background = RED;
-              (e.currentTarget as HTMLButtonElement).style.color = "#FFFFFF";
-              (e.currentTarget as HTMLButtonElement).style.borderColor = RED;
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.background = "#FFFFFF";
-              (e.currentTarget as HTMLButtonElement).style.color = NAVY;
-              (e.currentTarget as HTMLButtonElement).style.borderColor = NAVY;
-            }}
-          >
-            {code}
-          </button>
-        ))}
+        <div
+          style={{
+            fontFamily: "Inter, sans-serif",
+            fontSize: 13,
+            fontWeight: 700,
+            letterSpacing: "0.12em",
+            textTransform: "uppercase",
+            color: NAVY,
+            marginBottom: 12,
+          }}
+        >
+          Select Your Course
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          {courseCodes.map((code) => (
+            <button
+              key={code}
+              onClick={() => handlePill(code)}
+              style={{
+                padding: "10px 18px",
+                borderRadius: 999,
+                border: `1.5px solid ${NAVY}`,
+                background: "#FFFFFF",
+                color: NAVY,
+                fontFamily: "Inter, sans-serif",
+                fontSize: 14,
+                fontWeight: 700,
+                letterSpacing: "0.02em",
+                cursor: "pointer",
+                transition: "all 120ms",
+              }}
+              onMouseEnter={(e) => {
+                (e.currentTarget as HTMLButtonElement).style.background = RED;
+                (e.currentTarget as HTMLButtonElement).style.color = "#FFFFFF";
+                (e.currentTarget as HTMLButtonElement).style.borderColor = RED;
+              }}
+              onMouseLeave={(e) => {
+                (e.currentTarget as HTMLButtonElement).style.background = "#FFFFFF";
+                (e.currentTarget as HTMLButtonElement).style.color = NAVY;
+                (e.currentTarget as HTMLButtonElement).style.borderColor = NAVY;
+              }}
+            >
+              {code}
+            </button>
+          ))}
+        </div>
         <button
+          type="button"
           onClick={onNotSeeingCourse}
           style={{
-            padding: "10px 18px",
-            borderRadius: 999,
-            border: "1.5px dashed rgba(255,255,255,0.6)",
+            marginTop: 10,
             background: "transparent",
-            color: "rgba(255,255,255,0.85)",
+            border: "none",
+            padding: 0,
             fontFamily: "Inter, sans-serif",
-            fontSize: 14,
-            fontWeight: 600,
+            fontSize: 13,
+            fontStyle: "italic",
+            color: NAVY,
+            opacity: 0.75,
             cursor: "pointer",
+            textDecoration: "underline",
+            textUnderlineOffset: 3,
           }}
         >
           Not seeing your course?
