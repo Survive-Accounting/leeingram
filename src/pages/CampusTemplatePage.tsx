@@ -4,6 +4,7 @@
 // Routes:
 //   /template            -> renders with placeholder/default school data
 //   /school/:slug        -> loads from `campus_landing_pages` table by slug
+//   /outreach/school/:slug -> uses OutreachSchoolLanding which reuses CampusTemplateView
 //
 // V1: the only visible changes vs homepage are school name + course codes + URL slug,
 // plus *safe* school-color accents (pill borders, divider, small badge, hero glow).
@@ -237,85 +238,38 @@ function HeroGlow({ color }: { color: string }) {
   );
 }
 
-export default function CampusTemplatePage() {
-  const { slug } = useParams<{ slug?: string }>();
+/**
+ * Presentational view — given a CampusPageRow, renders the full template:
+ * eyebrow bar, hero glow (if school colors active), StagingLandingPage,
+ * and the BookTutoring pills mounted into the hero.
+ *
+ * The honor-`?colors=default|force` URL override is read here so any route
+ * that renders this view (template, /school/:slug, /outreach/school/:slug)
+ * gets the same preview behavior.
+ */
+export function CampusTemplateView({ page }: { page: CampusPageRow }) {
   const [searchParams] = useSearchParams();
-  // Admin override: /template?colors=force renders with school colors even if
-  // not approved, so the review modal can preview the "with colors" variant.
   const colorsOverride = searchParams.get("colors"); // "force" | "default" | null
-
-  const [page, setPage] = useState<CampusPageRow | null>(slug ? null : DEFAULTS);
-  const [loading, setLoading] = useState(!!slug);
-  const [notFound, setNotFound] = useState(false);
-
-  useEffect(() => {
-    if (!slug) return;
-    let cancelled = false;
-    setLoading(true);
-    setNotFound(false);
-    (async () => {
-      const { data, error } = await (supabase as any)
-        .from("campus_landing_pages")
-        .select("*")
-        .eq("slug", slug)
-        .maybeSingle();
-      if (cancelled) return;
-      if (error || !data) {
-        setNotFound(true);
-      } else {
-        setPage(data as CampusPageRow);
-      }
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
-
-  const ctx = useMemo(() => page ?? DEFAULTS, [page]);
 
   const palette: SchoolPalette = useMemo(() => {
     if (colorsOverride === "default") return DEFAULT_PALETTE;
     if (colorsOverride === "force") {
       return buildSchoolPalette({
-        primary: ctx.primary_color,
-        secondary: ctx.secondary_color,
+        primary: page.primary_color,
+        secondary: page.secondary_color,
         useSchoolColors: true,
         colorReviewStatus: "approved",
         fallbackToDefaultColors: false,
       });
     }
     return buildSchoolPalette({
-      primary: ctx.primary_color,
-      secondary: ctx.secondary_color,
-      useSchoolColors: ctx.use_school_colors,
-      colorReviewStatus: ctx.color_review_status,
-      fallbackToDefaultColors: ctx.fallback_to_default_colors,
+      primary: page.primary_color,
+      secondary: page.secondary_color,
+      useSchoolColors: page.use_school_colors,
+      colorReviewStatus: page.color_review_status,
+      fallbackToDefaultColors: page.fallback_to_default_colors,
     });
-  }, [ctx, colorsOverride]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#F8FAFC" }}>
-        <Loader2 className="h-6 w-6 animate-spin" style={{ color: NAVY }} />
-      </div>
-    );
-  }
-
-  if (notFound) {
-    return (
-      <div className="min-h-screen flex items-center justify-center px-6" style={{ background: "#F8FAFC" }}>
-        <div className="text-center">
-          <h1 style={{ fontFamily: "'DM Serif Display', serif", color: NAVY, fontSize: 32 }}>
-            Page not found
-          </h1>
-          <p className="mt-2 text-sm" style={{ color: "#6B7280" }}>
-            No campus landing page exists for /{slug}.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  }, [page, colorsOverride]);
 
   const isLee = useIsLee();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -338,8 +292,6 @@ export default function CampusTemplatePage() {
     }, 500);
   };
 
-  // Mount pills container as the LAST child of the hero so they appear
-  // directly below the Book Tutoring / Read Reviews button row.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -371,8 +323,6 @@ export default function CampusTemplatePage() {
     };
   }, []);
 
-  // Intercept hero "Book Tutoring" → toggle pills.
-  // Intercept hero "Read Reviews" → smooth scroll to #reviews-section.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -400,21 +350,22 @@ export default function CampusTemplatePage() {
   return (
     <CampusContactContext.Provider
       value={{
-        slug: ctx.slug,
-        schoolName: ctx.school_name,
-        courseCodes: ctx.course_codes,
+        slug: page.slug,
+        schoolName: page.school_name,
+        courseCodes: page.course_codes,
       }}
     >
-      <div ref={rootRef} data-campus-slug={ctx.slug} className="relative">
-        {isLee && ctx.status !== "approved" && <AdminPreviewBar slug={ctx.slug} />}
-        <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
+      <div ref={rootRef} data-campus-slug={page.slug} className="relative">
+        {isLee && page.status !== "approved" && <AdminPreviewBar slug={page.slug} />}
+        <SchoolEyebrowBar schoolName={page.school_name} palette={palette} />
         {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
         <StagingLandingPage />
+        <CourseCodesStrip codes={page.course_codes} palette={palette} />
         {pillsMount &&
           createPortal(
             <BookTutoringPills
               open={pillsOpen}
-              courseCodes={ctx.course_codes}
+              courseCodes={page.course_codes}
               onNotSeeingCourse={scrollToContactAndPrefill}
             />,
             pillsMount
@@ -422,4 +373,60 @@ export default function CampusTemplatePage() {
       </div>
     </CampusContactContext.Provider>
   );
+}
+
+export default function CampusTemplatePage() {
+  const { slug } = useParams<{ slug?: string }>();
+  const [page, setPage] = useState<CampusPageRow | null>(slug ? null : DEFAULTS);
+  const [loading, setLoading] = useState(!!slug);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    if (!slug) return;
+    let cancelled = false;
+    setLoading(true);
+    setNotFound(false);
+    (async () => {
+      const { data, error } = await (supabase as any)
+        .from("campus_landing_pages")
+        .select("*")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error || !data) {
+        setNotFound(true);
+      } else {
+        setPage(data as CampusPageRow);
+      }
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#F8FAFC" }}>
+        <Loader2 className="h-6 w-6 animate-spin" style={{ color: NAVY }} />
+      </div>
+    );
+  }
+
+  if (notFound || !page) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-6" style={{ background: "#F8FAFC" }}>
+        <div className="text-center">
+          <h1 style={{ fontFamily: "'DM Serif Display', serif", color: NAVY, fontSize: 32 }}>
+            Page not found
+          </h1>
+          <p className="mt-2 text-sm" style={{ color: "#6B7280" }}>
+            No campus landing page exists for /{slug}.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return <CampusTemplateView page={page} />;
 }
