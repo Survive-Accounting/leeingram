@@ -117,6 +117,29 @@ function useLeads() {
     },
   });
 }
+
+const SA_COURSE_ORDER = ["intro-accounting-1", "intro-accounting-2", "intermediate-accounting-1", "intermediate-accounting-2"];
+export function extractCourseCodes(raw: any): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map((x: any) => (typeof x === "string" ? x : x?.local_course_code ?? x?.code ?? x?.course_code ?? "")).filter(Boolean);
+  }
+  if (typeof raw === "object") {
+    const codes: string[] = [];
+    const seen = new Set<string>();
+    for (const k of SA_COURSE_ORDER) {
+      const v = raw[k]?.local_course_code;
+      if (v) { codes.push(v); seen.add(k); }
+    }
+    for (const [k, v] of Object.entries(raw)) {
+      if (seen.has(k)) continue;
+      const code = (v as any)?.local_course_code;
+      if (code) codes.push(code);
+    }
+    return codes;
+  }
+  return [];
+}
 function useSchools() {
   return useQuery({
     queryKey: ["outreach-schools"],
@@ -128,13 +151,7 @@ function useSchools() {
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
       return (data ?? []).map((c: any): School => {
-        const raw = c.course_codes_json;
-        let codes: string[] = [];
-        if (Array.isArray(raw)) {
-          codes = raw.map((x: any) => (typeof x === "string" ? x : x?.code ?? x?.course_code ?? "")).filter(Boolean);
-        } else if (raw && typeof raw === "object") {
-          codes = Object.keys(raw);
-        }
+        const codes = extractCourseCodes(c.course_codes_json);
         const colors = [c.color_primary, c.color_secondary, c.color_tertiary].filter(Boolean) as string[];
         const status = allowed.includes(c.landing_page_status) ? (c.landing_page_status as SchoolStatus) : "needs_review";
         return {
@@ -870,7 +887,7 @@ function SchoolsPanel() {
           <h2 className="text-sm font-semibold">Schools</h2>
           <span className="text-xs text-muted-foreground">{filtered.length} of {schools.length}</span>
           <Input
-            placeholder="Search schools, slugs, course codes…"
+            placeholder="Search schools, course codes…"
             className="h-9 max-w-xs"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -896,7 +913,6 @@ function SchoolsPanel() {
               <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                 <tr className="text-left">
                   <th className="px-3 py-2">School</th>
-                  <th className="px-3 py-2">Slug</th>
                   <th className="px-3 py-2">Course Codes</th>
                   <th className="px-3 py-2">Landing Page</th>
                   <th className="px-3 py-2 text-right">Emails Sent</th>
@@ -911,7 +927,7 @@ function SchoolsPanel() {
                   return (
                     <tr key={s.id} className="hover:bg-muted/30">
                       <td className="px-3 py-2 font-medium">{s.school_name}</td>
-                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{s.slug}</td>
+                      
                       <td className="px-3 py-2 text-xs">
                         {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
                       </td>

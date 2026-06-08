@@ -30,11 +30,38 @@ export default function OutreachSchoolLanding() {
     if (!slug) return;
     (async () => {
       const { data, error } = await (supabase as any)
-        .from("outreach_schools")
-        .select("id, school_name, slug, course_codes, mascot, school_colors")
+        .from("campuses")
+        .select("id, name, slug, course_codes_json, mascot, color_primary, color_secondary, color_tertiary")
         .eq("slug", slug)
         .maybeSingle();
-      if (!error) setSchool(data);
+      if (!error && data) {
+        const raw = data.course_codes_json;
+        const order = ["intro-accounting-1", "intro-accounting-2", "intermediate-accounting-1", "intermediate-accounting-2"];
+        let codes: string[] = [];
+        if (Array.isArray(raw)) {
+          codes = raw.map((x: any) => (typeof x === "string" ? x : x?.local_course_code ?? x?.code ?? "")).filter(Boolean);
+        } else if (raw && typeof raw === "object") {
+          const seen = new Set<string>();
+          for (const k of order) {
+            const v = raw[k]?.local_course_code;
+            if (v) { codes.push(v); seen.add(k); }
+          }
+          for (const [k, v] of Object.entries(raw)) {
+            if (seen.has(k)) continue;
+            const code = (v as any)?.local_course_code;
+            if (code) codes.push(code);
+          }
+        }
+        const colors = [data.color_primary, data.color_secondary, data.color_tertiary].filter(Boolean) as string[];
+        setSchool({
+          id: data.id,
+          school_name: data.name ?? "",
+          slug: data.slug ?? "",
+          course_codes: codes,
+          mascot: data.mascot ?? null,
+          school_colors: colors,
+        });
+      }
       setLoading(false);
     })();
   }, [slug]);
