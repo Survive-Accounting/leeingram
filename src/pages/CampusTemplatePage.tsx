@@ -9,7 +9,7 @@
 // plus *safe* school-color accents (pill borders, divider, small badge, hero glow).
 // Surface backgrounds, body text, and primary CTAs always stay default.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import StagingLandingPage from "@/pages/StagingLandingPage";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +19,9 @@ import {
   DEFAULT_PALETTE,
   type SchoolPalette,
 } from "@/lib/schoolColorSafety";
+import BookVirtualTutoring, {
+  type BookVirtualTutoringHandle,
+} from "@/components/campus/BookVirtualTutoring";
 
 const NAVY = "#14213D";
 
