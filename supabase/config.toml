@@ -56,3 +56,7 @@ verify_jwt = false
 
 [functions.create-tutoring-sheet]
 verify_jwt = false
+
+[functions.outreach-resend-webhook]
+verify_jwt = false
+
