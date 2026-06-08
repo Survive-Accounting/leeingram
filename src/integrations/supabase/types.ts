@@ -7555,6 +7555,42 @@ export type Database = {
         }
         Relationships: []
       }
+      session_prep_submissions: {
+        Row: {
+          appointment_at: string | null
+          course: string | null
+          created_at: string
+          email: string
+          file_paths: string[]
+          id: string
+          name: string
+          notes: string | null
+          school: string | null
+        }
+        Insert: {
+          appointment_at?: string | null
+          course?: string | null
+          created_at?: string
+          email: string
+          file_paths?: string[]
+          id?: string
+          name: string
+          notes?: string | null
+          school?: string | null
+        }
+        Update: {
+          appointment_at?: string | null
+          course?: string | null
+          created_at?: string
+          email?: string
+          file_paths?: string[]
+          id?: string
+          name?: string
+          notes?: string | null
+          school?: string | null
+        }
+        Relationships: []
+      }
       sharing_warnings: {
         Row: {
           action_taken: string | null

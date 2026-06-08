@@ -28,6 +28,7 @@ const GetOrgAccess = lazy(() => import("./pages/GetOrgAccess"));
 const OrgDashboard = lazy(() => import("./pages/OrgDashboard"));
 const JoinOrg = lazy(() => import("./pages/JoinOrg"));
 const PostCheckout = lazy(() => import("./pages/PostCheckout"));
+const BookingPrep = lazy(() => import("./pages/BookingPrep"));
 const GreekLandingPage = lazy(() => import("./pages/GreekLandingPage"));
 const SurviveHome = lazy(() => import("./pages/SurviveHome"));
 const ContentFactory = lazy(() => import("./pages/ContentFactory"));
@@ -216,6 +217,7 @@ const AppRoutes = () => {
         <Route path="/join-org/:code" element={<JoinOrg />} />
         <Route path="/join/:code" element={<JoinOrg />} />
         <Route path="/post-checkout" element={<PostCheckout />} />
+        <Route path="/booking-prep" element={<BookingPrep />} />
         <Route path="/greek-landing" element={<GreekLandingPage />} />
         <Route path="/survive" element={<Navigate to="/content" replace />} />
         <Route path="/survive" element={<Navigate to="/" replace />} />
