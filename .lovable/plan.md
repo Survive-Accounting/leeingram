@@ -1,61 +1,51 @@
-## Schema (migration on `campuses`)
+# Fix Outreach School Landing Pages + Backfill Course Codes
 
-Add columns:
-- `approval_status` text, default `'not_reviewed'`, check in (`not_reviewed`, `needs_review`, `approved`, `needs_fix`)
-- `course_codes_reviewed` boolean, default false
-- `course_code_notes` text
-- `textbook_status` text, default `'not_checked'`, check in (`same_textbook_confirmed`, `different_textbook`, `textbook_not_viewable`, `not_checked`)
-- `textbook_notes` text
-- `colors_reviewed` boolean, default false
-- `use_school_colors` boolean (nullable — null = no choice made)
-- `landing_page_reviewed` boolean, default false
-- `approved_by` text (email)
-- `approved_at` timestamptz
-- `review_notes` text
-- `ready_for_outreach` boolean, default false (set true when approved)
+## Problem
 
-Reuse existing `color_primary/secondary/tertiary` and `slug`/`course_codes_json` for the rest.
+1. `/outreach/school/:slug` currently renders a stripped-down custom page (small red header + waitlist form) instead of the full marketing layout from `/template` (eyebrow bar, course-code pills, hero, school colors, full StagingLandingPage content).
+2. In the Schools tab, the "Course Codes" column is empty for almost every school: **390 of 445 campuses** have `course_codes_json = '{}'`. Only 55 have populated AI-generated codes from the prior enrichment run.
 
-## Schools tab cleanup (`src/pages/ProfessorOutreach.tsx` → `SchoolsPanel`)
+## Plan
 
-- Remove columns: **Emails Sent**, **Waitlist**
-- Remove **Edit** and **Approve** action buttons
-- Replace with a single **Review** button per row that opens the new Approve Campus modal
-- Add an **Approval** column showing a status badge (Not Reviewed / Needs Review / Approved / Needs Fix)
-- Keep: School, Course Codes, Landing Page status, Preview link, Review button
+### 1. Make `/outreach/school/:slug` render like `/template`
 
-## New modal: `ApproveCampusModal`
+Rewrite `src/pages/OutreachSchoolLanding.tsx` so it loads a row from `campuses` and renders `CampusTemplatePage`'s layout (eyebrow bar + course-code pills + `StagingLandingPage` + hero glow + book-tutoring pills), instead of the custom mini-form.
 
-File: `src/components/outreach/ApproveCampusModal.tsx`. Sections:
+Implementation:
+- Refactor `CampusTemplatePage` so the inner render is split into a presentational component, e.g. `CampusTemplateView({ page })`, that takes a `CampusPageRow`-shaped object. The existing route `/template` and `/template/:slug` keep their current data source (`campus_landing_pages` / `DEFAULTS`). The outreach route uses the same view but maps its data from `campuses`.
+- `OutreachSchoolLanding` queries `campuses` by `slug` and maps to the shared shape:
+  - `school_name` ← `name`
+  - `course_codes` ← extracted from `course_codes_json` (reuse current ordered extraction: intro1, intro2, intermediate1, intermediate2, then remainder)
+  - `primary_color` ← `color_primary`, `secondary_color` ← `color_secondary`
+  - `use_school_colors` ← `use_school_colors` (already in `campuses` per the approval migration)
+  - `status` ← `approval_status === 'approved' ? 'approved' : 'needs_review'`
+  - `color_review_status` ← `'approved'` when `use_school_colors === true`, else `'pending'`
+  - `fallback_to_default_colors` ← `true`
+- Honors `?colors=default` and `?colors=force` exactly like `/template` so the approval modal's preview buttons keep working.
+- "School not found" only when the slug truly doesn't exist in `campuses`.
 
-1. **Campus Details** — read-only School Name + Landing Page URL (`/outreach/school/:slug`); editable Slug, Course Codes (comma-separated), Internal Notes (`review_notes`)
-2. **Landing Page Preview** — two buttons opening new tabs:
-   - `Preview with School Colors` → `/outreach/school/:slug?colors=school`
-   - `Preview with Default Survive Colors` → `/outreach/school/:slug?colors=default`
-   - Radio: **Use School Colors** (Yes / No → sets `use_school_colors`, `colors_reviewed=true`)
-3. **Course Code Review** — checkbox "I reviewed the course codes and they appear accurate" → `course_codes_reviewed`; optional `course_code_notes`
-4. **Textbook Review** — dropdown (4 options) → `textbook_status`; `textbook_notes` textarea. If `different_textbook`, notes required. If `not_checked`, approval disabled.
-5. **Landing Page Review** — checkbox "I reviewed the landing page and it looks ready" → `landing_page_reviewed`
-6. **Final Approval** — Approve button enabled only when: `course_codes_reviewed && landing_page_reviewed && textbook_status in {same_textbook_confirmed, textbook_not_viewable} && use_school_colors !== null`.
+The custom waitlist form is dropped; the StagingLandingPage already has its own contact form (`#contact-form`) which the pills scroll to.
 
-On save (Approve):
-- If `textbook_status === 'different_textbook'` → set `approval_status='needs_fix'`, `ready_for_outreach=false`, show warning banner inline.
-- Else → set `approval_status='approved'`, `approved_at=now()`, `approved_by={current user email}`, `ready_for_outreach=true`.
-- Always persist all field edits (slug, course_codes_json rebuilt from comma list preserving any non-edited keys is risky → write codes as a simple array `["ACC 200", ...]`; both extractors already handle string arrays).
-- Also allow plain **Save Progress** (no-status-change) so King can stop mid-review.
+### 2. Backfill course codes for the 390 empty campuses
 
-`OutreachSchoolLanding.tsx` reads `?colors=default` query param → ignore `school_colors`, use brand navy `#14213D`.
+Add a one-click bulk action in the Schools tab of `ProfessorOutreach.tsx`:
 
-## Ready-to-Send gating
+- New button in the Schools tab toolbar: **"Generate Missing Course Codes"** with a count badge (e.g. "390 missing").
+- On click: gather all campuses where `course_codes_json` is `{}` or null, then call the existing `campus-ai-enrichment` edge function in batches (e.g. 10 campus_ids per invocation) with a small progress toast. This is the same function `CampusMarketingDashboard` already uses.
+- After completion, re-fetch the Schools list so the Course Codes column populates.
+- Single school re-run: add a small "Generate" link in the Course Codes cell when it's empty, calling the same function with one `campus_id`.
 
-Update `LeadsPanel` (and any "Ready to Send" computation) so a lead is Ready only when: valid email + lead status `not_sent` + school `approval_status === 'approved'` + email template active. Filter out leads whose campus is not approved; surface a small "Campus not approved" badge instead of Send action.
+No schema changes are needed — `course_codes_json` already exists and the edge function already writes to it.
 
-## Approved by
+### Out of scope
 
-Pull current user email from `useAuth()` (or supabase `auth.getUser()`); store as text.
+- Editing the StagingLandingPage content
+- Changing the approval workflow
+- Re-running enrichment on campuses that already have codes (only fills empties)
 
-## Out of scope (per request)
+## Technical details
 
-- No surveys/ratings
-- No email-template edits
-- No analytics changes
+Files to change:
+- `src/pages/CampusTemplatePage.tsx` — extract presentational `CampusTemplateView` (no behavior change for `/template`)
+- `src/pages/OutreachSchoolLanding.tsx` — replace body with `CampusTemplateView` driven by a `campuses` row mapped to `CampusPageRow`
+- `src/pages/ProfessorOutreach.tsx` — Schools tab: add bulk "Generate Missing Course Codes" button + per-row "Generate" affordance, both invoking `supabase.functions.invoke("campus-ai-enrichment", { body: { campus_ids: [...] } })` in batches of 10, then refetch
