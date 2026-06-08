@@ -285,7 +285,6 @@ export default function CampusTemplatePage() {
     <div data-campus-slug={ctx.slug} className="relative">
       {ctx.status !== "approved" && <NeedsReviewBanner />}
       <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
-      <CourseCodesStrip codes={ctx.course_codes} palette={palette} />
       {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
       <StagingLandingPage />
     </div>
