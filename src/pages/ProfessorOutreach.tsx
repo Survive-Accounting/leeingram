@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import Papa from "papaparse";
 import { AccessRestrictedGuard } from "@/components/AccessRestrictedGuard";
 import CampusPagesPanel from "@/components/outreach/CampusPagesPanel";
+import MetricsPanel from "@/components/outreach/MetricsPanel";
 import { useOutreachRole } from "@/hooks/useOutreachRole";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -178,6 +179,7 @@ export default function ProfessorOutreachPage() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+            <TabsTrigger value="metrics">Metrics</TabsTrigger>
             <TabsTrigger value="schools">Schools</TabsTrigger>
             <TabsTrigger value="campus-pages">Campus Pages</TabsTrigger>
             {canImportLeads && <TabsTrigger value="import">Import</TabsTrigger>}
@@ -190,6 +192,9 @@ export default function ProfessorOutreachPage() {
               filter={dashboardFilter}
               setFilter={setDashboardFilter}
             />
+          </TabsContent>
+          <TabsContent value="metrics" className="mt-4">
+            <MetricsPanel />
           </TabsContent>
           <TabsContent value="schools" className="mt-4">
             <SchoolsPanel />
@@ -346,8 +351,8 @@ function DashboardPanel({
         <QuickAction
           icon={BarChart3}
           title="View Campaign Metrics"
-          subtitle={showMetrics ? "Hide details" : "Opens, clicks, replies"}
-          onClick={() => setShowMetrics(v => !v)}
+          subtitle="Opens, clicks, replies, by school"
+          onClick={() => setTab("metrics")}
         />
       </div>
 
