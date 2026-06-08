@@ -161,6 +161,7 @@ const CeqDashboard = lazy(() => import("./pages/ceq/CeqDashboard"));
 const CeqChapter = lazy(() => import("./pages/ceq/CeqChapter"));
 const CeqCreate = lazy(() => import("./pages/ceq/CeqCreate"));
 const CeqTutor = lazy(() => import("./pages/ceq/CeqTutor"));
+const OutreachSchoolLanding = lazy(() => import("./pages/OutreachSchoolLanding"));
 import { CeqChapterRedirect, CeqCreateRedirect } from "./ceq/LegacyRedirects";
 
 // ── Suspense fallback ────────────────────────────────────────────────
@@ -264,6 +265,7 @@ const AppRoutes = () => {
         <Route path="/web-dev-sprints" element={<Navigate to="/admin/web-dev-sprints" replace />} />
         <Route path="/content" element={<ProtectedRoute><ContentFactory /></ProtectedRoute>} />
         <Route path="/outreach" element={<ProtectedRoute><ProfessorOutreach /></ProtectedRoute>} />
+        <Route path="/outreach/school/:slug" element={<OutreachSchoolLanding />} />
         <Route path="/content-roadmap" element={<ProtectedRoute><ContentRoadmap /></ProtectedRoute>} />
         <Route path="/chapter/:chapterId" element={<ProtectedRoute><ChapterPage /></ProtectedRoute>} />
         <Route path="/workspace/:chapterId" element={<ProtectedRoute><ChapterWorkspace /></ProtectedRoute>} />

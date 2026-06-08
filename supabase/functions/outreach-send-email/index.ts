@@ -1,5 +1,5 @@
-// Sends a single outreach email via Resend, with open + click tracking.
-// Auth: requires a logged-in Supabase user (admin gate enforced in the UI).
+// Sends a single outreach email via Resend using the active template.
+// Enforces a 50/day cap for non-Lee senders.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -16,42 +16,78 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
 const FROM = "Lee Ingram <lee@mail.surviveaccounting.com>";
 const REPLY_TO = "lee@surviveaccounting.com";
+const BOOKING_LINK = "https://surviveaccounting.com/book"; // placeholder until Lee sets the real URL
+const LEE_EMAILS = ["lee@survivestudios.com", "lee@surviveaccounting.com"];
+const DAILY_CAP = 50;
 
 type Body = {
   lead_id: string;
-  subject: string;
-  html: string;
+  include_landing_page?: boolean;
   follow_up?: 0 | 1 | 2;
 };
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+}
+
+function renderHtml(body: string) {
+  // Plain text → simple HTML with paragraphs preserving line breaks
+  const paras = body.split(/\n\n+/).map((p) =>
+    `<p style="margin:0 0 14px;line-height:1.55;color:#1f2937;font-size:15px;">${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`
+  ).join("");
+  return `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:600px;">${paras}</div>`;
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    // Require an authenticated user
     const authHeader = req.headers.get("Authorization") ?? "";
     const userClient = createClient(SUPABASE_URL, ANON_KEY, {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: { user }, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !user) {
+    if (userErr || !user?.email) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    const senderEmail = user.email.toLowerCase();
+    const isLee = LEE_EMAILS.includes(senderEmail);
+
     const body = (await req.json()) as Body;
-    if (!body?.lead_id || !body.subject?.trim() || !body.html?.trim()) {
-      return new Response(JSON.stringify({ error: "lead_id, subject, html required" }), {
+    if (!body?.lead_id) {
+      return new Response(JSON.stringify({ error: "lead_id required" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 
+    // Daily cap (non-Lee)
+    if (!isLee) {
+      const since = new Date();
+      since.setHours(0, 0, 0, 0);
+      const { count } = await admin
+        .from("outreach_send_log")
+        .select("*", { count: "exact", head: true })
+        .eq("sender_email", senderEmail)
+        .gte("sent_at", since.toISOString());
+      if ((count ?? 0) >= DAILY_CAP) {
+        return new Response(JSON.stringify({
+          error: "daily_limit_reached",
+          message: `Daily limit reached (${DAILY_CAP}/day).`,
+        }), {
+          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    // Fetch lead + school
     const { data: lead, error: leadErr } = await admin
-      .from("professor_leads")
-      .select("id, email, university, contact_name")
+      .from("outreach_leads")
+      .select("id, email, first_name, last_name, school_id")
       .eq("id", body.lead_id)
       .single();
     if (leadErr || !lead) {
@@ -60,7 +96,40 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Send via Resend with native open + click tracking
+    let landingUrl: string | null = null;
+    if (body.include_landing_page && lead.school_id) {
+      const { data: school } = await admin
+        .from("outreach_schools")
+        .select("slug, landing_page_status")
+        .eq("id", lead.school_id)
+        .single();
+      if (school?.landing_page_status === "approved") {
+        const origin = req.headers.get("origin") ?? "https://learn.surviveaccounting.com";
+        landingUrl = `${origin}/outreach/school/${school.slug}`;
+      }
+    }
+
+    // Active template
+    const { data: template, error: tplErr } = await admin
+      .from("outreach_email_templates")
+      .select("subject, body")
+      .eq("is_active", true)
+      .maybeSingle();
+    if (tplErr || !template) {
+      return new Response(JSON.stringify({ error: "No active template" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const firstName = (lead.first_name ?? "").trim() || "there";
+    let mergedBody = template.body
+      .replace(/\[First Name\]/g, firstName)
+      .replace(/\[Booking Link\]/g, BOOKING_LINK);
+    if (landingUrl) {
+      mergedBody += `\n\nA quick landing page made for your students:\n${landingUrl}`;
+    }
+    const subject = template.subject.replace(/\[First Name\]/g, firstName);
+
     const resendRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -71,8 +140,9 @@ Deno.serve(async (req) => {
         from: FROM,
         to: [lead.email],
         reply_to: REPLY_TO,
-        subject: body.subject,
-        html: body.html,
+        subject,
+        html: renderHtml(mergedBody),
+        text: mergedBody,
         tags: [
           { name: "lead_id", value: lead.id },
           { name: "campaign", value: "professor_outreach" },
@@ -80,7 +150,6 @@ Deno.serve(async (req) => {
         ],
       }),
     });
-
     const resendJson = await resendRes.json();
     if (!resendRes.ok) {
       return new Response(JSON.stringify({ error: "Resend error", details: resendJson }), {
@@ -91,28 +160,28 @@ Deno.serve(async (req) => {
     const messageId: string | null = resendJson?.id ?? null;
     const now = new Date().toISOString();
 
-    // Update lead based on follow-up step
     const patch: Record<string, any> = {
       last_message_id: messageId,
       status: "sent",
     };
     if (body.follow_up === 1) patch.follow_up_1_sent_at = now;
     else if (body.follow_up === 2) patch.follow_up_2_sent_at = now;
-    else patch.email_sent_at = now;
+    else patch.sent_at = now;
 
-    await admin.from("professor_leads").update(patch).eq("id", lead.id);
-    await admin.from("professor_email_events").insert({
+    await admin.from("outreach_leads").update(patch).eq("id", lead.id);
+    await admin.from("outreach_send_log").insert({ sender_email: senderEmail, lead_id: lead.id });
+    await admin.from("outreach_email_events").insert({
       lead_id: lead.id,
       message_id: messageId,
       event_type: "sent",
-      payload: { subject: body.subject, follow_up: body.follow_up ?? 0 },
+      payload: { subject, follow_up: body.follow_up ?? 0, sender: senderEmail },
     });
 
     return new Response(JSON.stringify({ ok: true, message_id: messageId }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: String(e?.message ?? e) }), {
+    return new Response(JSON.stringify({ error: String((e as any)?.message ?? e) }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }

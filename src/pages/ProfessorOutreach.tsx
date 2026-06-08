@@ -7,455 +7,723 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Tabs, TabsContent, TabsList, TabsTrigger,
-} from "@/components/ui/tabs";
-import {
-  Mail, Plus, ExternalLink, Send, Check, Loader2, RefreshCw, Pencil,
+  Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Lock, Plus, Check,
 } from "lucide-react";
 import { toast } from "sonner";
+import Papa from "papaparse";
 import { AccessRestrictedGuard } from "@/components/AccessRestrictedGuard";
+import { useOutreachRole } from "@/hooks/useOutreachRole";
+import { useAuth } from "@/contexts/AuthContext";
 
-type Status = "not_sent" | "sent" | "replied" | "interested" | "not_interested";
+// ============================================================
+// TYPES
+// ============================================================
+type LeadStatus = "not_sent" | "sent" | "replied" | "bounced" | "complained";
+type SchoolStatus = "needs_review" | "approved" | "needs_edit";
+
+interface School {
+  id: string;
+  school_name: string;
+  slug: string;
+  course_codes: string[];
+  mascot: string | null;
+  school_colors: string[];
+  landing_page_status: SchoolStatus;
+  waitlist_count: number;
+}
 
 interface Lead {
   id: string;
-  university: string;
-  landing_page_url: string | null;
-  contact_name: string | null;
-  department: string | null;
-  position: string | null;
+  school_id: string | null;
   email: string;
-  status: Status;
+  first_name: string | null;
+  last_name: string | null;
+  affiliation: string | null;
+  department: string | null;
+  course_notes: string | null;
+  source: string | null;
+  status: LeadStatus;
   notes: string | null;
-  email_sent_at: string | null;
-  follow_up_1_sent_at: string | null;
-  follow_up_2_sent_at: string | null;
+  sent_at: string | null;
   delivered_at: string | null;
   first_opened_at: string | null;
   first_clicked_at: string | null;
   bounced_at: string | null;
   complained_at: string | null;
+  replied_at: string | null;
   opens_count: number;
   clicks_count: number;
-  replies_count: number;
-  waitlist_signups_count: number;
+  follow_up_1_sent_at: string | null;
+  follow_up_2_sent_at: string | null;
 }
 
-const STATUS_OPTIONS: { value: Status; label: string }[] = [
-  { value: "not_sent", label: "Not Sent" },
-  { value: "sent", label: "Sent" },
-  { value: "replied", label: "Replied" },
-  { value: "interested", label: "Interested" },
-  { value: "not_interested", label: "Not Interested" },
-];
+interface Template {
+  id: string;
+  name: string;
+  subject: string;
+  body: string;
+  is_locked: boolean;
+  is_active: boolean;
+}
 
-const STATUS_COLOR: Record<Status, string> = {
-  not_sent: "bg-muted text-muted-foreground",
-  sent: "bg-blue-500/15 text-blue-600 border-blue-500/30",
-  replied: "bg-amber-500/15 text-amber-600 border-amber-500/30",
-  interested: "bg-emerald-500/15 text-emerald-600 border-emerald-500/30",
-  not_interested: "bg-rose-500/15 text-rose-600 border-rose-500/30",
+const STATUS_LABEL: Record<LeadStatus, string> = {
+  not_sent: "Not Sent",
+  sent: "Sent",
+  replied: "Replied",
+  bounced: "Bounced",
+  complained: "Spam Complaint",
 };
 
+const STATUS_COLOR: Record<LeadStatus, string> = {
+  not_sent: "bg-muted text-muted-foreground",
+  sent: "bg-blue-500/15 text-blue-600 border-blue-500/30",
+  replied: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
+  bounced: "bg-amber-500/15 text-amber-700 border-amber-500/30",
+  complained: "bg-rose-500/15 text-rose-700 border-rose-500/30",
+};
+
+const SCHOOL_STATUS_COLOR: Record<SchoolStatus, string> = {
+  needs_review: "bg-amber-500/15 text-amber-700 border-amber-500/30",
+  approved: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
+  needs_edit: "bg-rose-500/15 text-rose-700 border-rose-500/30",
+};
+
+const DAILY_CAP = 50;
+
+// ============================================================
+// QUERIES
+// ============================================================
 function useLeads() {
   return useQuery({
-    queryKey: ["professor-leads"],
+    queryKey: ["outreach-leads"],
     queryFn: async (): Promise<Lead[]> => {
       const { data, error } = await (supabase as any)
-        .from("professor_leads")
-        .select("*")
-        .order("created_at", { ascending: false });
+        .from("outreach_leads").select("*").order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as Lead[];
+      return data ?? [];
+    },
+  });
+}
+function useSchools() {
+  return useQuery({
+    queryKey: ["outreach-schools"],
+    queryFn: async (): Promise<School[]> => {
+      const { data, error } = await (supabase as any)
+        .from("outreach_schools").select("*").order("school_name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+function useTemplates() {
+  return useQuery({
+    queryKey: ["outreach-templates"],
+    queryFn: async (): Promise<Template[]> => {
+      const { data, error } = await (supabase as any)
+        .from("outreach_email_templates").select("*").order("created_at");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+function useTodaySends(senderEmail: string | null) {
+  return useQuery({
+    enabled: !!senderEmail,
+    queryKey: ["outreach-today-sends", senderEmail],
+    queryFn: async (): Promise<number> => {
+      const since = new Date(); since.setHours(0, 0, 0, 0);
+      const { count, error } = await (supabase as any)
+        .from("outreach_send_log")
+        .select("*", { count: "exact", head: true })
+        .eq("sender_email", senderEmail)
+        .gte("sent_at", since.toISOString());
+      if (error) throw error;
+      return count ?? 0;
     },
   });
 }
 
+// ============================================================
+// MAIN
+// ============================================================
 export default function ProfessorOutreachPage() {
+  const { isLee, canImportLeads, canEditTemplates } = useOutreachRole();
+
   return (
     <AccessRestrictedGuard>
       <div className="mx-auto max-w-7xl px-6 py-6">
         <header className="mb-5">
           <h1 className="text-2xl font-bold tracking-tight">Professor Outreach Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            Track outreach to accounting professors. Send, follow up, and measure replies.
+            {isLee
+              ? "Manage leads, schools, templates, and outreach campaigns."
+              : "Review schools, send outreach (50/day), and update lead status."}
           </p>
         </header>
 
         <Tabs defaultValue="dashboard">
           <TabsList>
             <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-            <TabsTrigger value="leads">Leads</TabsTrigger>
+            <TabsTrigger value="schools">Schools</TabsTrigger>
+            {canImportLeads && <TabsTrigger value="import">Import</TabsTrigger>}
+            {canEditTemplates && <TabsTrigger value="templates">Templates</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="dashboard" className="mt-4">
             <DashboardPanel />
           </TabsContent>
-
-          <TabsContent value="leads" className="mt-4">
-            <LeadsPanel />
+          <TabsContent value="schools" className="mt-4">
+            <SchoolsPanel />
           </TabsContent>
+          {canImportLeads && (
+            <TabsContent value="import" className="mt-4">
+              <ImportPanel />
+            </TabsContent>
+          )}
+          {canEditTemplates && (
+            <TabsContent value="templates" className="mt-4">
+              <TemplatesPanel />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
     </AccessRestrictedGuard>
   );
 }
 
-// =============================================================
+// ============================================================
 // DASHBOARD
-// =============================================================
-
+// ============================================================
 function DashboardPanel() {
+  const { user } = useAuth();
+  const senderEmail = user?.email?.toLowerCase() ?? null;
   const { data: leads = [], isLoading, refetch, isRefetching } = useLeads();
+  const { data: schools = [] } = useSchools();
+  const { data: todaySent = 0 } = useTodaySends(senderEmail);
+  const [filter, setFilter] = useState<string>("all");
+  const [schoolFilter, setSchoolFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [sending, setSending] = useState<Lead | null>(null);
+  const [editing, setEditing] = useState<Lead | null>(null);
+  const [noting, setNoting] = useState<Lead | null>(null);
+
+  const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
 
   const stats = useMemo(() => {
     const total = leads.length;
-    const sent = leads.filter((l) => l.email_sent_at).length;
+    const notSent = leads.filter((l) => l.status === "not_sent").length;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const sentToday = leads.filter((l) => l.sent_at && new Date(l.sent_at) >= today).length;
     const delivered = leads.filter((l) => l.delivered_at).length;
     const opens = leads.reduce((s, l) => s + (l.opens_count || 0), 0);
     const clicks = leads.reduce((s, l) => s + (l.clicks_count || 0), 0);
-    const replies = leads.filter((l) => l.status === "replied" || l.status === "interested" || l.status === "not_interested").length;
-    const waitlist = leads.reduce((s, l) => s + (l.waitlist_signups_count || 0), 0);
-    const bounced = leads.filter((l) => l.bounced_at).length;
-    const interested = leads.filter((l) => l.status === "interested").length;
-    const bounceRate = sent ? (bounced / sent) * 100 : 0;
-    const replyRate = sent ? (replies / sent) * 100 : 0;
-    const conversionRate = sent ? (interested / sent) * 100 : 0;
+    const replies = leads.filter((l) => l.status === "replied").length;
+    const waitlist = schools.reduce((s, x) => s + (x.waitlist_count || 0), 0);
+    return { total, notSent, sentToday, delivered, opens, clicks, replies, waitlist };
+  }, [leads, schools]);
 
-    return [
-      { label: "Total Leads", value: total },
-      { label: "Emails Sent", value: sent },
-      { label: "Delivered", value: delivered },
-      { label: "Opens", value: opens },
-      { label: "Clicks", value: clicks },
-      { label: "Replies", value: replies },
-      { label: "Waitlist Signups", value: waitlist },
-      { label: "Bounce Rate", value: `${bounceRate.toFixed(1)}%` },
-      { label: "Reply Rate", value: `${replyRate.toFixed(1)}%` },
-      { label: "Conversion Rate", value: `${conversionRate.toFixed(1)}%` },
-    ];
-  }, [leads]);
+  const filtered = useMemo(() => {
+    return leads.filter((l) => {
+      if (filter === "not_sent" && l.status !== "not_sent") return false;
+      if (filter === "sent" && l.status !== "sent") return false;
+      if (filter === "replied" && l.status !== "replied") return false;
+      if (filter === "needs_review") {
+        const s = l.school_id ? schoolMap.get(l.school_id) : null;
+        if (s?.landing_page_status !== "needs_review") return false;
+      }
+      if (filter === "ready_to_send") {
+        const s = l.school_id ? schoolMap.get(l.school_id) : null;
+        if (l.status !== "not_sent" || s?.landing_page_status !== "approved") return false;
+      }
+      if (schoolFilter !== "all" && l.school_id !== schoolFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        const hay = [l.email, l.first_name, l.last_name, l.affiliation, l.department, schoolMap.get(l.school_id ?? "")?.school_name]
+          .filter(Boolean).join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [leads, filter, schoolFilter, search, schoolMap]);
 
   return (
-    <div>
-      <div className="mb-3 flex items-center justify-end">
-        <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isRefetching}>
-          {isRefetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          Refresh
-        </Button>
+    <div className="space-y-4">
+      {/* Metrics */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+        <StatCard label="Total Leads" value={stats.total} />
+        <StatCard label="Not Sent" value={stats.notSent} />
+        <StatCard label="Sent Today" value={stats.sentToday} />
+        <StatCard label="Daily Limit" value={`${todaySent} / ${DAILY_CAP}`} highlight={todaySent >= DAILY_CAP} />
+        <StatCard label="Delivered" value={stats.delivered} />
+        <StatCard label="Opens" value={stats.opens} />
+        <StatCard label="Clicks" value={stats.clicks} />
+        <StatCard label="Replies" value={stats.replies} />
+        <StatCard label="Waitlist Signups" value={stats.waitlist} />
       </div>
-      {isLoading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+
+      {/* Table */}
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
+          <Input
+            placeholder="Search…" className="h-9 max-w-xs"
+            value={search} onChange={(e) => setSearch(e.target.value)}
+          />
+          <Select value={filter} onValueChange={setFilter}>
+            <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="not_sent">Not Sent</SelectItem>
+              <SelectItem value="sent">Sent</SelectItem>
+              <SelectItem value="replied">Replied</SelectItem>
+              <SelectItem value="needs_review">Landing Page Needs Review</SelectItem>
+              <SelectItem value="ready_to_send">Ready to Send</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={schoolFilter} onValueChange={setSchoolFilter}>
+            <SelectTrigger className="h-9 w-52"><SelectValue placeholder="By school" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All schools</SelectItem>
+              {schools.map((s) => (
+                <SelectItem key={s.id} value={s.id}>{s.school_name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isRefetching} className="ml-auto">
+            {isRefetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            Refresh
+          </Button>
         </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-          {stats.map((s) => (
-            <Card key={s.label} className="px-4 py-3">
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</div>
-              <div className="mt-1 text-2xl font-bold tabular-nums">{s.value}</div>
-            </Card>
-          ))}
-        </div>
-      )}
+
+        {isLoading ? (
+          <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="p-6 text-center text-sm text-muted-foreground">No leads match.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-muted/40 text-muted-foreground">
+                <tr className="text-left">
+                  <Th>School</Th>
+                  <Th>Name</Th>
+                  <Th>Email</Th>
+                  <Th>Title</Th>
+                  <Th>Status</Th>
+                  <Th>LP</Th>
+                  <Th>Sent</Th>
+                  <Th className="text-right">Opens</Th>
+                  <Th className="text-right">Clicks</Th>
+                  <Th className="text-right">Repl</Th>
+                  <Th className="text-right">WL</Th>
+                  <Th>Notes</Th>
+                  <Th className="text-right">Actions</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filtered.map((l) => {
+                  const s = l.school_id ? schoolMap.get(l.school_id) : null;
+                  return (
+                    <tr key={l.id} className="hover:bg-muted/30">
+                      <td className="px-2.5 py-1.5">
+                        <div className="font-medium">{s?.school_name ?? "—"}</div>
+                      </td>
+                      <td className="px-2.5 py-1.5">
+                        {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
+                      </td>
+                      <td className="px-2.5 py-1.5 font-mono text-[11px]">{l.email}</td>
+                      <td className="px-2.5 py-1.5">{l.affiliation ?? "—"}</td>
+                      <td className="px-2.5 py-1.5">
+                        <Badge variant="outline" className={`text-[10px] ${STATUS_COLOR[l.status]}`}>
+                          {STATUS_LABEL[l.status]}
+                        </Badge>
+                      </td>
+                      <td className="px-2.5 py-1.5">
+                        {s ? (
+                          <Badge variant="outline" className={`text-[10px] ${SCHOOL_STATUS_COLOR[s.landing_page_status]}`}>
+                            {s.landing_page_status === "needs_review" ? "Review" :
+                             s.landing_page_status === "approved" ? "Appr." : "Edit"}
+                          </Badge>
+                        ) : "—"}
+                      </td>
+                      <td className="px-2.5 py-1.5">{fmt(l.sent_at)}</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">{l.opens_count}</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">{l.clicks_count}</td>
+                      <td className="px-2.5 py-1.5 text-right">{l.replied_at ? <Check className="ml-auto h-3 w-3 text-emerald-600" /> : "—"}</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">—</td>
+                      <td className="px-2.5 py-1.5 max-w-[140px] truncate text-muted-foreground">
+                        {l.notes || "—"}
+                      </td>
+                      <td className="px-2.5 py-1.5">
+                        <div className="flex justify-end gap-1">
+                          {s && (
+                            <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
+                              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="View landing page">
+                                <ExternalLink className="h-3 w-3" />
+                              </Button>
+                            </a>
+                          )}
+                          <Button size="sm" variant="outline" className="h-7 w-7 p-0"
+                            disabled={todaySent >= DAILY_CAP}
+                            title={todaySent >= DAILY_CAP ? "Daily limit reached." : "Send email"}
+                            onClick={() => setSending(l)}>
+                            <Send className="h-3 w-3" />
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Add note"
+                            onClick={() => setNoting(l)}>
+                            <Pencil className="h-3 w-3" />
+                          </Button>
+                          <MarkRepliedButton lead={l} />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <SendEmailDialog lead={sending} onClose={() => setSending(null)} />
+      <NoteDialog lead={noting} onClose={() => setNoting(null)} />
     </div>
   );
 }
 
-// =============================================================
-// LEADS TABLE
-// =============================================================
-
-function LeadsPanel() {
-  const { data: leads = [], isLoading, refetch } = useLeads();
-  const [filter, setFilter] = useState<"all" | Status>("all");
-  const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<Lead | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [sendingFor, setSendingFor] = useState<Lead | null>(null);
-
-  const filtered = useMemo(() => {
-    return leads.filter((l) => {
-      if (filter !== "all" && l.status !== filter) return false;
-      if (search) {
-        const s = search.toLowerCase();
-        return [l.university, l.contact_name, l.email, l.department, l.position]
-          .filter(Boolean).some((v) => v!.toLowerCase().includes(s));
-      }
-      return true;
-    });
-  }, [leads, filter, search]);
-
+function MarkRepliedButton({ lead }: { lead: Lead }) {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: async () => {
+      const { error } = await (supabase as any)
+        .from("outreach_leads")
+        .update({ status: "replied", replied_at: new Date().toISOString() })
+        .eq("id", lead.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-leads"] }); toast.success("Marked replied"); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-        <Input
-          placeholder="Search university, name, email…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-9 max-w-xs"
-        />
-        <Select value={filter} onValueChange={(v) => setFilter(v as any)}>
-          <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            {STATUS_OPTIONS.map((s) => (
-              <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="ml-auto flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => refetch()}>
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
-          </Button>
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus className="h-3.5 w-3.5" /> Add lead
-          </Button>
-        </div>
-      </div>
+    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Mark replied" onClick={() => m.mutate()}>
+      <Mail className="h-3 w-3" />
+    </Button>
+  );
+}
 
-      {isLoading ? (
-        <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading leads…
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="p-6 text-center text-sm text-muted-foreground">
-          No leads yet. Hit <strong>Add lead</strong> to start.
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-muted/40 text-muted-foreground">
-              <tr className="text-left">
-                <Th>University</Th>
-                <Th>Contact</Th>
-                <Th>Email</Th>
-                <Th>Status</Th>
-                <Th>Sent</Th>
-                <Th className="text-right">Del</Th>
-                <Th className="text-right">Opens</Th>
-                <Th className="text-right">Clicks</Th>
-                <Th className="text-right">Repl</Th>
-                <Th className="text-right">WL</Th>
-                <Th className="text-right">B</Th>
-                <Th className="text-right">SC</Th>
-                <Th>FU1</Th>
-                <Th>FU2</Th>
-                <Th className="text-right">Actions</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filtered.map((l) => (
-                <LeadRow
-                  key={l.id}
-                  lead={l}
-                  onEdit={() => setEditing(l)}
-                  onSend={() => setSendingFor(l)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <LeadFormDialog
-        open={adding || !!editing}
-        lead={editing ?? undefined}
-        onClose={() => { setAdding(false); setEditing(null); }}
-      />
-      <SendEmailDialog
-        lead={sendingFor}
-        onClose={() => setSendingFor(null)}
-      />
+function StatCard({ label, value, highlight }: { label: string; value: any; highlight?: boolean }) {
+  return (
+    <Card className={`px-4 py-3 ${highlight ? "border-rose-500/40 bg-rose-500/5" : ""}`}>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
     </Card>
   );
 }
 
 function Th({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <th className={`px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wide ${className ?? ""}`}>
-      {children}
-    </th>
-  );
+  return <th className={`px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wide ${className ?? ""}`}>{children}</th>;
 }
 
-function fmt(date: string | null) {
-  if (!date) return "—";
-  const d = new Date(date);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
+function fmt(d: string | null) {
+  if (!d) return "—";
+  const x = new Date(d);
+  return `${x.getMonth() + 1}/${x.getDate()}`;
 }
 
-function LeadRow({ lead, onEdit, onSend }: { lead: Lead; onEdit: () => void; onSend: () => void }) {
+// ============================================================
+// SEND EMAIL DIALOG
+// ============================================================
+function SendEmailDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const markReplied = useMutation({
+  const { data: templates = [] } = useTemplates();
+  const { data: schools = [] } = useSchools();
+  const active = templates.find((t) => t.is_active);
+  const school = lead?.school_id ? schools.find((s) => s.id === lead.school_id) : null;
+  const [includeLanding, setIncludeLanding] = useState(true);
+  const canIncludeLanding = school?.landing_page_status === "approved";
+
+  const firstName = (lead?.first_name ?? "").trim() || "there";
+  const merged = useMemo(() => {
+    if (!active) return { subject: "", body: "" };
+    let body = active.body
+      .replace(/\[First Name\]/g, firstName)
+      .replace(/\[Booking Link\]/g, "https://surviveaccounting.com/book");
+    if (includeLanding && canIncludeLanding && school) {
+      body += `\n\nA quick landing page made for your students:\n${window.location.origin}/outreach/school/${school.slug}`;
+    }
+    return { subject: active.subject.replace(/\[First Name\]/g, firstName), body };
+  }, [active, firstName, includeLanding, canIncludeLanding, school]);
+
+  const send = useMutation({
     mutationFn: async () => {
-      const { error } = await (supabase as any)
-        .from("professor_leads")
-        .update({ status: "replied", replies_count: (lead.replies_count ?? 0) + 1 })
-        .eq("id", lead.id);
-      if (error) throw error;
+      if (!lead) return;
+      const { data, error } = await supabase.functions.invoke("outreach-send-email", {
+        body: { lead_id: lead.id, include_landing_page: includeLanding && canIncludeLanding },
+      });
+      if (error) throw new Error((data as any)?.message ?? error.message);
+      if ((data as any)?.error) throw new Error((data as any).message ?? (data as any).error);
+      return data;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["professor-leads"] });
-      toast.success("Marked replied");
-    },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
-  });
-
-  return (
-    <tr className="hover:bg-muted/30">
-      <td className="px-2.5 py-1.5">
-        <div className="font-medium">{lead.university}</div>
-        {lead.landing_page_url && (
-          <a
-            href={lead.landing_page_url}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-1 text-[10px] text-primary hover:underline"
-          >
-            <ExternalLink className="h-2.5 w-2.5" /> Landing
-          </a>
-        )}
-      </td>
-      <td className="px-2.5 py-1.5">
-        <div>{lead.contact_name || "—"}</div>
-        <div className="text-[10px] text-muted-foreground">
-          {[lead.position, lead.department].filter(Boolean).join(" · ")}
-        </div>
-      </td>
-      <td className="px-2.5 py-1.5 font-mono text-[11px]">{lead.email}</td>
-      <td className="px-2.5 py-1.5">
-        <Badge variant="outline" className={`text-[10px] ${STATUS_COLOR[lead.status]}`}>
-          {STATUS_OPTIONS.find((s) => s.value === lead.status)?.label}
-        </Badge>
-      </td>
-      <td className="px-2.5 py-1.5 tabular-nums">{fmt(lead.email_sent_at)}</td>
-      <td className="px-2.5 py-1.5 text-right">{lead.delivered_at ? <Check className="ml-auto h-3 w-3 text-emerald-600" /> : "—"}</td>
-      <td className="px-2.5 py-1.5 text-right tabular-nums">{lead.opens_count}</td>
-      <td className="px-2.5 py-1.5 text-right tabular-nums">{lead.clicks_count}</td>
-      <td className="px-2.5 py-1.5 text-right tabular-nums">{lead.replies_count}</td>
-      <td className="px-2.5 py-1.5 text-right tabular-nums">{lead.waitlist_signups_count}</td>
-      <td className="px-2.5 py-1.5 text-right">{lead.bounced_at ? "Y" : "—"}</td>
-      <td className="px-2.5 py-1.5 text-right">{lead.complained_at ? "Y" : "—"}</td>
-      <td className="px-2.5 py-1.5 tabular-nums">{fmt(lead.follow_up_1_sent_at)}</td>
-      <td className="px-2.5 py-1.5 tabular-nums">{fmt(lead.follow_up_2_sent_at)}</td>
-      <td className="px-2.5 py-1.5">
-        <div className="flex justify-end gap-1">
-          <Button size="sm" variant="outline" className="h-7 px-2" onClick={onSend} title="Send email">
-            <Send className="h-3 w-3" />
-          </Button>
-          <Button size="sm" variant="outline" className="h-7 px-2" onClick={() => markReplied.mutate()} title="Mark replied">
-            <Mail className="h-3 w-3" />
-          </Button>
-          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={onEdit} title="Edit">
-            <Pencil className="h-3 w-3" />
-          </Button>
-        </div>
-      </td>
-    </tr>
-  );
-}
-
-// =============================================================
-// LEAD FORM (add / edit)
-// =============================================================
-
-function LeadFormDialog({ open, lead, onClose }: { open: boolean; lead?: Lead; onClose: () => void }) {
-  const qc = useQueryClient();
-  const [form, setForm] = useState<Partial<Lead>>(() => lead ?? {
-    university: "", landing_page_url: "", contact_name: "", department: "",
-    position: "", email: "", status: "not_sent", notes: "",
-  });
-
-  // reset when opening a different lead
-  useMemo(() => {
-    if (open) setForm(lead ?? {
-      university: "", landing_page_url: "", contact_name: "", department: "",
-      position: "", email: "", status: "not_sent", notes: "",
-    });
-  }, [open, lead]);
-
-  const save = useMutation({
-    mutationFn: async () => {
-      const payload = {
-        university: form.university?.trim(),
-        landing_page_url: form.landing_page_url?.trim() || null,
-        contact_name: form.contact_name?.trim() || null,
-        department: form.department?.trim() || null,
-        position: form.position?.trim() || null,
-        email: form.email?.trim().toLowerCase(),
-        status: form.status ?? "not_sent",
-        notes: form.notes?.trim() || null,
-      };
-      if (!payload.university || !payload.email) throw new Error("University and email required");
-      if (lead) {
-        const { error } = await (supabase as any)
-          .from("professor_leads").update(payload).eq("id", lead.id);
-        if (error) throw error;
-      } else {
-        const { error } = await (supabase as any)
-          .from("professor_leads").insert(payload);
-        if (error) throw error;
-      }
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["professor-leads"] });
-      toast.success(lead ? "Updated" : "Lead added");
+      qc.invalidateQueries({ queryKey: ["outreach-leads"] });
+      qc.invalidateQueries({ queryKey: ["outreach-today-sends"] });
+      toast.success("Email sent");
       onClose();
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
 
   return (
+    <Dialog open={!!lead} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Send outreach email</DialogTitle>
+          <DialogDescription>
+            To <span className="font-mono">{lead?.email}</span> {school && <>· {school.school_name}</>}
+          </DialogDescription>
+        </DialogHeader>
+
+        {!active ? (
+          <div className="rounded border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+            No active template. Ask Lee to activate one.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs">Subject</Label>
+              <Input value={merged.subject} readOnly className="mt-1" />
+            </div>
+            <div>
+              <Label className="text-xs flex items-center gap-1">
+                Body {active.is_locked && <Lock className="h-3 w-3 text-muted-foreground" />}
+              </Label>
+              <Textarea value={merged.body} readOnly={active.is_locked} rows={12} className="mt-1 font-mono text-xs" />
+            </div>
+            {canIncludeLanding && (
+              <div className="flex items-center gap-2">
+                <Switch checked={includeLanding} onCheckedChange={setIncludeLanding} id="incl-lp" />
+                <Label htmlFor="incl-lp" className="text-xs">Include approved landing page link</Label>
+              </div>
+            )}
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => send.mutate()} disabled={!active || send.isPending}>
+            {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            Send
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ============================================================
+// NOTE DIALOG
+// ============================================================
+function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [note, setNote] = useState(lead?.notes ?? "");
+  // sync on open
+  useMemo(() => { if (lead) setNote(lead.notes ?? ""); }, [lead?.id]);
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!lead) return;
+      const { error } = await (supabase as any).from("outreach_leads").update({ notes: note }).eq("id", lead.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-leads"] }); toast.success("Saved"); onClose(); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+  return (
+    <Dialog open={!!lead} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Note</DialogTitle></DialogHeader>
+        <Textarea rows={5} value={note} onChange={(e) => setNote(e.target.value)} />
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>Save</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ============================================================
+// SCHOOLS PANEL
+// ============================================================
+function SchoolsPanel() {
+  const { data: schools = [], isLoading, refetch } = useSchools();
+  const [editing, setEditing] = useState<School | null>(null);
+  const [adding, setAdding] = useState(false);
+  const { isLee } = useOutreachRole();
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center gap-2 border-b border-border p-3">
+        <h2 className="text-sm font-semibold">Schools & Landing Pages</h2>
+        <Button size="sm" variant="outline" onClick={() => refetch()} className="ml-auto">
+          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+        </Button>
+        {isLee && (
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <Plus className="h-3.5 w-3.5" /> Add school
+          </Button>
+        )}
+      </div>
+      {isLoading ? (
+        <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+      ) : schools.length === 0 ? (
+        <div className="p-6 text-center text-sm text-muted-foreground">No schools yet. Import leads or add one.</div>
+      ) : (
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+            <tr className="text-left">
+              <th className="px-3 py-2">School</th>
+              <th className="px-3 py-2">Slug</th>
+              <th className="px-3 py-2">Courses</th>
+              <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2 text-right">Waitlist</th>
+              <th className="px-3 py-2 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {schools.map((s) => (
+              <tr key={s.id} className="hover:bg-muted/30">
+                <td className="px-3 py-2 font-medium">{s.school_name}</td>
+                <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{s.slug}</td>
+                <td className="px-3 py-2 text-xs">{s.course_codes.join(", ") || "—"}</td>
+                <td className="px-3 py-2">
+                  <Badge variant="outline" className={`text-[10px] ${SCHOOL_STATUS_COLOR[s.landing_page_status]}`}>
+                    {s.landing_page_status.replace("_", " ")}
+                  </Badge>
+                </td>
+                <td className="px-3 py-2 text-right tabular-nums">{s.waitlist_count}</td>
+                <td className="px-3 py-2">
+                  <div className="flex justify-end gap-1">
+                    <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
+                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0"><ExternalLink className="h-3 w-3" /></Button>
+                    </a>
+                    <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => setEditing(s)}>
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <SchoolFormDialog
+        open={adding || !!editing}
+        school={editing ?? undefined}
+        onClose={() => { setAdding(false); setEditing(null); }}
+      />
+    </Card>
+  );
+}
+
+function SchoolFormDialog({ open, school, onClose }: { open: boolean; school?: School; onClose: () => void }) {
+  const qc = useQueryClient();
+  const { isLee } = useOutreachRole();
+  const [form, setForm] = useState<Partial<School>>(school ?? {
+    school_name: "", slug: "", course_codes: [], mascot: "", school_colors: [], landing_page_status: "needs_review",
+  });
+  useMemo(() => { if (open) setForm(school ?? {
+    school_name: "", slug: "", course_codes: [], mascot: "", school_colors: [], landing_page_status: "needs_review",
+  }); }, [open, school?.id]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const payload: any = {
+        school_name: form.school_name?.trim(),
+        slug: (form.slug ?? "").trim() || slugify(form.school_name ?? ""),
+        course_codes: typeof form.course_codes === "string"
+          ? (form.course_codes as any).split(",").map((s: string) => s.trim()).filter(Boolean)
+          : (form.course_codes ?? []),
+        mascot: form.mascot?.trim() || null,
+        school_colors: typeof form.school_colors === "string"
+          ? (form.school_colors as any).split(",").map((s: string) => s.trim()).filter(Boolean)
+          : (form.school_colors ?? []),
+        landing_page_status: form.landing_page_status ?? "needs_review",
+      };
+      if (!payload.school_name) throw new Error("School name required");
+      if (school) {
+        // VAs can only change status
+        const update = isLee ? payload : { landing_page_status: payload.landing_page_status };
+        const { error } = await (supabase as any).from("outreach_schools").update(update).eq("id", school.id);
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any).from("outreach_schools").insert(payload);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-schools"] }); toast.success("Saved"); onClose(); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+
+  const locked = !isLee && !!school;
+  return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{lead ? "Edit lead" : "Add lead"}</DialogTitle>
+          <DialogTitle>{school ? "Edit school" : "Add school"}</DialogTitle>
+          {locked && <DialogDescription>Only the landing page status is editable by VAs.</DialogDescription>}
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="University *">
-            <Input value={form.university ?? ""} onChange={(e) => setForm({ ...form, university: e.target.value })} />
+          <Field label="School name" className="col-span-2">
+            <Input value={form.school_name ?? ""} disabled={locked}
+              onChange={(e) => setForm({ ...form, school_name: e.target.value, slug: form.slug || slugify(e.target.value) })} />
           </Field>
-          <Field label="Email *">
-            <Input value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <Field label="Slug">
+            <Input value={form.slug ?? ""} disabled={locked}
+              onChange={(e) => setForm({ ...form, slug: e.target.value })} />
           </Field>
-          <Field label="Contact name">
-            <Input value={form.contact_name ?? ""} onChange={(e) => setForm({ ...form, contact_name: e.target.value })} />
+          <Field label="Mascot">
+            <Input value={form.mascot ?? ""} disabled={locked}
+              onChange={(e) => setForm({ ...form, mascot: e.target.value })} />
           </Field>
-          <Field label="Position">
-            <Input value={form.position ?? ""} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+          <Field label="Course codes (comma sep.)" className="col-span-2">
+            <Input
+              disabled={locked}
+              value={Array.isArray(form.course_codes) ? form.course_codes.join(", ") : (form.course_codes ?? "")}
+              onChange={(e) => setForm({ ...form, course_codes: e.target.value as any })}
+            />
           </Field>
-          <Field label="Department">
-            <Input value={form.department ?? ""} onChange={(e) => setForm({ ...form, department: e.target.value })} />
+          <Field label="School colors (hex, comma sep.)" className="col-span-2">
+            <Input
+              disabled={locked}
+              placeholder="#14213D, #CE1126"
+              value={Array.isArray(form.school_colors) ? form.school_colors.join(", ") : (form.school_colors ?? "")}
+              onChange={(e) => setForm({ ...form, school_colors: e.target.value as any })}
+            />
           </Field>
-          <Field label="Status">
-            <Select value={form.status ?? "not_sent"} onValueChange={(v) => setForm({ ...form, status: v as Status })}>
+          <Field label="Landing page status" className="col-span-2">
+            <Select value={form.landing_page_status ?? "needs_review"} onValueChange={(v) => setForm({ ...form, landing_page_status: v as SchoolStatus })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {STATUS_OPTIONS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+                <SelectItem value="needs_review">Needs Review</SelectItem>
+                <SelectItem value="approved">Approved</SelectItem>
+                <SelectItem value="needs_edit">Needs Edit</SelectItem>
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Landing page URL" className="col-span-2">
-            <Input value={form.landing_page_url ?? ""} onChange={(e) => setForm({ ...form, landing_page_url: e.target.value })} placeholder="https://learn.surviveaccounting.com/campus/…" />
-          </Field>
-          <Field label="Notes" className="col-span-2">
-            <Textarea rows={3} value={form.notes ?? ""} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          </Field>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button disabled={save.isPending} onClick={() => save.mutate()}>
-            {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            Save
-          </Button>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -464,105 +732,267 @@ function LeadFormDialog({ open, lead, onClose }: { open: boolean; lead?: Lead; o
 
 function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={className}>
-      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</Label>
+    <div className={`grid gap-1.5 ${className ?? ""}`}>
+      <Label className="text-xs">{label}</Label>
       {children}
     </div>
   );
 }
 
-// =============================================================
-// SEND EMAIL
-// =============================================================
+function slugify(s: string) {
+  return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
 
-function SendEmailDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void }) {
+// ============================================================
+// IMPORT PANEL (Lee only)
+// ============================================================
+type ImportRow = {
+  email: string; first_name: string; last_name: string; school_name: string;
+  affiliation: string; department: string; course_notes: string; source: string;
+};
+
+function ImportPanel() {
   const qc = useQueryClient();
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
-  const [followUp, setFollowUp] = useState<0 | 1 | 2>(0);
+  const [rows, setRows] = useState<ImportRow[]>([]);
+  const [summary, setSummary] = useState<{ imported: number; duplicates: number; schoolsCreated: number } | null>(null);
+  const [importing, setImporting] = useState(false);
 
-  useMemo(() => {
-    if (lead) {
-      const name = lead.contact_name?.split(/\s+/)[0] ?? "Professor";
-      setSubject(`Quick question about accounting students at ${lead.university}`);
-      setBody(
-        `<p>Hi ${name},</p>` +
-        `<p>I'm Lee Ingram — I run Survive Accounting, a study resource used by accounting students at the University of Mississippi.</p>` +
-        `<p>I'd love to learn what your students struggle with most in your course, and see if any of our materials could help them.</p>` +
-        `<p>Open to a quick reply or even a 10-minute call?</p>` +
-        `<p>Thanks,<br/>Lee Ingram<br/>lee@surviveaccounting.com</p>`,
+  function onFile(file: File) {
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      transformHeader: (h) => h.trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, ""),
+      complete: (res) => {
+        const parsed = (res.data as any[]).map((r) => ({
+          email: (r.email ?? "").trim().toLowerCase(),
+          first_name: (r.first_name ?? r.firstname ?? "").trim(),
+          last_name: (r.last_name ?? r.lastname ?? "").trim(),
+          school_name: (r.school_name ?? r.school ?? r.university ?? "").trim(),
+          affiliation: (r.affiliation ?? r.title ?? "").trim(),
+          department: (r.department ?? "").trim(),
+          course_notes: (r.course_notes ?? r.courses ?? "").trim(),
+          source: (r.source ?? "").trim(),
+        })).filter((r) => r.email);
+        setRows(parsed);
+        setSummary(null);
+      },
+      error: (e) => toast.error(e.message),
+    });
+  }
+
+  async function runImport() {
+    setImporting(true);
+    try {
+      // 1. existing emails
+      const { data: existing } = await (supabase as any)
+        .from("outreach_leads").select("email");
+      const existingSet = new Set<string>((existing ?? []).map((x: any) => x.email));
+
+      // 2. existing schools
+      const { data: existingSchools } = await (supabase as any)
+        .from("outreach_schools").select("id, school_name, slug");
+      const schoolByName = new Map<string, { id: string; slug: string }>(
+        (existingSchools ?? []).map((s: any) => [s.school_name.toLowerCase(), { id: s.id, slug: s.slug }])
       );
-      // suggest follow-up step automatically
-      if (lead.email_sent_at && !lead.follow_up_1_sent_at) setFollowUp(1);
-      else if (lead.follow_up_1_sent_at && !lead.follow_up_2_sent_at) setFollowUp(2);
-      else setFollowUp(0);
+
+      let imported = 0, duplicates = 0, schoolsCreated = 0;
+
+      for (const r of rows) {
+        if (existingSet.has(r.email)) { duplicates++; continue; }
+
+        let schoolId: string | null = null;
+        if (r.school_name) {
+          const key = r.school_name.toLowerCase();
+          let s = schoolByName.get(key);
+          if (!s) {
+            let baseSlug = slugify(r.school_name);
+            // ensure unique slug
+            let candidate = baseSlug, n = 2;
+            while ([...schoolByName.values()].some((v) => v.slug === candidate)) {
+              candidate = `${baseSlug}-${n++}`;
+            }
+            const { data: ns, error: nsErr } = await (supabase as any)
+              .from("outreach_schools")
+              .insert({ school_name: r.school_name, slug: candidate })
+              .select("id, slug").single();
+            if (nsErr) { toast.error(`School create failed: ${nsErr.message}`); continue; }
+            s = { id: ns.id, slug: ns.slug };
+            schoolByName.set(key, s);
+            schoolsCreated++;
+          }
+          schoolId = s.id;
+        }
+
+        const { error: leadErr } = await (supabase as any).from("outreach_leads").insert({
+          email: r.email,
+          first_name: r.first_name || null,
+          last_name: r.last_name || null,
+          school_id: schoolId,
+          affiliation: r.affiliation || null,
+          department: r.department || null,
+          course_notes: r.course_notes || null,
+          source: r.source || null,
+        });
+        if (leadErr) { toast.error(`Lead insert failed: ${leadErr.message}`); continue; }
+        existingSet.add(r.email);
+        imported++;
+      }
+
+      setSummary({ imported, duplicates, schoolsCreated });
+      qc.invalidateQueries({ queryKey: ["outreach-leads"] });
+      qc.invalidateQueries({ queryKey: ["outreach-schools"] });
+      toast.success("Import complete");
+    } finally {
+      setImporting(false);
     }
-  }, [lead?.id]);
-
-  const send = useMutation({
-    mutationFn: async () => {
-      if (!lead) throw new Error("No lead");
-      if (!subject.trim() || !body.trim()) throw new Error("Subject and body required");
-      const { data, error } = await supabase.functions.invoke("outreach-send-email", {
-        body: { lead_id: lead.id, subject, html: body, follow_up: followUp },
-      });
-      if (error) throw error;
-      if ((data as any)?.error) throw new Error((data as any).error);
-      return data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["professor-leads"] });
-      toast.success("Email sent");
-      onClose();
-    },
-    onError: (e: any) => toast.error(e?.message ?? "Failed to send"),
-  });
-
-  if (!lead) return null;
+  }
 
   return (
-    <Dialog open={!!lead} onOpenChange={(o) => !o && onClose()}>
+    <Card className="p-6">
+      <h2 className="text-sm font-semibold">Import leads from CSV</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Required column: <code>email</code>. Optional: first_name, last_name, school_name, affiliation, department, course_notes, source.
+      </p>
+      <div className="mt-4 flex items-center gap-2">
+        <input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+        <Button onClick={runImport} disabled={rows.length === 0 || importing}>
+          {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+          Import {rows.length || ""}
+        </Button>
+      </div>
+      {rows.length > 0 && (
+        <div className="mt-4 max-h-72 overflow-auto rounded border border-border">
+          <table className="w-full text-xs">
+            <thead className="bg-muted/40 text-muted-foreground">
+              <tr><th className="px-2 py-1 text-left">Email</th><th className="px-2 py-1 text-left">Name</th><th className="px-2 py-1 text-left">School</th><th className="px-2 py-1 text-left">Title</th></tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.slice(0, 200).map((r, i) => (
+                <tr key={i}><td className="px-2 py-1 font-mono">{r.email}</td><td className="px-2 py-1">{r.first_name} {r.last_name}</td><td className="px-2 py-1">{r.school_name}</td><td className="px-2 py-1">{r.affiliation}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {summary && (
+        <div className="mt-4 rounded border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
+          Imported <strong>{summary.imported}</strong> · Duplicates skipped <strong>{summary.duplicates}</strong> · Schools created <strong>{summary.schoolsCreated}</strong>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ============================================================
+// TEMPLATES PANEL (Lee only)
+// ============================================================
+function TemplatesPanel() {
+  const qc = useQueryClient();
+  const { data: templates = [], isLoading } = useTemplates();
+  const [editing, setEditing] = useState<Template | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const setActive = useMutation({
+    mutationFn: async (id: string) => {
+      await (supabase as any).from("outreach_email_templates").update({ is_active: false }).neq("id", id);
+      const { error } = await (supabase as any).from("outreach_email_templates").update({ is_active: true }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-templates"] }); toast.success("Activated"); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center gap-2 border-b border-border p-3">
+        <h2 className="text-sm font-semibold">Email Templates</h2>
+        <Button size="sm" className="ml-auto" onClick={() => setAdding(true)}>
+          <Plus className="h-3.5 w-3.5" /> New template
+        </Button>
+      </div>
+      {isLoading ? (
+        <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+      ) : (
+        <div className="divide-y divide-border">
+          {templates.map((t) => (
+            <div key={t.id} className="flex items-start gap-3 p-3">
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <div className="font-medium">{t.name}</div>
+                  {t.is_active && <Badge className="text-[10px]">Active</Badge>}
+                  {t.is_locked && <Badge variant="outline" className="text-[10px]"><Lock className="mr-1 h-3 w-3" />Locked</Badge>}
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">{t.subject}</div>
+                <pre className="mt-2 max-h-32 overflow-auto rounded bg-muted/40 p-2 text-[11px] font-mono whitespace-pre-wrap">{t.body}</pre>
+              </div>
+              <div className="flex flex-col gap-1">
+                {!t.is_active && (
+                  <Button size="sm" variant="outline" onClick={() => setActive.mutate(t.id)}>Activate</Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => setEditing(t)}><Pencil className="h-3 w-3" /> Edit</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <TemplateFormDialog
+        open={adding || !!editing}
+        template={editing ?? undefined}
+        onClose={() => { setAdding(false); setEditing(null); }}
+      />
+    </Card>
+  );
+}
+
+function TemplateFormDialog({ open, template, onClose }: { open: boolean; template?: Template; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState<Partial<Template>>(template ?? {
+    name: "", subject: "", body: "", is_locked: true, is_active: false,
+  });
+  useMemo(() => { if (open) setForm(template ?? {
+    name: "", subject: "", body: "", is_locked: true, is_active: false,
+  }); }, [open, template?.id]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        name: form.name?.trim(),
+        subject: form.subject?.trim(),
+        body: form.body ?? "",
+        is_locked: !!form.is_locked,
+      };
+      if (!payload.name || !payload.subject) throw new Error("Name + subject required");
+      if (template) {
+        const { error } = await (supabase as any).from("outreach_email_templates").update(payload).eq("id", template.id);
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any).from("outreach_email_templates").insert(payload);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-templates"] }); toast.success("Saved"); onClose(); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Send className="h-4 w-4" /> Send to {lead.contact_name || lead.email}
-            <span className="ml-2 text-xs font-normal text-muted-foreground">
-              · {lead.university}
-            </span>
-          </DialogTitle>
+          <DialogTitle>{template ? "Edit template" : "New template"}</DialogTitle>
+          <DialogDescription>Use <code>[First Name]</code> and <code>[Booking Link]</code> as merge tags.</DialogDescription>
         </DialogHeader>
-
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            From <strong>lee@mail.surviveaccounting.com</strong> · Reply-to <strong>lee@surviveaccounting.com</strong>
+          <Field label="Name"><Input value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label="Subject"><Input value={form.subject ?? ""} onChange={(e) => setForm({ ...form, subject: e.target.value })} /></Field>
+          <Field label="Body"><Textarea rows={12} className="font-mono text-xs" value={form.body ?? ""} onChange={(e) => setForm({ ...form, body: e.target.value })} /></Field>
+          <div className="flex items-center gap-2">
+            <Switch checked={!!form.is_locked} onCheckedChange={(v) => setForm({ ...form, is_locked: v })} id="lock" />
+            <Label htmlFor="lock" className="text-xs">Locked (VAs cannot edit body when sending)</Label>
           </div>
-
-          <Field label={followUp === 0 ? "First send" : `Follow-up #${followUp}`}>
-            <Select value={String(followUp)} onValueChange={(v) => setFollowUp(Number(v) as 0 | 1 | 2)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="0">First send</SelectItem>
-                <SelectItem value="1" disabled={!lead.email_sent_at}>Follow-up #1</SelectItem>
-                <SelectItem value="2" disabled={!lead.follow_up_1_sent_at}>Follow-up #2</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
-
-          <Field label="Subject">
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
-          </Field>
-
-          <Field label="Body (HTML)">
-            <Textarea rows={10} value={body} onChange={(e) => setBody(e.target.value)} className="font-mono text-xs" />
-          </Field>
         </div>
-
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button disabled={send.isPending} onClick={() => send.mutate()}>
-            {send.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-            Send
-          </Button>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending}>Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -27,7 +27,7 @@ const RESTRICTED_PATHS = [
 const LEAD_VA_PATHS = ["/admin/ai-features"];
 
 /** Paths accessible to ANY VA account (any role) — in addition to Lee */
-const ANY_VA_PATHS = ["/beta-spring2026"];
+const ANY_VA_PATHS = ["/beta-spring2026", "/outreach"];
 
 export function useIsLee() {
   const { user } = useAuth();
