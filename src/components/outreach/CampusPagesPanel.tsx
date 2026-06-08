@@ -512,3 +512,209 @@ function EditPageModal({
     </Dialog>
   );
 }
+
+// ============================================================
+// REVIEW COLORS MODAL
+// ============================================================
+function ReviewColorsModal({
+  page,
+  onClose,
+  onSaved,
+}: {
+  page: CampusPage;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [primary, setPrimary] = useState(page.primary_color ?? "");
+  const [secondary, setSecondary] = useState(page.secondary_color ?? "");
+  const [useColors, setUseColors] = useState(page.use_school_colors);
+  const [fallback, setFallback] = useState(page.fallback_to_default_colors);
+  const [saving, setSaving] = useState(false);
+
+  const primaryReport = colorReport(primary);
+  const secondaryReport = colorReport(secondary);
+
+  const schoolPalette = buildSchoolPalette({
+    primary,
+    secondary,
+    useSchoolColors: true,
+    colorReviewStatus: "approved",
+    fallbackToDefaultColors: false,
+  });
+
+  const save = async (patch: Partial<CampusPage>) => {
+    setSaving(true);
+    try {
+      const { error } = await (supabase as any)
+        .from("campus_landing_pages")
+        .update({
+          primary_color: primary.trim() || null,
+          secondary_color: secondary.trim() || null,
+          use_school_colors: useColors,
+          fallback_to_default_colors: fallback,
+          ...patch,
+        })
+        .eq("id", page.id);
+      if (error) throw error;
+      toast.success("Saved");
+      onSaved();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to save");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Review Colors — {page.school_name}</DialogTitle>
+          <DialogDescription>
+            School colors are accents only. Defaults are used when contrast fails or fallback is on.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="text-xs text-muted-foreground">
+            Course Codes:{" "}
+            <span className="font-mono">{page.course_codes?.join(", ") || "—"}</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Primary Color</Label>
+              <Input value={primary} onChange={(e) => setPrimary(e.target.value)} placeholder="#CE1126" />
+              {primary && primaryReport.valid && (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Contrast vs white {primaryReport.contrastVsWhite.toFixed(2)} · vs navy{" "}
+                  {primaryReport.contrastVsNavy.toFixed(2)}
+                  {primaryReport.tooDark && " · too dark"}
+                  {primaryReport.tooLight && " · too light"}
+                </p>
+              )}
+              {primary && !primaryReport.valid && (
+                <p className="text-[11px] text-rose-600 mt-1">Invalid hex</p>
+              )}
+            </div>
+            <div>
+              <Label>Secondary Color</Label>
+              <Input value={secondary} onChange={(e) => setSecondary(e.target.value)} placeholder="#14213D" />
+              {secondary && secondaryReport.valid && (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Contrast vs white {secondaryReport.contrastVsWhite.toFixed(2)} · vs navy{" "}
+                  {secondaryReport.contrastVsNavy.toFixed(2)}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <PreviewCard label="With School Colors" palette={schoolPalette} codes={page.course_codes} />
+            <PreviewCard label="With Default Colors" palette={DEFAULT_PALETTE} codes={page.course_codes} />
+          </div>
+
+          <div className="flex items-center justify-between rounded-md border p-3">
+            <div>
+              <div className="text-sm font-medium">Use School Colors</div>
+              <div className="text-xs text-muted-foreground">
+                Apply approved school colors as accents on the public page.
+              </div>
+            </div>
+            <Switch checked={useColors} onCheckedChange={setUseColors} />
+          </div>
+
+          <div className="flex items-center justify-between rounded-md border p-3">
+            <div>
+              <div className="text-sm font-medium">Use Default Colors (fallback)</div>
+              <div className="text-xs text-muted-foreground">
+                Forces Survive Accounting defaults regardless of the toggle above.
+              </div>
+            </div>
+            <Switch checked={fallback} onCheckedChange={setFallback} />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => window.open(`/school/${page.slug}?colors=force`, "_blank")}
+            >
+              Preview with School Colors
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => window.open(`/school/${page.slug}?colors=default`, "_blank")}
+            >
+              Preview with Default Colors
+            </Button>
+          </div>
+        </div>
+
+        <DialogFooter className="flex-wrap gap-2">
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => save({ color_review_status: "rejected", use_school_colors: false, fallback_to_default_colors: true })}
+            disabled={saving}
+          >
+            <X className="h-4 w-4 mr-1.5" />
+            Use Default Colors
+          </Button>
+          <Button
+            onClick={() => save({ color_review_status: "approved", use_school_colors: true, fallback_to_default_colors: false })}
+            disabled={saving}
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Check className="h-4 w-4 mr-1.5" />}
+            Approve Colors
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PreviewCard({
+  label,
+  palette,
+  codes,
+}: {
+  label: string;
+  palette: SchoolPalette;
+  codes: string[];
+}) {
+  const sample = codes.slice(0, 3);
+  return (
+    <div className="rounded-md border overflow-hidden bg-white">
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground px-2 py-1 bg-muted/40">
+        {label}
+      </div>
+      <div style={{ background: "#14213D", color: "#fff", padding: "8px 10px", fontSize: 10, fontWeight: 700, letterSpacing: "0.12em" }}>
+        <span style={{ display: "inline-block", width: 6, height: 6, borderRadius: 999, background: palette.eyebrowBadge, marginRight: 6, verticalAlign: "middle" }} />
+        ACCOUNTING HELP
+      </div>
+      <div className="p-3 flex flex-wrap gap-1.5">
+        {sample.map((c) => (
+          <span
+            key={c}
+            style={{
+              padding: "3px 8px",
+              borderRadius: 999,
+              border: `1.5px solid ${palette.pillBorder}`,
+              background: palette.pillBackground,
+              color: palette.pillText,
+              fontSize: 11,
+              fontWeight: 600,
+            }}
+          >
+            {c}
+          </span>
+        ))}
+      </div>
+      <div style={{ height: 2, background: palette.accentDivider, opacity: 0.7, margin: "0 12px 12px", borderRadius: 2 }} />
+    </div>
+  );
+}
