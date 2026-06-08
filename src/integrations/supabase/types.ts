@@ -1913,6 +1913,9 @@ export type Database = {
           adoption_tracks: Json
           ai_enrichment_raw_json: Json | null
           ai_enrichment_status: string | null
+          approval_status: string
+          approved_at: string | null
+          approved_by: string | null
           auto_name: string | null
           best_contact_type: string | null
           business_school_name: string | null
@@ -1922,11 +1925,14 @@ export type Database = {
           color_primary: string | null
           color_secondary: string | null
           color_tertiary: string | null
+          colors_reviewed: boolean
           confidence_score: number | null
           country: string | null
           country_code: string | null
           course_aliases_json: Json | null
+          course_code_notes: string | null
           course_codes_json: Json | null
+          course_codes_reviewed: boolean
           created_at: string
           domains: string[]
           email_domain: string | null
@@ -1943,6 +1949,7 @@ export type Database = {
           landing_page_approved_at: string | null
           landing_page_approved_by: string | null
           landing_page_notes: string | null
+          landing_page_reviewed: boolean
           landing_page_status: string | null
           last_outreach_at: string | null
           market_priority: string
@@ -1956,7 +1963,9 @@ export type Database = {
           preview_slug: string | null
           priority_score: number
           priority_tier: string
+          ready_for_outreach: boolean
           region: string | null
+          review_notes: string | null
           rmp_last_checked_at: string | null
           rmp_match_confidence: number
           rmp_match_notes: string | null
@@ -1975,9 +1984,12 @@ export type Database = {
           stripe_coupon_id: string | null
           subreddit: string | null
           subreddit_confidence: number | null
+          textbook_notes: string | null
+          textbook_status: string
           textbook_track: string | null
           timezone: string
           updated_at: string
+          use_school_colors: boolean | null
           warm_connection_notes: string | null
           website_url: string | null
         }
@@ -1994,6 +2006,9 @@ export type Database = {
           adoption_tracks?: Json
           ai_enrichment_raw_json?: Json | null
           ai_enrichment_status?: string | null
+          approval_status?: string
+          approved_at?: string | null
+          approved_by?: string | null
           auto_name?: string | null
           best_contact_type?: string | null
           business_school_name?: string | null
@@ -2003,11 +2018,14 @@ export type Database = {
           color_primary?: string | null
           color_secondary?: string | null
           color_tertiary?: string | null
+          colors_reviewed?: boolean
           confidence_score?: number | null
           country?: string | null
           country_code?: string | null
           course_aliases_json?: Json | null
+          course_code_notes?: string | null
           course_codes_json?: Json | null
+          course_codes_reviewed?: boolean
           created_at?: string
           domains?: string[]
           email_domain?: string | null
@@ -2024,6 +2042,7 @@ export type Database = {
           landing_page_approved_at?: string | null
           landing_page_approved_by?: string | null
           landing_page_notes?: string | null
+          landing_page_reviewed?: boolean
           landing_page_status?: string | null
           last_outreach_at?: string | null
           market_priority?: string
@@ -2037,7 +2056,9 @@ export type Database = {
           preview_slug?: string | null
           priority_score?: number
           priority_tier?: string
+          ready_for_outreach?: boolean
           region?: string | null
+          review_notes?: string | null
           rmp_last_checked_at?: string | null
           rmp_match_confidence?: number
           rmp_match_notes?: string | null
@@ -2056,9 +2077,12 @@ export type Database = {
           stripe_coupon_id?: string | null
           subreddit?: string | null
           subreddit_confidence?: number | null
+          textbook_notes?: string | null
+          textbook_status?: string
           textbook_track?: string | null
           timezone?: string
           updated_at?: string
+          use_school_colors?: boolean | null
           warm_connection_notes?: string | null
           website_url?: string | null
         }
@@ -2075,6 +2099,9 @@ export type Database = {
           adoption_tracks?: Json
           ai_enrichment_raw_json?: Json | null
           ai_enrichment_status?: string | null
+          approval_status?: string
+          approved_at?: string | null
+          approved_by?: string | null
           auto_name?: string | null
           best_contact_type?: string | null
           business_school_name?: string | null
@@ -2084,11 +2111,14 @@ export type Database = {
           color_primary?: string | null
           color_secondary?: string | null
           color_tertiary?: string | null
+          colors_reviewed?: boolean
           confidence_score?: number | null
           country?: string | null
           country_code?: string | null
           course_aliases_json?: Json | null
+          course_code_notes?: string | null
           course_codes_json?: Json | null
+          course_codes_reviewed?: boolean
           created_at?: string
           domains?: string[]
           email_domain?: string | null
@@ -2105,6 +2135,7 @@ export type Database = {
           landing_page_approved_at?: string | null
           landing_page_approved_by?: string | null
           landing_page_notes?: string | null
+          landing_page_reviewed?: boolean
           landing_page_status?: string | null
           last_outreach_at?: string | null
           market_priority?: string
@@ -2118,7 +2149,9 @@ export type Database = {
           preview_slug?: string | null
           priority_score?: number
           priority_tier?: string
+          ready_for_outreach?: boolean
           region?: string | null
+          review_notes?: string | null
           rmp_last_checked_at?: string | null
           rmp_match_confidence?: number
           rmp_match_notes?: string | null
@@ -2137,9 +2170,12 @@ export type Database = {
           stripe_coupon_id?: string | null
           subreddit?: string | null
           subreddit_confidence?: number | null
+          textbook_notes?: string | null
+          textbook_status?: string
           textbook_track?: string | null
           timezone?: string
           updated_at?: string
+          use_school_colors?: boolean | null
           warm_connection_notes?: string | null
           website_url?: string | null
         }
