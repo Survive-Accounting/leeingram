@@ -1475,8 +1475,10 @@ export type Database = {
       campus_landing_pages: {
         Row: {
           booking_link: string | null
+          color_review_status: string
           course_codes: string[]
           created_at: string
+          fallback_to_default_colors: boolean
           id: string
           mascot: string | null
           notes: string | null
@@ -1486,11 +1488,14 @@ export type Database = {
           slug: string
           status: string
           updated_at: string
+          use_school_colors: boolean
         }
         Insert: {
           booking_link?: string | null
+          color_review_status?: string
           course_codes?: string[]
           created_at?: string
+          fallback_to_default_colors?: boolean
           id?: string
           mascot?: string | null
           notes?: string | null
@@ -1500,11 +1505,14 @@ export type Database = {
           slug: string
           status?: string
           updated_at?: string
+          use_school_colors?: boolean
         }
         Update: {
           booking_link?: string | null
+          color_review_status?: string
           course_codes?: string[]
           created_at?: string
+          fallback_to_default_colors?: boolean
           id?: string
           mascot?: string | null
           notes?: string | null
@@ -1514,6 +1522,7 @@ export type Database = {
           slug?: string
           status?: string
           updated_at?: string
+          use_school_colors?: boolean
         }
         Relationships: []
       }
