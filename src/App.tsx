@@ -22,6 +22,7 @@ const Landing = lazy(() => import("./pages/Landing"));
 const AboutSolutions = lazy(() => import("./pages/AboutSolutions"));
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const StagingLandingPage = lazy(() => import("./pages/StagingLandingPage"));
+const CampusTemplatePage = lazy(() => import("./pages/CampusTemplatePage"));
 const GetAccess = lazy(() => import("./pages/GetAccess"));
 const GetOrgAccess = lazy(() => import("./pages/GetOrgAccess"));
 const OrgDashboard = lazy(() => import("./pages/OrgDashboard"));
