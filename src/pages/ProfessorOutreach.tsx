@@ -851,7 +851,7 @@ function SchoolsPanel() {
   const approve = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await (supabase as any)
-        .from("outreach_schools")
+        .from("campuses")
         .update({ landing_page_status: "approved" })
         .eq("id", id);
       if (error) throw error;
@@ -859,6 +859,7 @@ function SchoolsPanel() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-schools"] }); toast.success("Approved"); },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
+
 
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
