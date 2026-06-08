@@ -226,74 +226,28 @@ const DAILY_TARGET = 30;
 // ============================================================
 // DASHBOARD
 // ============================================================
-function DashboardPanel({
-  setTab,
-  filter,
-  setFilter,
-}: {
-  setTab: (v: string) => void;
-  filter: string;
-  setFilter: (v: string) => void;
-}) {
+function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
   const { user } = useAuth();
   const senderEmail = user?.email?.toLowerCase() ?? null;
-  const { data: leads = [], isLoading, refetch, isRefetching } = useLeads();
+  const { data: leads = [] } = useLeads();
   const { data: schools = [] } = useSchools();
   const { data: todaySent = 0 } = useTodaySends(senderEmail);
-  const [schoolFilter, setSchoolFilter] = useState<string>("all");
-  const [search, setSearch] = useState("");
-  const [sending, setSending] = useState<Lead | null>(null);
-  const [editing, setEditing] = useState<Lead | null>(null);
-  const [noting, setNoting] = useState<Lead | null>(null);
-  const [showMetrics, setShowMetrics] = useState(false);
 
   const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
 
-  const stats = useMemo(() => {
-    const total = leads.length;
-    const notSent = leads.filter((l) => l.status === "not_sent").length;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const sentToday = leads.filter((l) => l.sent_at && new Date(l.sent_at) >= today).length;
-    const delivered = leads.filter((l) => l.delivered_at).length;
-    const opens = leads.reduce((s, l) => s + (l.opens_count || 0), 0);
-    const clicks = leads.reduce((s, l) => s + (l.clicks_count || 0), 0);
-    const replies = leads.filter((l) => l.status === "replied").length;
-    const waitlist = schools.reduce((s, x) => s + (x.waitlist_count || 0), 0);
-    return { total, notSent, sentToday, delivered, opens, clicks, replies, waitlist };
-  }, [leads, schools]);
+  const readyCount = useMemo(() => leads.filter((l) => {
+    if (l.status !== "not_sent" || !l.email) return false;
+    const s = l.school_id ? schoolMap.get(l.school_id) : null;
+    if (!s) return false;
+    return s.landing_page_status === "approved" || (l as any).skip_landing_page === true;
+  }).length, [leads, schoolMap]);
 
-  // Today's Work — Mon–Thu work days, Fri review day
-  const dow = new Date().getDay(); // 0 Sun … 6 Sat
+  const dow = new Date().getDay();
   const isFriday = dow === 5;
   const isWeekend = dow === 0 || dow === 6;
-  const sentTodayCount = todaySent;
-  const remaining = Math.max(0, DAILY_TARGET - sentTodayCount);
-  const targetReached = sentTodayCount >= DAILY_TARGET;
-  const progressPct = Math.min(100, (sentTodayCount / DAILY_TARGET) * 100);
-
-  const filtered = useMemo(() => {
-    return leads.filter((l) => {
-      if (filter === "not_sent" && l.status !== "not_sent") return false;
-      if (filter === "sent" && l.status !== "sent") return false;
-      if (filter === "replied" && l.status !== "replied") return false;
-      if (filter === "needs_review") {
-        const s = l.school_id ? schoolMap.get(l.school_id) : null;
-        if (s?.landing_page_status !== "needs_review") return false;
-      }
-      if (filter === "ready_to_send") {
-        const s = l.school_id ? schoolMap.get(l.school_id) : null;
-        if (l.status !== "not_sent" || s?.landing_page_status !== "approved") return false;
-      }
-      if (schoolFilter !== "all" && l.school_id !== schoolFilter) return false;
-      if (search) {
-        const q = search.toLowerCase();
-        const hay = [l.email, l.first_name, l.last_name, l.affiliation, l.department, schoolMap.get(l.school_id ?? "")?.school_name]
-          .filter(Boolean).join(" ").toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [leads, filter, schoolFilter, search, schoolMap]);
+  const remaining = Math.max(0, DAILY_TARGET - todaySent);
+  const targetReached = todaySent >= DAILY_TARGET;
+  const progressPct = Math.min(100, (todaySent / DAILY_TARGET) * 100);
 
   return (
     <div className="space-y-6">
@@ -326,7 +280,7 @@ function DashboardPanel({
           <div className="text-right shrink-0">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Sent today</div>
             <div className="text-3xl font-bold tabular-nums">
-              {sentTodayCount}<span className="text-lg text-muted-foreground"> / {DAILY_TARGET}</span>
+              {todaySent}<span className="text-lg text-muted-foreground"> / {DAILY_TARGET}</span>
             </div>
             <div className="text-xs text-muted-foreground">{remaining} remaining</div>
           </div>
@@ -339,11 +293,8 @@ function DashboardPanel({
         <QuickAction
           icon={Inbox}
           title="Review Ready Leads"
-          subtitle={`${leads.filter(l => {
-            const s = l.school_id ? schoolMap.get(l.school_id) : null;
-            return l.status === "not_sent" && s?.landing_page_status === "approved";
-          }).length} ready to send`}
-          onClick={() => { setFilter("ready_to_send"); setTimeout(() => { document.getElementById("outreach-leads-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); }}
+          subtitle={`${readyCount} ready to send`}
+          onClick={() => setTab("ready")}
         />
         <QuickAction
           icon={LayoutGrid}
@@ -358,28 +309,190 @@ function DashboardPanel({
           onClick={() => setTab("metrics")}
         />
       </div>
+    </div>
+  );
+}
 
-      {/* Optional metrics, hidden by default */}
-      {showMetrics && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-          <StatCard label="Total Leads" value={stats.total} />
-          <StatCard label="Not Sent" value={stats.notSent} />
-          <StatCard label="Sent Today" value={stats.sentToday} />
-          <StatCard label="Delivered" value={stats.delivered} />
-          <StatCard label="Opens" value={stats.opens} />
-          <StatCard label="Clicks" value={stats.clicks} />
-          <StatCard label="Replies" value={stats.replies} />
-          <StatCard label="Waitlist Signups" value={stats.waitlist} />
+// ============================================================
+// READY TO SEND
+// ============================================================
+function ReadyToSendPanel() {
+  const { user } = useAuth();
+  const senderEmail = user?.email?.toLowerCase() ?? null;
+  const { data: leads = [], isLoading } = useLeads();
+  const { data: schools = [] } = useSchools();
+  const { data: templates = [] } = useTemplates();
+  const { data: todaySent = 0 } = useTodaySends(senderEmail);
+  const [sending, setSending] = useState<Lead | null>(null);
+  const [previewing, setPreviewing] = useState<Lead | null>(null);
+  const [noting, setNoting] = useState<Lead | null>(null);
+
+  const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
+  const hasActiveTemplate = templates.some((t) => t.is_active);
+
+  const ready = useMemo(() => {
+    if (!hasActiveTemplate) return [];
+    return leads.filter((l) => {
+      if (l.status !== "not_sent") return false;
+      if (!l.email) return false;
+      const s = l.school_id ? schoolMap.get(l.school_id) : null;
+      if (!s) return false;
+      const lpOk = s.landing_page_status === "approved" || (l as any).skip_landing_page === true;
+      return lpOk;
+    });
+  }, [leads, schoolMap, hasActiveTemplate]);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Ready to Send</h2>
+          <p className="text-xs text-muted-foreground">
+            Professors with an approved (or intentionally skipped) landing page and an active template.
+          </p>
         </div>
+        <div className="ml-auto text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">{ready.length}</span> ready · sent today {todaySent}/{DAILY_TARGET}
+        </div>
+      </div>
+
+      {!hasActiveTemplate && (
+        <Card className="border-amber-500/40 bg-amber-500/5 p-3 text-sm text-amber-700">
+          No active email template. Activate one in the Templates tab before sending.
+        </Card>
       )}
 
-      {/* Table */}
-      <Card id="outreach-leads-table" className="overflow-hidden">
+      <Card className="overflow-hidden">
+        {isLoading ? (
+          <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+          </div>
+        ) : ready.length === 0 ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            Nothing ready right now. Approve a landing page or skip it on a lead to queue more.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                <tr className="text-left">
+                  <th className="px-3 py-2.5">Professor</th>
+                  <th className="px-3 py-2.5">Email</th>
+                  <th className="px-3 py-2.5">School</th>
+                  <th className="px-3 py-2.5">Title / Affiliation</th>
+                  <th className="px-3 py-2.5">Landing Page</th>
+                  <th className="px-3 py-2.5">Last Note</th>
+                  <th className="px-3 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {ready.map((l) => {
+                  const s = l.school_id ? schoolMap.get(l.school_id) : null;
+                  const skipped = (l as any).skip_landing_page === true;
+                  return (
+                    <tr key={l.id} className="hover:bg-muted/30">
+                      <td className="px-3 py-2.5 font-medium">
+                        {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-xs">{l.email}</td>
+                      <td className="px-3 py-2.5">{s?.school_name ?? "—"}</td>
+                      <td className="px-3 py-2.5 text-muted-foreground">{l.affiliation ?? "—"}</td>
+                      <td className="px-3 py-2.5">
+                        <Badge variant="outline" className={`text-[10px] ${skipped ? "border-border text-muted-foreground" : SCHOOL_STATUS_COLOR.approved}`}>
+                          {skipped ? "Skipped" : "Approved"}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2.5 max-w-[200px] truncate text-xs text-muted-foreground">
+                        {l.notes || "—"}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            onClick={() => setSending(l)}
+                            disabled={todaySent >= DAILY_CAP}
+                            title={todaySent >= DAILY_CAP ? "Daily limit reached." : "Send email"}
+                          >
+                            <Send className="h-3.5 w-3.5" /> Send Email
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => setPreviewing(l)} title="Preview email">
+                            <Mail className="h-3.5 w-3.5" />
+                          </Button>
+                          {s && (
+                            <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
+                              <Button size="sm" variant="ghost" title="View landing page">
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </Button>
+                            </a>
+                          )}
+                          <Button size="sm" variant="ghost" onClick={() => setNoting(l)} title="Add note">
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <SendEmailDialog lead={sending} onClose={() => setSending(null)} />
+      <SendEmailDialog lead={previewing} onClose={() => setPreviewing(null)} previewOnly />
+      <NoteDialog lead={noting} onClose={() => setNoting(null)} />
+    </div>
+  );
+}
+
+// ============================================================
+// ALL LEADS (full database with filters)
+// ============================================================
+function AllLeadsPanel() {
+  const { user } = useAuth();
+  const senderEmail = user?.email?.toLowerCase() ?? null;
+  const { data: leads = [], isLoading, refetch, isRefetching } = useLeads();
+  const { data: schools = [] } = useSchools();
+  const { data: todaySent = 0 } = useTodaySends(senderEmail);
+  const [filter, setFilter] = useState<string>("all");
+  const [schoolFilter, setSchoolFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [sending, setSending] = useState<Lead | null>(null);
+  const [noting, setNoting] = useState<Lead | null>(null);
+
+  const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
+
+  const filtered = useMemo(() => {
+    return leads.filter((l) => {
+      if (filter === "not_sent" && l.status !== "not_sent") return false;
+      if (filter === "sent" && l.status !== "sent") return false;
+      if (filter === "replied" && l.status !== "replied") return false;
+      if (filter === "needs_review") {
+        const s = l.school_id ? schoolMap.get(l.school_id) : null;
+        if (s?.landing_page_status !== "needs_review") return false;
+      }
+      if (filter === "ready_to_send") {
+        const s = l.school_id ? schoolMap.get(l.school_id) : null;
+        const lpOk = s?.landing_page_status === "approved" || (l as any).skip_landing_page === true;
+        if (l.status !== "not_sent" || !lpOk) return false;
+      }
+      if (schoolFilter !== "all" && l.school_id !== schoolFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        const hay = [l.email, l.first_name, l.last_name, l.affiliation, l.department, schoolMap.get(l.school_id ?? "")?.school_name]
+          .filter(Boolean).join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [leads, filter, schoolFilter, search, schoolMap]);
+
+  return (
+    <div className="space-y-3">
+      <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-          <Input
-            placeholder="Search…" className="h-9 max-w-xs"
-            value={search} onChange={(e) => setSearch(e.target.value)}
-          />
+          <Input placeholder="Search…" className="h-9 max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
           <Select value={filter} onValueChange={setFilter}>
             <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -427,7 +540,6 @@ function DashboardPanel({
                   <Th className="text-right">Opens</Th>
                   <Th className="text-right">Clicks</Th>
                   <Th className="text-right">Repl</Th>
-                  <Th className="text-right">WL</Th>
                   <Th>Notes</Th>
                   <Th className="text-right">Actions</Th>
                 </tr>
@@ -440,9 +552,7 @@ function DashboardPanel({
                       <td className="px-2.5 py-1.5">
                         <div className="font-medium">{s?.school_name ?? "—"}</div>
                       </td>
-                      <td className="px-2.5 py-1.5">
-                        {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
-                      </td>
+                      <td className="px-2.5 py-1.5">{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</td>
                       <td className="px-2.5 py-1.5 font-mono text-[11px]">{l.email}</td>
                       <td className="px-2.5 py-1.5">{l.affiliation ?? "—"}</td>
                       <td className="px-2.5 py-1.5">
@@ -462,10 +572,7 @@ function DashboardPanel({
                       <td className="px-2.5 py-1.5 text-right tabular-nums">{l.opens_count}</td>
                       <td className="px-2.5 py-1.5 text-right tabular-nums">{l.clicks_count}</td>
                       <td className="px-2.5 py-1.5 text-right">{l.replied_at ? <Check className="ml-auto h-3 w-3 text-emerald-600" /> : "—"}</td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">—</td>
-                      <td className="px-2.5 py-1.5 max-w-[140px] truncate text-muted-foreground">
-                        {l.notes || "—"}
-                      </td>
+                      <td className="px-2.5 py-1.5 max-w-[140px] truncate text-muted-foreground">{l.notes || "—"}</td>
                       <td className="px-2.5 py-1.5">
                         <div className="flex justify-end gap-1">
                           {s && (
