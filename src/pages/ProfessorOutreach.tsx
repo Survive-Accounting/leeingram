@@ -218,18 +218,26 @@ const DAILY_TARGET = 30;
 // ============================================================
 // DASHBOARD
 // ============================================================
-function DashboardPanel() {
+function DashboardPanel({
+  setTab,
+  filter,
+  setFilter,
+}: {
+  setTab: (v: string) => void;
+  filter: string;
+  setFilter: (v: string) => void;
+}) {
   const { user } = useAuth();
   const senderEmail = user?.email?.toLowerCase() ?? null;
   const { data: leads = [], isLoading, refetch, isRefetching } = useLeads();
   const { data: schools = [] } = useSchools();
   const { data: todaySent = 0 } = useTodaySends(senderEmail);
-  const [filter, setFilter] = useState<string>("all");
   const [schoolFilter, setSchoolFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [sending, setSending] = useState<Lead | null>(null);
   const [editing, setEditing] = useState<Lead | null>(null);
   const [noting, setNoting] = useState<Lead | null>(null);
+  const [showMetrics, setShowMetrics] = useState(false);
 
   const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
 
@@ -245,6 +253,15 @@ function DashboardPanel() {
     const waitlist = schools.reduce((s, x) => s + (x.waitlist_count || 0), 0);
     return { total, notSent, sentToday, delivered, opens, clicks, replies, waitlist };
   }, [leads, schools]);
+
+  // Today's Work — Mon–Thu work days, Fri review day
+  const dow = new Date().getDay(); // 0 Sun … 6 Sat
+  const isFriday = dow === 5;
+  const isWeekend = dow === 0 || dow === 6;
+  const sentTodayCount = todaySent;
+  const remaining = Math.max(0, DAILY_TARGET - sentTodayCount);
+  const targetReached = sentTodayCount >= DAILY_TARGET;
+  const progressPct = Math.min(100, (sentTodayCount / DAILY_TARGET) * 100);
 
   const filtered = useMemo(() => {
     return leads.filter((l) => {
@@ -271,22 +288,85 @@ function DashboardPanel() {
   }, [leads, filter, schoolFilter, search, schoolMap]);
 
   return (
-    <div className="space-y-4">
-      {/* Metrics */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        <StatCard label="Total Leads" value={stats.total} />
-        <StatCard label="Not Sent" value={stats.notSent} />
-        <StatCard label="Sent Today" value={stats.sentToday} />
-        <StatCard label="Daily Limit" value={`${todaySent} / ${DAILY_CAP}`} highlight={todaySent >= DAILY_CAP} />
-        <StatCard label="Delivered" value={stats.delivered} />
-        <StatCard label="Opens" value={stats.opens} />
-        <StatCard label="Clicks" value={stats.clicks} />
-        <StatCard label="Replies" value={stats.replies} />
-        <StatCard label="Waitlist Signups" value={stats.waitlist} />
+    <div className="space-y-6">
+      {/* Today's Work */}
+      <Card className="p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              Today's Work
+            </div>
+            <h2 className="mt-1 text-xl font-bold tracking-tight">
+              {isFriday || isWeekend ? (
+                <span className="flex items-center gap-2"><Coffee className="h-5 w-5 text-primary" /> Review Day</span>
+              ) : targetReached ? (
+                "Daily target reached. Great work."
+              ) : (
+                "Send 30 professor emails today."
+              )}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {isFriday
+                ? "Friday is for reviewing replies, metrics, and landing pages. No sending required."
+                : isWeekend
+                ? "Weekends off. Outreach runs Monday–Thursday."
+                : targetReached
+                ? "Take a breather, or get a jump on tomorrow."
+                : "Work schedule: Monday–Thursday. Friday is review day."}
+            </p>
+          </div>
+          <div className="text-right shrink-0">
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Sent today</div>
+            <div className="text-3xl font-bold tabular-nums">
+              {sentTodayCount}<span className="text-lg text-muted-foreground"> / {DAILY_TARGET}</span>
+            </div>
+            <div className="text-xs text-muted-foreground">{remaining} remaining</div>
+          </div>
+        </div>
+        <Progress value={progressPct} className="mt-4 h-2" />
+      </Card>
+
+      {/* Quick Actions */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <QuickAction
+          icon={Inbox}
+          title="Review Ready Leads"
+          subtitle={`${leads.filter(l => {
+            const s = l.school_id ? schoolMap.get(l.school_id) : null;
+            return l.status === "not_sent" && s?.landing_page_status === "approved";
+          }).length} ready to send`}
+          onClick={() => { setFilter("ready_to_send"); setTimeout(() => { document.getElementById("outreach-leads-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); }}
+        />
+        <QuickAction
+          icon={LayoutGrid}
+          title="Review Campus Pages"
+          subtitle={`${schools.filter(s => s.landing_page_status === "needs_review").length} need review`}
+          onClick={() => setTab("campus-pages")}
+        />
+        <QuickAction
+          icon={BarChart3}
+          title="View Campaign Metrics"
+          subtitle={showMetrics ? "Hide details" : "Opens, clicks, replies"}
+          onClick={() => setShowMetrics(v => !v)}
+        />
       </div>
 
+      {/* Optional metrics, hidden by default */}
+      {showMetrics && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+          <StatCard label="Total Leads" value={stats.total} />
+          <StatCard label="Not Sent" value={stats.notSent} />
+          <StatCard label="Sent Today" value={stats.sentToday} />
+          <StatCard label="Delivered" value={stats.delivered} />
+          <StatCard label="Opens" value={stats.opens} />
+          <StatCard label="Clicks" value={stats.clicks} />
+          <StatCard label="Replies" value={stats.replies} />
+          <StatCard label="Waitlist Signups" value={stats.waitlist} />
+        </div>
+      )}
+
       {/* Table */}
-      <Card className="overflow-hidden">
+      <Card id="outreach-leads-table" className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
           <Input
             placeholder="Search…" className="h-9 max-w-xs"
