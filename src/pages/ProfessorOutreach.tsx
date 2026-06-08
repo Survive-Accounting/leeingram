@@ -128,13 +128,7 @@ function useSchools() {
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
       return (data ?? []).map((c: any): School => {
-        const raw = c.course_codes_json;
-        let codes: string[] = [];
-        if (Array.isArray(raw)) {
-          codes = raw.map((x: any) => (typeof x === "string" ? x : x?.code ?? x?.course_code ?? "")).filter(Boolean);
-        } else if (raw && typeof raw === "object") {
-          codes = Object.keys(raw);
-        }
+        const codes = extractCourseCodes(c.course_codes_json);
         const colors = [c.color_primary, c.color_secondary, c.color_tertiary].filter(Boolean) as string[];
         const status = allowed.includes(c.landing_page_status) ? (c.landing_page_status as SchoolStatus) : "needs_review";
         return {
