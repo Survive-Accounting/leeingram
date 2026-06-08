@@ -207,6 +207,8 @@ const AppRoutes = () => {
         {/* PRIMARY LANDING PAGE — edit src/pages/StagingLandingPage.tsx */}
         <Route path="/" element={<StagingLandingPage />} />
         <Route path="/staging" element={<StagingLandingPage />} />
+        <Route path="/template" element={<CampusTemplatePage />} />
+        <Route path="/school/:slug" element={<CampusTemplatePage />} />
         <Route path="/old-home" element={<LandingPage />} />
         <Route path="/get-access" element={<GetAccess />} />
         <Route path="/get-org-access" element={<GetOrgAccess />} />
