@@ -177,8 +177,10 @@ export default function ProfessorOutreachPage() {
         </header>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
+          <TabsList className="flex flex-wrap h-auto">
             <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+            <TabsTrigger value="ready">Ready to Send</TabsTrigger>
+            <TabsTrigger value="all-leads">All Leads</TabsTrigger>
             <TabsTrigger value="metrics">Metrics</TabsTrigger>
             <TabsTrigger value="schools">Schools</TabsTrigger>
             <TabsTrigger value="campus-pages">Campus Pages</TabsTrigger>
@@ -187,11 +189,13 @@ export default function ProfessorOutreachPage() {
           </TabsList>
 
           <TabsContent value="dashboard" className="mt-4">
-            <DashboardPanel
-              setTab={setTab}
-              filter={dashboardFilter}
-              setFilter={setDashboardFilter}
-            />
+            <DashboardPanel setTab={setTab} />
+          </TabsContent>
+          <TabsContent value="ready" className="mt-4">
+            <ReadyToSendPanel />
+          </TabsContent>
+          <TabsContent value="all-leads" className="mt-4">
+            <AllLeadsPanel />
           </TabsContent>
           <TabsContent value="metrics" className="mt-4">
             <MetricsPanel />
