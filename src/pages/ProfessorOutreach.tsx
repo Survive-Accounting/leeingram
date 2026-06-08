@@ -160,6 +160,8 @@ function useTodaySends(senderEmail: string | null) {
 // ============================================================
 export default function ProfessorOutreachPage() {
   const { isLee, canImportLeads, canEditTemplates } = useOutreachRole();
+  const [tab, setTab] = useState("dashboard");
+  const [dashboardFilter, setDashboardFilter] = useState<string>("all");
 
   return (
     <AccessRestrictedGuard>
@@ -169,11 +171,11 @@ export default function ProfessorOutreachPage() {
           <p className="text-sm text-muted-foreground">
             {isLee
               ? "Manage leads, schools, templates, and outreach campaigns."
-              : "Review schools, send outreach (50/day), and update lead status."}
+              : "Review schools, send outreach, and update lead status."}
           </p>
         </header>
 
-        <Tabs defaultValue="dashboard">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
             <TabsTrigger value="schools">Schools</TabsTrigger>
@@ -183,7 +185,11 @@ export default function ProfessorOutreachPage() {
           </TabsList>
 
           <TabsContent value="dashboard" className="mt-4">
-            <DashboardPanel />
+            <DashboardPanel
+              setTab={setTab}
+              filter={dashboardFilter}
+              setFilter={setDashboardFilter}
+            />
           </TabsContent>
           <TabsContent value="schools" className="mt-4">
             <SchoolsPanel />
@@ -206,6 +212,8 @@ export default function ProfessorOutreachPage() {
     </AccessRestrictedGuard>
   );
 }
+
+const DAILY_TARGET = 30;
 
 // ============================================================
 // DASHBOARD
