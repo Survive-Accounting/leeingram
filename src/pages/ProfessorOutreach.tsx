@@ -913,7 +913,6 @@ function SchoolsPanel() {
               <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                 <tr className="text-left">
                   <th className="px-3 py-2">School</th>
-                  <th className="px-3 py-2">Slug</th>
                   <th className="px-3 py-2">Course Codes</th>
                   <th className="px-3 py-2">Landing Page</th>
                   <th className="px-3 py-2 text-right">Emails Sent</th>
