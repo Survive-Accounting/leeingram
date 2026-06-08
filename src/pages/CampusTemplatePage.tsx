@@ -357,7 +357,6 @@ export function CampusTemplateView({ page }: { page: CampusPageRow }) {
     >
       <div ref={rootRef} data-campus-slug={page.slug} className="relative">
         {isLee && page.status !== "approved" && <AdminPreviewBar slug={page.slug} />}
-        <SchoolEyebrowBar schoolName={page.school_name} palette={palette} />
         {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
         <StagingLandingPage />
         
