@@ -37,6 +37,9 @@ interface CampusPage {
   booking_link: string | null;
   notes: string | null;
   status: PageStatus;
+  use_school_colors: boolean;
+  color_review_status: "pending" | "approved" | "rejected";
+  fallback_to_default_colors: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -48,6 +51,17 @@ const STATUS_COLOR: Record<PageStatus, string> = {
 const STATUS_LABEL: Record<PageStatus, string> = {
   needs_review: "Needs Review",
   approved: "Approved",
+};
+
+const COLOR_STATUS_COLOR: Record<CampusPage["color_review_status"], string> = {
+  pending: "bg-muted text-muted-foreground border-muted-foreground/30",
+  approved: "bg-emerald-500/15 text-emerald-700 border-emerald-500/30",
+  rejected: "bg-rose-500/15 text-rose-700 border-rose-500/30",
+};
+const COLOR_STATUS_LABEL: Record<CampusPage["color_review_status"], string> = {
+  pending: "Colors: Pending",
+  approved: "Colors: Approved",
+  rejected: "Colors: Rejected",
 };
 
 function slugify(s: string): string {
