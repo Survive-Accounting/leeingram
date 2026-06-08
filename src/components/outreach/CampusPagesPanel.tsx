@@ -99,6 +99,7 @@ export default function CampusPagesPanel() {
   const qc = useQueryClient();
   const [generateOpen, setGenerateOpen] = useState(false);
   const [editPage, setEditPage] = useState<CampusPage | null>(null);
+  const [reviewPage, setReviewPage] = useState<CampusPage | null>(null);
 
   const approve = useMutation({
     mutationFn: async (id: string) => {
