@@ -796,49 +796,6 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 // ============================================================
 // SCHOOLS PANEL
 // ============================================================
-interface CampusRow {
-  id: string;
-  name: string;
-  slug: string;
-  course_codes_json: Record<string, { local_course_code?: string }> | null;
-  color_primary: string | null;
-  color_secondary: string | null;
-  color_tertiary: string | null;
-}
-
-function useCampuses() {
-  return useQuery({
-    queryKey: ["outreach-campuses-all"],
-    queryFn: async (): Promise<CampusRow[]> => {
-      const { data, error } = await (supabase as any)
-        .from("campuses")
-        .select("id, name, slug, course_codes_json, color_primary, color_secondary, color_tertiary")
-        .order("name");
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-}
-
-function extractCourseCodes(j: CampusRow["course_codes_json"]): string[] {
-  if (!j || typeof j !== "object") return [];
-  return Object.values(j)
-    .map((v) => v?.local_course_code?.trim())
-    .filter((x): x is string => !!x);
-}
-
-function ColorChip({ hex }: { hex: string | null }) {
-  if (!hex) return null;
-  return (
-    <span className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">
-      <span
-        className="inline-block h-3 w-3 rounded-sm border border-border"
-        style={{ background: hex }}
-      />
-      {hex}
-    </span>
-  );
-}
 
 function SchoolsPanel() {
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
