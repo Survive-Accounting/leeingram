@@ -5,45 +5,37 @@ import leeHeadshot from "@/assets/lee-headshot-original.png";
 import AnimatedArrow from "@/components/landing/AnimatedArrow";
 import { useCampusContact } from "@/components/campus/CampusContactContext";
 
-const NOT_SEEING_VALUE = "__not_seeing__";
-
 export default function ContactForm() {
   const campus = useCampusContact();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [course, setCourse] = useState("");
-  const [otherCourse, setOtherCourse] = useState("");
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [success, setSuccess] = useState(false);
-  const courseRef = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
-  const otherRef = useRef<HTMLInputElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Listen for prefill events fired by the campus "Not seeing my course" flow.
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
-      if (typeof detail.message === "string") setMessage(detail.message);
-      if (detail.notSeeingCourse) {
-        if (campus) {
-          setCourse(NOT_SEEING_VALUE);
-          setTimeout(() => otherRef.current?.focus(), 350);
-        } else {
-          setTimeout(() => (courseRef.current as HTMLInputElement | null)?.focus(), 350);
-        }
-      } else if (detail.focusCourse) {
-        setTimeout(() => (courseRef.current as any)?.focus?.(), 350);
+      if (typeof detail.message === "string") {
+        setMessage(detail.message);
+        setTimeout(() => {
+          const ta = messageRef.current;
+          if (ta) {
+            ta.focus();
+            const len = ta.value.length;
+            ta.setSelectionRange(len, len);
+          }
+        }, 350);
       }
     };
     window.addEventListener("campus-contact-prefill", handler as EventListener);
     return () => window.removeEventListener("campus-contact-prefill", handler as EventListener);
-  }, [campus]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const resolvedCourse =
-      course === NOT_SEEING_VALUE ? otherCourse.trim() : course.trim();
-
     if (!name.trim() || !email.trim() || !message.trim()) {
       toast.error("Please fill in all fields");
       return;
@@ -56,21 +48,17 @@ export default function ContactForm() {
         subject: campus
           ? `Message from ${campus.schoolName} landing page`
           : "Message from landing page",
-        message: resolvedCourse
-          ? `[Course: ${resolvedCourse}]\n\n${message.trim()}`
-          : message.trim(),
+        message: message.trim(),
       };
       const { error } = await (supabase as any)
         .from("contact_messages")
         .insert(trimmedData);
       if (error) throw error;
 
-      // On campus pages, also log as a waitlist / contact request connected to the school.
       if (campus) {
         await (supabase as any).from("outreach_waitlist_signups").insert({
           name: name.trim(),
           email: email.trim(),
-          course: resolvedCourse || null,
           need_help_with: `[${campus.schoolName} • /${campus.slug}] ${message.trim()}`,
         });
       }
@@ -86,8 +74,6 @@ export default function ContactForm() {
       }
       setName("");
       setEmail("");
-      setCourse("");
-      setOtherCourse("");
       setMessage("");
     } catch {
       toast.error("Failed to send — please try again");
@@ -222,55 +208,8 @@ export default function ContactForm() {
                 className="w-full rounded-lg px-3 py-2 text-[13px] text-white placeholder:text-white/30 outline-none"
                 style={inputStyle}
               />
-
-              {campus && campus.courseCodes.length > 0 ? (
-                <>
-                  <select
-                    ref={(el) => (courseRef.current = el)}
-                    value={course}
-                    onChange={(e) => setCourse(e.target.value)}
-                    className="w-full rounded-lg px-3 py-2 text-[13px] text-white outline-none"
-                    style={inputStyle}
-                  >
-                    <option value="" style={{ color: "#111" }}>
-                      Course (select one)
-                    </option>
-                    {campus.courseCodes.map((c) => (
-                      <option key={c} value={c} style={{ color: "#111" }}>
-                        {c}
-                      </option>
-                    ))}
-                    <option value={NOT_SEEING_VALUE} style={{ color: "#111" }}>
-                      Not seeing my course
-                    </option>
-                  </select>
-                  {course === NOT_SEEING_VALUE && (
-                    <input
-                      ref={otherRef}
-                      type="text"
-                      placeholder="Type your course (e.g., ACCT 2010)"
-                      value={otherCourse}
-                      onChange={(e) => setOtherCourse(e.target.value)}
-                      maxLength={60}
-                      className="w-full rounded-lg px-3 py-2 text-[13px] text-white placeholder:text-white/30 outline-none"
-                      style={inputStyle}
-                    />
-                  )}
-                </>
-              ) : (
-                <input
-                  ref={(el) => (courseRef.current = el)}
-                  type="text"
-                  placeholder="Course (optional)"
-                  value={course}
-                  onChange={(e) => setCourse(e.target.value)}
-                  maxLength={60}
-                  className="w-full rounded-lg px-3 py-2 text-[13px] text-white placeholder:text-white/30 outline-none"
-                  style={inputStyle}
-                />
-              )}
-
               <textarea
+                ref={messageRef}
                 placeholder="Your message…"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
