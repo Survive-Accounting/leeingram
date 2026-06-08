@@ -524,6 +524,27 @@ function StatCard({ label, value, highlight }: { label: string; value: any; high
   );
 }
 
+function QuickAction({
+  icon: Icon, title, subtitle, onClick,
+}: {
+  icon: any; title: string; subtitle: string; onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="group flex items-center gap-4 rounded-xl border border-border bg-card p-5 text-left transition-all hover:border-primary/40 hover:shadow-md hover:shadow-primary/10 active:scale-[0.99]"
+    >
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary/15">
+        <Icon className="h-5 w-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold leading-tight">{title}</div>
+        <div className="mt-0.5 text-xs text-muted-foreground">{subtitle}</div>
+      </div>
+    </button>
+  );
+}
+
 function Th({ children, className }: { children: React.ReactNode; className?: string }) {
   return <th className={`px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wide ${className ?? ""}`}>{children}</th>;
 }
