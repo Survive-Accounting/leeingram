@@ -104,7 +104,8 @@ export default function OutreachSchoolLanding() {
     );
   }
 
-  const primary = school.school_colors[0] || "#14213D";
+  const colorsMode = new URLSearchParams(window.location.search).get("colors");
+  const primary = colorsMode === "default" ? "#14213D" : (school.school_colors[0] || "#14213D");
 
   return (
     <div className="min-h-screen bg-background">
