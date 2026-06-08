@@ -20,6 +20,7 @@ const RESTRICTED_PATHS = [
   "/admin/ai-features",
   "/asset-stats",
   "/beta-spring2026",
+  "/outreach",
 ];
 
 /** Paths additionally accessible to lead VAs */

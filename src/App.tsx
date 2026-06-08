@@ -30,6 +30,7 @@ const PostCheckout = lazy(() => import("./pages/PostCheckout"));
 const GreekLandingPage = lazy(() => import("./pages/GreekLandingPage"));
 const SurviveHome = lazy(() => import("./pages/SurviveHome"));
 const ContentFactory = lazy(() => import("./pages/ContentFactory"));
+const ProfessorOutreach = lazy(() => import("./pages/ProfessorOutreach"));
 const ContentRoadmap = lazy(() => import("./pages/ContentRoadmap"));
 const ChapterPage = lazy(() => import("./pages/ChapterPage"));
 const ChapterWorkspace = lazy(() => import("./pages/ChapterWorkspace"));
@@ -262,6 +263,7 @@ const AppRoutes = () => {
         <Route path="/admin/web-dev-sprints" element={<WebDevSprints />} />
         <Route path="/web-dev-sprints" element={<Navigate to="/admin/web-dev-sprints" replace />} />
         <Route path="/content" element={<ProtectedRoute><ContentFactory /></ProtectedRoute>} />
+        <Route path="/outreach" element={<ProtectedRoute><ProfessorOutreach /></ProtectedRoute>} />
         <Route path="/content-roadmap" element={<ProtectedRoute><ContentRoadmap /></ProtectedRoute>} />
         <Route path="/chapter/:chapterId" element={<ProtectedRoute><ChapterPage /></ProtectedRoute>} />
         <Route path="/workspace/:chapterId" element={<ProtectedRoute><ChapterWorkspace /></ProtectedRoute>} />
