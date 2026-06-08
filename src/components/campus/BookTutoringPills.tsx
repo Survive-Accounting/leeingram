@@ -11,12 +11,14 @@ interface Props {
   open: boolean;
   courseCodes: string[];
   onNotSeeingCourse: () => void;
+  schoolName?: string | null;
 }
 
 export default function BookTutoringPills({
   open,
   courseCodes,
   onNotSeeingCourse,
+  schoolName,
 }: Props) {
   const innerRef = useRef<HTMLDivElement>(null);
   const [maxHeight, setMaxHeight] = useState(0);
@@ -27,7 +29,7 @@ export default function BookTutoringPills({
     } else {
       setMaxHeight(0);
     }
-  }, [open, courseCodes.length]);
+  }, [open, courseCodes.length, schoolName]);
 
   const handlePill = (code: string) => {
     const url = getSquareLinkForCourseCode(code) ?? SQUARE_FALLBACK_URL;
@@ -51,6 +53,27 @@ export default function BookTutoringPills({
         className="mx-auto flex w-full max-w-md flex-col items-center"
         style={{ padding: "16px 16px 8px" }}
       >
+        {schoolName && (
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "5px 12px",
+              borderRadius: 999,
+              background: "rgba(20, 33, 61, 0.06)",
+              color: NAVY,
+              fontFamily: "Inter, sans-serif",
+              fontSize: 12,
+              fontWeight: 600,
+              letterSpacing: "0.01em",
+              marginBottom: 12,
+            }}
+          >
+            <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>🎓</span>
+            Supporting students at {schoolName}
+          </div>
+        )}
         <div
           style={{
             fontFamily: "Inter, sans-serif",
