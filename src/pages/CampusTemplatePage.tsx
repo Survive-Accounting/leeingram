@@ -284,12 +284,58 @@ export default function CampusTemplatePage() {
     );
   }
 
+  const bookingRef = useRef<BookVirtualTutoringHandle>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const scrollToContactAndPrefill = () => {
+    const contact = document.getElementById("contact-form");
+    contact?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => {
+      const textarea = contact?.querySelector("textarea") as HTMLTextAreaElement | null;
+      if (!textarea) return;
+      const msg =
+        "I'm not seeing my course listed, but I still need help with my _________ course.";
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLTextAreaElement.prototype,
+        "value"
+      )?.set;
+      setter?.call(textarea, msg);
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      textarea.focus();
+    }, 700);
+  };
+
+  // Intercept hero "Book Tutoring" clicks on this campus page only.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const handler = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const btn = target?.closest("button");
+      if (!btn || !root.contains(btn)) return;
+      if (btn.closest("#book-virtual-tutoring")) return;
+      const text = (btn.textContent || "").trim().toLowerCase();
+      if (text.startsWith("book tutoring")) {
+        e.preventDefault();
+        e.stopPropagation();
+        bookingRef.current?.scrollIntoViewAndPrompt();
+      }
+    };
+    root.addEventListener("click", handler, true);
+    return () => root.removeEventListener("click", handler, true);
+  }, []);
+
   return (
-    <div data-campus-slug={ctx.slug} className="relative">
+    <div ref={rootRef} data-campus-slug={ctx.slug} className="relative">
       {ctx.status !== "approved" && <NeedsReviewBanner />}
       <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
       {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
       <StagingLandingPage />
+      <BookVirtualTutoring
+        ref={bookingRef}
+        courseCodes={ctx.course_codes}
+        onNotSeeingCourse={scrollToContactAndPrefill}
+      />
     </div>
   );
 }
