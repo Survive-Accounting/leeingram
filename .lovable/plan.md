@@ -1,112 +1,68 @@
-## Goal
+## Professor Outreach MVP
 
-Reframe Stage 1 so reviewing a resource → growing the bank is the core loop. The bank (teaching blocks) is the asset; resources are the input.
+Wipe the previous `professor_leads` / `professor_email_events` tables and rebuild a clean, role-split CRM at `/outreach`. Lee = full admin. King (identified via `va_accounts.email`) = view + send + notes only, capped at 50 sends/day, cannot edit locked templates.
 
-## Renames
+---
 
-- Stepper step 1 label: **"1. Teaching Resources" → "1. Resource Bank"**
-- Section A header above the three resource accordions: **"Source Resources" → "Teaching Resources"**
-- Section B becomes a collapsible toggle titled **"Resource Bank"** (replaces the current always-visible "Teaching Blocks" section)
+### 1. Database (single migration, wipes prior outreach tables)
 
-## New Stage 1 layout
+- `outreach_schools` — `school_name`, `slug` (unique), `course_codes` (text[]), `mascot`, `school_colors` (text[]), `landing_page_status` ('needs_review'|'approved'|'needs_edit'), `waitlist_count` (int default 0).
+- `outreach_leads` — `school_id` FK, `email` (unique), `first_name`, `last_name`, `affiliation`, `department`, `course_notes`, `source`, `status` ('not_sent'|'sent'|'replied'|'bounced'|'complained'), `sent_at`, `last_message_id`, `opens_count`, `clicks_count`, `replied_at`, `bounced_at`, `notes`, `follow_up_1_sent_at`, `follow_up_2_sent_at`.
+- `outreach_email_templates` — `name`, `subject`, `body`, `is_locked`, `is_active` (only one active at a time, enforced by partial unique index).
+- `outreach_email_events` — append-only Resend webhook log (`lead_id`, `message_id`, `event_type`, `payload`).
+- `outreach_waitlist_signups` — `school_id`, `name`, `email`, `course`, `need_help_with`, `created_at`. Trigger increments `outreach_schools.waitlist_count`.
+- `outreach_send_log` — `sender_email`, `lead_id`, `sent_at` (used to count today's sends for King's 50/day cap).
+- RLS + GRANTs: authenticated read/write for all admin/VA tables; `anon` insert-only on `outreach_waitlist_signups`; `anon` select on `outreach_schools` (for public landing pages).
+- Seed default active template with the spec body and `[Booking Link]` placeholder.
 
-```
-[ Stepper: 1. Resource Bank | 2. Build CEQs | 3. Film CEQs ]
+### 2. Roles
 
-── Teaching Resources ───────────────────────────
-  ▸ Textbook Problems        (n problems · n core)
-  ▸ Upload Tutoring Notes    (n notes)
-  ▸ Upload Past Videos       (coming soon)
+- Lee → existing `useIsLee()`.
+- King → `va_accounts` row, surfaced via a new `useIsOutreachVa()` (checks `va_accounts.email === current user email` and not Lee). Add `/outreach` (already restricted to Lee) → expand `AccessRestrictedGuard` to allow King's specific VA email through.
 
-── Resource Bank ▾ ──────────────────────────────
-  (collapsible header; closed by default. Shows
-   summary counts in the header even when closed:
-   "12 blocks · 3 formulas · 4 concepts · …")
+### 3. Pages (all under `/outreach`, tabbed layout)
 
-  When open → the existing 6-card teaching-blocks
-  grid (Journal Entries, T-Accounts, Formulas,
-  Concepts, Real World, Common Mistakes) with
-  count badges, list of items, edit/delete.
-```
+`src/pages/ProfessorOutreach.tsx` — full rebuild with tabs:
 
-## "Add to Bank" action — the key UX
+1. **Dashboard tab** — metric cards (Total Leads, Not Sent, Sent Today, Daily Limit `X/50`, Delivered, Opens, Clicks, Replies, Waitlist Signups) + lead table with filters (Not Sent / Sent / Replied / By School dropdown / Landing Page Needs Review / Ready to Send) and row actions (View Lead drawer, View Landing Page link, Send Email, Mark Replied, Add Note).
+2. **Import tab** (Lee only) — CSV upload, parse client-side with PapaParse, preview, dedupe by email, auto-create schools by name (slug = kebab-case), commit and show summary (`imported / duplicates / schools created`).
+3. **Schools tab** — list of schools with landing page status; click row → edit panel (name, slug, course codes, mascot, colors, status). Lee can edit all; King can flip status between Needs Review / Approved / Needs Edit.
+4. **Templates tab** (Lee only) — list templates, edit subject/body, toggle locked/active. King sees a read-only preview from the lead drawer.
 
-Each reviewable resource row in **Teaching Resources** gets a primary **+ Add to Bank** button:
+### 4. Public landing page
 
-- **Textbook Problems** — button appears on each asset row **only when that asset is marked Core**. Non-core rows show the existing Mark Core star only; once toggled core, the "+ Add to Bank" button becomes available.
-- **Uploaded Tutoring Notes** — button on each uploaded PDF row (next to View / Delete).
-- **Past Videos** — button rendered but disabled with "Coming soon" tooltip (matches existing placeholder treatment).
+`src/pages/OutreachSchoolLanding.tsx` at route `/outreach/school/:slug` (public, no auth). Renders headline `Accounting Help for [School Name]`, subheadline, course code list, waitlist form (Name, Email, Course, What do you need help with?). Form inserts into `outreach_waitlist_signups`. Branded with navy/red per design system.
 
-Clicking **+ Add to Bank** opens a small modal:
+### 5. Send-Email flow
 
-```
-Add to Bank — [resource label, e.g. IA2_CH13_BE001_A or notes file name]
+Replace existing `supabase/functions/outreach-send-email/index.ts`:
+- Auth via `getClaims`; identify sender email.
+- If sender is not Lee, count today's rows in `outreach_send_log` for that sender → reject with 429 + `daily_limit_reached` when ≥ 50.
+- Fetch active template, merge `[First Name]`, `[Booking Link]` (constant placeholder for now), and optional approved landing page URL.
+- Send via Resend (`from: Lee Ingram <lee@mail.surviveaccounting.com>`, `reply_to: lee@surviveaccounting.com`) with tags `lead_id`, `campaign=professor_outreach`.
+- Update lead `status='sent'`, `sent_at`, `last_message_id`; insert send_log row; insert email_event 'sent'.
 
-Block type:  [ Journal Entry ▾ ]   ← dropdown of 6 types
-                                     (JE + T-Account disabled w/ "Coming soon")
-Title (optional)
-Body (required, multiline)
+Preview modal in UI (`SendEmailModal`) shows merged subject + body + recipient + optional landing page link before confirming. Body is read-only when template is locked.
 
-[ Cancel ]   [ Add to Bank ]
-```
+Keep existing `outreach-resend-webhook` function but point it at the new tables (events table + lead counters for delivered/opened/clicked/bounced/complained).
 
-On save: create a `ceq_teaching_blocks` row with `chapter_id`, `block_type`, `title`, `body`, and `source_asset_id` populated (for textbook problems). For tutoring notes we need a `source_note_id` reference — see Technical details.
+### 6. Files touched
 
-After save: toast "Added to bank", modal closes, the Resource Bank header count updates live.
+**New**
+- `supabase/migrations/<ts>_outreach_mvp.sql`
+- `src/pages/OutreachSchoolLanding.tsx`
+- `src/components/outreach/` — `LeadsTable.tsx`, `LeadDrawer.tsx`, `ImportLeadsPanel.tsx`, `SchoolsPanel.tsx`, `TemplatesPanel.tsx`, `SendEmailModal.tsx`, `MetricsCards.tsx`
+- `src/hooks/useOutreachRole.ts`
 
-## Resource Bank section (collapsible)
+**Edited**
+- `src/pages/ProfessorOutreach.tsx` — rewritten as tabbed shell
+- `src/App.tsx` — add `/outreach/school/:slug` public route
+- `src/components/AccessRestrictedGuard.tsx` — allow King's VA email at `/outreach`
+- `supabase/functions/outreach-send-email/index.ts` — template merge + 50/day cap
+- `supabase/functions/outreach-resend-webhook/index.ts` — point at new tables
 
-- Header: chevron + "Resource Bank" + summary chip (`{totalBlocks} blocks`). Tiny per-type counts to the right (e.g. `JE 0 · TA 0 · F 3 · C 4 · RW 1 · CM 2`).
-- Closed by default; persisted open/closed state in `localStorage` (`ceq-bank-open:${chapterId}`).
-- When open: render the existing `<CeqTeachingBlocks/>` grid unchanged (view + tag + edit + delete in place). Tagging here will be expanded in a later round — for now only the existing edit/delete already in the grid.
+### 7. Explicitly out of scope
 
-## Stage 2 / Stage 3
-
-Unchanged. Stage 2 dictation continues to pull all chapter teaching blocks as grounding (already wired).
-
-## Technical details
-
-### DB migration (small additive change)
-
-Add an optional reference from a teaching block back to a tutoring note, so blocks created from notes carry provenance the same way `source_asset_id` does for textbook problems:
-
-```sql
-ALTER TABLE public.ceq_teaching_blocks
-  ADD COLUMN source_note_id uuid
-  REFERENCES public.ceq_tutoring_notes(id) ON DELETE SET NULL;
-
-CREATE INDEX ON public.ceq_teaching_blocks(source_note_id);
-```
-
-No grants/policies change — existing table grants and RLS cover the new column.
-
-### Frontend
-
-- `src/ceq/teachingBlocks.ts` — extend `TeachingBlock` type + `useCreateBlock` payload with optional `source_note_id`.
-- New component `src/ceq/AddToBankButton.tsx` — button + dialog. Props: `chapterId`, `sourceAssetId?`, `sourceNoteId?`, `resourceLabel`, `disabled?`. Internally uses `useCreateBlock`. Block-type dropdown reuses the same 6 types from `CeqTeachingBlocks` (JE + T-Account options disabled with "Coming soon" suffix). Body required, title optional, identical validation/UX to the inline form already in `CeqTeachingBlocks`.
-- `src/pages/ceq/CeqChapter.tsx`
-  - Update `STAGE_META.inject.label` to "1. Resource Bank".
-  - In `StageInjectResources`: rename Section A header to "Teaching Resources"; replace the always-visible Section B with a collapsible header that toggles `<CeqTeachingBlocks/>` plus a live summary count derived from `useChapterBlocks(chapterId)` (already-fetched hook).
-  - `AssetRow` in `TextbookProblemsPanel`: when `isCore && !isStudent`, render `<AddToBankButton sourceAssetId={a.id} resourceLabel={a.source_number ?? a.asset_name} chapterId={chapterId} />` next to the existing actions.
-  - `TutoringNotesPanel`: add `<AddToBankButton sourceNoteId={n.id} resourceLabel={n.file_name} chapterId={chapterId} />` to each note row alongside View / Delete.
-  - Past Videos placeholder: render a disabled `<AddToBankButton disabled />` for visual consistency.
-- `src/ceq/CeqTeachingBlocks.tsx` — no behavioral change, but export a small `useBlockCounts(chapterId)` helper (or compute counts inline in `CeqChapter`) so the Resource Bank header can show per-type counts without duplicating the query.
-
-### Out of scope (this round)
-
-- Tagging UI inside the Resource Bank (mentioned for "later").
-- Journal Entry and T-Account structured builders (still placeholders; surfaced as disabled options in the Add-to-Bank dropdown).
-- Filtering the bank by source resource.
-- Any Stage 2 / Stage 3 changes.
-
-## Files touched
-
-- migration — add `source_note_id` column + index on `ceq_teaching_blocks`
-- `src/ceq/teachingBlocks.ts` — type + create payload
-- `src/ceq/AddToBankButton.tsx` (new) — button + modal
-- `src/ceq/CeqTeachingBlocks.tsx` — minor (optional counts helper)
-- `src/pages/ceq/CeqChapter.tsx` — stage label, section rename, collapsible Resource Bank header, wire Add-to-Bank into asset rows + notes rows + videos placeholder
-
-## Result
-
-Stage 1 reads as a clear loop: open a resource → review it → tap **Add to Bank** to grow the chapter's library. The bank itself lives below, collapsed by default, with a live count summary so you always see it growing without it dominating the page.
+- Automated follow-up sequences (placeholder columns only).
+- Real booking link (uses `[Booking Link]` placeholder until Lee provides URL).
+- Integrating with `campuses` table — schools are a separate lightweight namespace.
