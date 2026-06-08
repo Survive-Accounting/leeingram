@@ -868,43 +868,24 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 
 function SchoolsPanel() {
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
-  const { data: leads = [] } = useLeads();
-  const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [reviewing, setReviewing] = useState<School | null>(null);
   const [editing, setEditing] = useState<School | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
-
-  const sentBySchool = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const l of leads) {
-      if (!l.school_id || !l.sent_at) continue;
-      m.set(l.school_id, (m.get(l.school_id) || 0) + 1);
-    }
-    return m;
-  }, [leads]);
+  const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return schools;
-    return schools.filter((s) =>
-      s.school_name.toLowerCase().includes(q) ||
-      s.slug.toLowerCase().includes(q) ||
-      (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q)),
-    );
-  }, [schools, search]);
-
-  const approve = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await (supabase as any)
-        .from("campuses")
-        .update({ landing_page_status: "approved" })
-        .eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-schools"] }); toast.success("Approved"); },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
-  });
-
+    return schools.filter((s) => {
+      if (statusFilter !== "all" && s.approval_status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        s.school_name.toLowerCase().includes(q) ||
+        s.slug.toLowerCase().includes(q) ||
+        (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q))
+      );
+    });
+  }, [schools, search, statusFilter]);
 
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
@@ -920,6 +901,16 @@ function SchoolsPanel() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
+            <SelectTrigger className="h-9 w-[170px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All approval statuses</SelectItem>
+              <SelectItem value="not_reviewed">Not Reviewed</SelectItem>
+              <SelectItem value="needs_review">Needs Review</SelectItem>
+              <SelectItem value="approved">Approved</SelectItem>
+              <SelectItem value="needs_fix">Needs Fix</SelectItem>
+            </SelectContent>
+          </Select>
           <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isRefetching} className="ml-auto">
             {isRefetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             Refresh
@@ -942,31 +933,28 @@ function SchoolsPanel() {
                 <tr className="text-left">
                   <th className="px-3 py-2">School</th>
                   <th className="px-3 py-2">Course Codes</th>
-                  <th className="px-3 py-2">Landing Page</th>
-                  <th className="px-3 py-2 text-right">Emails Sent</th>
-                  <th className="px-3 py-2 text-right">Waitlist</th>
+                  <th className="px-3 py-2">Approval</th>
+                  <th className="px-3 py-2">Textbook</th>
                   <th className="px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((s) => {
-                  const sent = sentBySchool.get(s.id) || 0;
                   const codes = s.course_codes ?? [];
                   return (
                     <tr key={s.id} className="hover:bg-muted/30">
                       <td className="px-3 py-2 font-medium">{s.school_name}</td>
-                      
                       <td className="px-3 py-2 text-xs">
                         {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
                       </td>
                       <td className="px-3 py-2">
-                        <Badge variant="outline" className={`text-[10px] ${SCHOOL_STATUS_COLOR[s.landing_page_status]}`}>
-                          {s.landing_page_status === "needs_review" ? "Needs Review" :
-                           s.landing_page_status === "approved" ? "Approved" : "Needs Edit"}
+                        <Badge variant="outline" className={`text-[10px] ${APPROVAL_COLOR[s.approval_status]}`}>
+                          {APPROVAL_LABEL[s.approval_status]}
                         </Badge>
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{sent}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{s.waitlist_count || 0}</td>
+                      <td className="px-3 py-2 text-xs text-muted-foreground">
+                        {TEXTBOOK_LABEL[s.textbook_status]}
+                      </td>
                       <td className="px-3 py-2">
                         <div className="flex justify-end gap-1.5">
                           <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
@@ -974,16 +962,9 @@ function SchoolsPanel() {
                               <ExternalLink className="h-3.5 w-3.5" />
                             </Button>
                           </a>
-                          <Button size="sm" variant="outline" onClick={() => open(s)}>
-                            <Pencil className="h-3.5 w-3.5" /> Edit
+                          <Button size="sm" onClick={() => setReviewing(s)}>
+                            <Check className="h-3.5 w-3.5" /> Review
                           </Button>
-                          {s.landing_page_status !== "approved" && (
-                            <Button size="sm" variant="outline"
-                              disabled={approve.isPending}
-                              onClick={() => approve.mutate(s.id)}>
-                              <Check className="h-3.5 w-3.5" /> Approve
-                            </Button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -996,9 +977,29 @@ function SchoolsPanel() {
       </Card>
 
       <SchoolFormDialog open={editOpen} school={editing} onClose={() => setEditOpen(false)} />
+      <ApproveCampusModal school={reviewing} onClose={() => setReviewing(null)} />
     </>
   );
 }
+
+const APPROVAL_LABEL: Record<ApprovalStatus, string> = {
+  not_reviewed: "Not Reviewed",
+  needs_review: "Needs Review",
+  approved: "Approved",
+  needs_fix: "Needs Fix",
+};
+const APPROVAL_COLOR: Record<ApprovalStatus, string> = {
+  not_reviewed: "bg-muted text-muted-foreground",
+  needs_review: "bg-amber-500/15 text-amber-700 border-amber-500/40",
+  approved: "bg-emerald-500/15 text-emerald-700 border-emerald-500/40",
+  needs_fix: "bg-red-500/15 text-red-700 border-red-500/40",
+};
+const TEXTBOOK_LABEL: Record<TextbookStatus, string> = {
+  same_textbook_confirmed: "Same Textbook Confirmed",
+  different_textbook: "Different Textbook",
+  textbook_not_viewable: "Textbook Not Viewable",
+  not_checked: "Not Checked",
+};
 
 function SchoolFormDialog({ open, school, onClose }: { open: boolean; school?: School; onClose: () => void }) {
   const qc = useQueryClient();
