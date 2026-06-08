@@ -168,21 +168,53 @@ export function CourseCodesStrip({
   );
 }
 
-function NeedsReviewBanner() {
+function AdminPreviewBar({ slug }: { slug: string }) {
   return (
     <div
       style={{
-        background: "#FEF3C7",
-        color: "#92400E",
-        borderBottom: "1px solid #FCD34D",
-        padding: "6px 12px",
-        textAlign: "center",
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 9999,
+        background: "rgba(146, 64, 14, 0.92)",
+        color: "#FFFBEB",
+        borderBottom: "1px solid rgba(252,211,77,0.5)",
+        padding: "4px 12px",
         fontFamily: "Inter, sans-serif",
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: 600,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 12,
+        backdropFilter: "blur(6px)",
+        WebkitBackdropFilter: "blur(6px)",
       }}
     >
-      Preview — Needs Review
+      <span style={{ letterSpacing: "0.04em" }}>
+        Preview Mode — Needs Review
+      </span>
+      <a
+        href={`/outreach?tab=schools&slug=${encodeURIComponent(slug)}&action=approve`}
+        style={{
+          color: "#FFFBEB",
+          textDecoration: "underline",
+          textUnderlineOffset: 2,
+        }}
+      >
+        Approve Page
+      </a>
+      <a
+        href={`/outreach?tab=schools&slug=${encodeURIComponent(slug)}&action=edit`}
+        style={{
+          color: "#FFFBEB",
+          textDecoration: "underline",
+          textUnderlineOffset: 2,
+        }}
+      >
+        Edit School Details
+      </a>
     </div>
   );
 }
