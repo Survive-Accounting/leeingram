@@ -351,8 +351,8 @@ function DashboardPanel({
         <QuickAction
           icon={BarChart3}
           title="View Campaign Metrics"
-          subtitle={showMetrics ? "Hide details" : "Opens, clicks, replies"}
-          onClick={() => setShowMetrics(v => !v)}
+          subtitle="Opens, clicks, replies, by school"
+          onClick={() => setTab("metrics")}
         />
       </div>
 
