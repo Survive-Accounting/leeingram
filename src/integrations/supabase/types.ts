@@ -5981,6 +5981,272 @@ export type Database = {
         }
         Relationships: []
       }
+      outreach_email_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: string
+          lead_id: string | null
+          message_id: string | null
+          payload: Json | null
+        }
+        Insert: {
+          created_at?: string
+          event_type: string
+          id?: string
+          lead_id?: string | null
+          message_id?: string | null
+          payload?: Json | null
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          lead_id?: string | null
+          message_id?: string | null
+          payload?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_email_events_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "outreach_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_email_templates: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          is_active: boolean
+          is_locked: boolean
+          name: string
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_locked?: boolean
+          name: string
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_locked?: boolean
+          name?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      outreach_leads: {
+        Row: {
+          affiliation: string | null
+          bounced_at: string | null
+          clicks_count: number
+          complained_at: string | null
+          course_notes: string | null
+          created_at: string
+          delivered_at: string | null
+          department: string | null
+          email: string
+          first_clicked_at: string | null
+          first_name: string | null
+          first_opened_at: string | null
+          follow_up_1_sent_at: string | null
+          follow_up_2_sent_at: string | null
+          id: string
+          last_message_id: string | null
+          last_name: string | null
+          notes: string | null
+          opens_count: number
+          replied_at: string | null
+          school_id: string | null
+          sent_at: string | null
+          source: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          affiliation?: string | null
+          bounced_at?: string | null
+          clicks_count?: number
+          complained_at?: string | null
+          course_notes?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          department?: string | null
+          email: string
+          first_clicked_at?: string | null
+          first_name?: string | null
+          first_opened_at?: string | null
+          follow_up_1_sent_at?: string | null
+          follow_up_2_sent_at?: string | null
+          id?: string
+          last_message_id?: string | null
+          last_name?: string | null
+          notes?: string | null
+          opens_count?: number
+          replied_at?: string | null
+          school_id?: string | null
+          sent_at?: string | null
+          source?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          affiliation?: string | null
+          bounced_at?: string | null
+          clicks_count?: number
+          complained_at?: string | null
+          course_notes?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          department?: string | null
+          email?: string
+          first_clicked_at?: string | null
+          first_name?: string | null
+          first_opened_at?: string | null
+          follow_up_1_sent_at?: string | null
+          follow_up_2_sent_at?: string | null
+          id?: string
+          last_message_id?: string | null
+          last_name?: string | null
+          notes?: string | null
+          opens_count?: number
+          replied_at?: string | null
+          school_id?: string | null
+          sent_at?: string | null
+          source?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_leads_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "outreach_schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_schools: {
+        Row: {
+          course_codes: string[]
+          created_at: string
+          id: string
+          landing_page_status: string
+          mascot: string | null
+          school_colors: string[]
+          school_name: string
+          slug: string
+          updated_at: string
+          waitlist_count: number
+        }
+        Insert: {
+          course_codes?: string[]
+          created_at?: string
+          id?: string
+          landing_page_status?: string
+          mascot?: string | null
+          school_colors?: string[]
+          school_name: string
+          slug: string
+          updated_at?: string
+          waitlist_count?: number
+        }
+        Update: {
+          course_codes?: string[]
+          created_at?: string
+          id?: string
+          landing_page_status?: string
+          mascot?: string | null
+          school_colors?: string[]
+          school_name?: string
+          slug?: string
+          updated_at?: string
+          waitlist_count?: number
+        }
+        Relationships: []
+      }
+      outreach_send_log: {
+        Row: {
+          id: string
+          lead_id: string | null
+          sender_email: string
+          sent_at: string
+        }
+        Insert: {
+          id?: string
+          lead_id?: string | null
+          sender_email: string
+          sent_at?: string
+        }
+        Update: {
+          id?: string
+          lead_id?: string | null
+          sender_email?: string
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_send_log_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "outreach_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_waitlist_signups: {
+        Row: {
+          course: string | null
+          created_at: string
+          email: string
+          id: string
+          name: string
+          need_help_with: string | null
+          school_id: string | null
+        }
+        Insert: {
+          course?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          name: string
+          need_help_with?: string | null
+          school_id?: string | null
+        }
+        Update: {
+          course?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string
+          need_help_with?: string | null
+          school_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_waitlist_signups_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "outreach_schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parsed_solution_blocks: {
         Row: {
           chapter_id: string
@@ -6454,125 +6720,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      professor_email_events: {
-        Row: {
-          created_at: string
-          event_type: string
-          id: string
-          lead_id: string | null
-          message_id: string | null
-          occurred_at: string
-          payload: Json | null
-        }
-        Insert: {
-          created_at?: string
-          event_type: string
-          id?: string
-          lead_id?: string | null
-          message_id?: string | null
-          occurred_at?: string
-          payload?: Json | null
-        }
-        Update: {
-          created_at?: string
-          event_type?: string
-          id?: string
-          lead_id?: string | null
-          message_id?: string | null
-          occurred_at?: string
-          payload?: Json | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "professor_email_events_lead_id_fkey"
-            columns: ["lead_id"]
-            isOneToOne: false
-            referencedRelation: "professor_leads"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      professor_leads: {
-        Row: {
-          bounced_at: string | null
-          clicks_count: number
-          complained_at: string | null
-          contact_name: string | null
-          created_at: string
-          delivered_at: string | null
-          department: string | null
-          email: string
-          email_sent_at: string | null
-          first_clicked_at: string | null
-          first_opened_at: string | null
-          follow_up_1_sent_at: string | null
-          follow_up_2_sent_at: string | null
-          id: string
-          landing_page_url: string | null
-          last_message_id: string | null
-          notes: string | null
-          opens_count: number
-          position: string | null
-          replies_count: number
-          status: string
-          university: string
-          updated_at: string
-          waitlist_signups_count: number
-        }
-        Insert: {
-          bounced_at?: string | null
-          clicks_count?: number
-          complained_at?: string | null
-          contact_name?: string | null
-          created_at?: string
-          delivered_at?: string | null
-          department?: string | null
-          email: string
-          email_sent_at?: string | null
-          first_clicked_at?: string | null
-          first_opened_at?: string | null
-          follow_up_1_sent_at?: string | null
-          follow_up_2_sent_at?: string | null
-          id?: string
-          landing_page_url?: string | null
-          last_message_id?: string | null
-          notes?: string | null
-          opens_count?: number
-          position?: string | null
-          replies_count?: number
-          status?: string
-          university: string
-          updated_at?: string
-          waitlist_signups_count?: number
-        }
-        Update: {
-          bounced_at?: string | null
-          clicks_count?: number
-          complained_at?: string | null
-          contact_name?: string | null
-          created_at?: string
-          delivered_at?: string | null
-          department?: string | null
-          email?: string
-          email_sent_at?: string | null
-          first_clicked_at?: string | null
-          first_opened_at?: string | null
-          follow_up_1_sent_at?: string | null
-          follow_up_2_sent_at?: string | null
-          id?: string
-          landing_page_url?: string | null
-          last_message_id?: string | null
-          notes?: string | null
-          opens_count?: number
-          position?: string | null
-          replies_count?: number
-          status?: string
-          university?: string
-          updated_at?: string
-          waitlist_signups_count?: number
-        }
-        Relationships: []
       }
       profiles: {
         Row: {
