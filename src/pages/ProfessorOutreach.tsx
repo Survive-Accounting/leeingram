@@ -44,6 +44,9 @@ interface School {
   course_codes: string[];
   mascot: string | null;
   school_colors: string[];
+  color_primary: string | null;
+  color_secondary: string | null;
+  color_tertiary: string | null;
   landing_page_status: SchoolStatus;
   waitlist_count: number;
   approval_status: ApprovalStatus;
@@ -51,6 +54,7 @@ interface School {
   course_code_notes: string | null;
   textbook_status: TextbookStatus;
   textbook_notes: string | null;
+  course_family_status_json: Record<string, string>;
   colors_reviewed: boolean;
   use_school_colors: boolean | null;
   landing_page_reviewed: boolean;
@@ -161,7 +165,7 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach")
+        .select("id,name,slug,course_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
@@ -178,6 +182,9 @@ function useSchools() {
           course_codes: codes,
           mascot: c.mascot ?? null,
           school_colors: colors,
+          color_primary: c.color_primary ?? null,
+          color_secondary: c.color_secondary ?? null,
+          color_tertiary: c.color_tertiary ?? null,
           landing_page_status: status,
           waitlist_count: 0,
           approval_status: allowedApproval.includes(c.approval_status) ? c.approval_status : "not_reviewed",
@@ -185,6 +192,7 @@ function useSchools() {
           course_code_notes: c.course_code_notes ?? null,
           textbook_status: allowedTextbook.includes(c.textbook_status) ? c.textbook_status : "not_checked",
           textbook_notes: c.textbook_notes ?? null,
+          course_family_status_json: (c.course_family_status_json && typeof c.course_family_status_json === "object") ? c.course_family_status_json : {},
           colors_reviewed: !!c.colors_reviewed,
           use_school_colors: c.use_school_colors ?? null,
           landing_page_reviewed: !!c.landing_page_reviewed,
