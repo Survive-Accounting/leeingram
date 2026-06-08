@@ -160,10 +160,12 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status")
+        .select("id,name,slug,course_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
+      const allowedApproval: ApprovalStatus[] = ["not_reviewed","needs_review","approved","needs_fix"];
+      const allowedTextbook: TextbookStatus[] = ["same_textbook_confirmed","different_textbook","textbook_not_viewable","not_checked"];
       return (data ?? []).map((c: any): School => {
         const codes = extractCourseCodes(c.course_codes_json);
         const colors = [c.color_primary, c.color_secondary, c.color_tertiary].filter(Boolean) as string[];
@@ -177,6 +179,18 @@ function useSchools() {
           school_colors: colors,
           landing_page_status: status,
           waitlist_count: 0,
+          approval_status: allowedApproval.includes(c.approval_status) ? c.approval_status : "not_reviewed",
+          course_codes_reviewed: !!c.course_codes_reviewed,
+          course_code_notes: c.course_code_notes ?? null,
+          textbook_status: allowedTextbook.includes(c.textbook_status) ? c.textbook_status : "not_checked",
+          textbook_notes: c.textbook_notes ?? null,
+          colors_reviewed: !!c.colors_reviewed,
+          use_school_colors: c.use_school_colors ?? null,
+          landing_page_reviewed: !!c.landing_page_reviewed,
+          approved_by: c.approved_by ?? null,
+          approved_at: c.approved_at ?? null,
+          review_notes: c.review_notes ?? null,
+          ready_for_outreach: !!c.ready_for_outreach,
         };
       });
     },
