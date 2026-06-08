@@ -563,74 +563,134 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 // ============================================================
 // SCHOOLS PANEL
 // ============================================================
+interface CampusRow {
+  id: string;
+  name: string;
+  slug: string;
+  course_codes_json: Record<string, { local_course_code?: string }> | null;
+  color_primary: string | null;
+  color_secondary: string | null;
+  color_tertiary: string | null;
+}
+
+function useCampuses() {
+  return useQuery({
+    queryKey: ["outreach-campuses-all"],
+    queryFn: async (): Promise<CampusRow[]> => {
+      const { data, error } = await (supabase as any)
+        .from("campuses")
+        .select("id, name, slug, course_codes_json, color_primary, color_secondary, color_tertiary")
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+function extractCourseCodes(j: CampusRow["course_codes_json"]): string[] {
+  if (!j || typeof j !== "object") return [];
+  return Object.values(j)
+    .map((v) => v?.local_course_code?.trim())
+    .filter((x): x is string => !!x);
+}
+
+function ColorChip({ hex }: { hex: string | null }) {
+  if (!hex) return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">
+      <span
+        className="inline-block h-3 w-3 rounded-sm border border-border"
+        style={{ background: hex }}
+      />
+      {hex}
+    </span>
+  );
+}
+
 function SchoolsPanel() {
-  const { data: schools = [], isLoading, refetch } = useSchools();
-  const [editing, setEditing] = useState<School | null>(null);
-  const [adding, setAdding] = useState(false);
-  const { isLee } = useOutreachRole();
+  const { data: campuses = [], isLoading, refetch, isRefetching } = useCampuses();
+  const [search, setSearch] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return campuses;
+    return campuses.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.slug.toLowerCase().includes(q) ||
+        extractCourseCodes(c.course_codes_json).some((cc) => cc.toLowerCase().includes(q)),
+    );
+  }, [campuses, search]);
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex items-center gap-2 border-b border-border p-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
         <h2 className="text-sm font-semibold">Schools & Landing Pages</h2>
-        <Button size="sm" variant="outline" onClick={() => refetch()} className="ml-auto">
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+        <span className="text-xs text-muted-foreground">{filtered.length} of {campuses.length}</span>
+        <Input
+          placeholder="Search schools, slugs, course codes…"
+          className="h-9 max-w-xs"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isRefetching} className="ml-auto">
+          {isRefetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          Refresh
         </Button>
-        {isLee && (
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus className="h-3.5 w-3.5" /> Add school
-          </Button>
-        )}
       </div>
-      {isLoading ? (
-        <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
-      ) : schools.length === 0 ? (
-        <div className="p-6 text-center text-sm text-muted-foreground">No schools yet. Import leads or add one.</div>
-      ) : (
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
-            <tr className="text-left">
-              <th className="px-3 py-2">School</th>
-              <th className="px-3 py-2">Slug</th>
-              <th className="px-3 py-2">Courses</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2 text-right">Waitlist</th>
-              <th className="px-3 py-2 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {schools.map((s) => (
-              <tr key={s.id} className="hover:bg-muted/30">
-                <td className="px-3 py-2 font-medium">{s.school_name}</td>
-                <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{s.slug}</td>
-                <td className="px-3 py-2 text-xs">{s.course_codes.join(", ") || "—"}</td>
-                <td className="px-3 py-2">
-                  <Badge variant="outline" className={`text-[10px] ${SCHOOL_STATUS_COLOR[s.landing_page_status]}`}>
-                    {s.landing_page_status.replace("_", " ")}
-                  </Badge>
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">{s.waitlist_count}</td>
-                <td className="px-3 py-2">
-                  <div className="flex justify-end gap-1">
-                    <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
-                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0"><ExternalLink className="h-3 w-3" /></Button>
-                    </a>
-                    <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => setEditing(s)}>
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
 
-      <SchoolFormDialog
-        open={adding || !!editing}
-        school={editing ?? undefined}
-        onClose={() => { setAdding(false); setEditing(null); }}
-      />
+      {isLoading ? (
+        <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="p-6 text-center text-sm text-muted-foreground">No campuses match.</div>
+      ) : (
+        <div className="max-h-[70vh] overflow-auto">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
+              <tr className="text-left">
+                <th className="px-3 py-2">School</th>
+                <th className="px-3 py-2">Slug</th>
+                <th className="px-3 py-2">Course Codes</th>
+                <th className="px-3 py-2">School Colors</th>
+                <th className="px-3 py-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filtered.map((c) => {
+                const codes = extractCourseCodes(c.course_codes_json);
+                return (
+                  <tr key={c.id} className="hover:bg-muted/30">
+                    <td className="px-3 py-2 font-medium">{c.name}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{c.slug}</td>
+                    <td className="px-3 py-2 text-xs">
+                      {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="flex flex-wrap gap-1">
+                        <ColorChip hex={c.color_primary} />
+                        <ColorChip hex={c.color_secondary} />
+                        <ColorChip hex={c.color_tertiary} />
+                        {!c.color_primary && !c.color_secondary && !c.color_tertiary && (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="flex justify-end">
+                        <Button size="sm" variant="outline" disabled title="Coming soon">
+                          Generate Landing Page
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }
