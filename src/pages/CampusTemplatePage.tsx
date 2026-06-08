@@ -334,7 +334,11 @@ export function CampusTemplateView({ page }: { page: CampusPageRow }) {
       if (text.startsWith("book tutoring")) {
         e.preventDefault();
         e.stopPropagation();
-        setPillsOpen((v) => !v);
+        setPillsOpen(true);
+        setTimeout(() => {
+          (pillsMountRef.current ?? root.querySelector('[data-campus-pills-slot]'))
+            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 60);
       } else if (text.startsWith("read reviews")) {
         e.preventDefault();
         e.stopPropagation();
