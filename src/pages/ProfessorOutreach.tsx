@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import Papa from "papaparse";
 import { AccessRestrictedGuard } from "@/components/AccessRestrictedGuard";
+import CampusPagesPanel from "@/components/outreach/CampusPagesPanel";
 import { useOutreachRole } from "@/hooks/useOutreachRole";
 import { useAuth } from "@/contexts/AuthContext";
 
