@@ -18,7 +18,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Lock, Plus, Check,
-  Inbox, LayoutGrid, BarChart3, Coffee,
+  Inbox, LayoutGrid, BarChart3, Coffee, Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import Papa from "papaparse";
