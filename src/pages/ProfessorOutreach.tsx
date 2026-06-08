@@ -179,6 +179,7 @@ export default function ProfessorOutreachPage() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+            <TabsTrigger value="metrics">Metrics</TabsTrigger>
             <TabsTrigger value="schools">Schools</TabsTrigger>
             <TabsTrigger value="campus-pages">Campus Pages</TabsTrigger>
             {canImportLeads && <TabsTrigger value="import">Import</TabsTrigger>}
