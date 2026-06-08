@@ -1472,6 +1472,51 @@ export type Database = {
           },
         ]
       }
+      campus_landing_pages: {
+        Row: {
+          booking_link: string | null
+          course_codes: string[]
+          created_at: string
+          id: string
+          mascot: string | null
+          notes: string | null
+          primary_color: string | null
+          school_name: string
+          secondary_color: string | null
+          slug: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          booking_link?: string | null
+          course_codes?: string[]
+          created_at?: string
+          id?: string
+          mascot?: string | null
+          notes?: string | null
+          primary_color?: string | null
+          school_name: string
+          secondary_color?: string | null
+          slug: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          booking_link?: string | null
+          course_codes?: string[]
+          created_at?: string
+          id?: string
+          mascot?: string | null
+          notes?: string | null
+          primary_color?: string | null
+          school_name?: string
+          secondary_color?: string | null
+          slug?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       campus_pricing: {
         Row: {
           access_period_key: string | null

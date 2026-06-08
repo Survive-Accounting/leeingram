@@ -22,6 +22,7 @@ const Landing = lazy(() => import("./pages/Landing"));
 const AboutSolutions = lazy(() => import("./pages/AboutSolutions"));
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const StagingLandingPage = lazy(() => import("./pages/StagingLandingPage"));
+const CampusTemplatePage = lazy(() => import("./pages/CampusTemplatePage"));
 const GetAccess = lazy(() => import("./pages/GetAccess"));
 const GetOrgAccess = lazy(() => import("./pages/GetOrgAccess"));
 const OrgDashboard = lazy(() => import("./pages/OrgDashboard"));
@@ -206,6 +207,8 @@ const AppRoutes = () => {
         {/* PRIMARY LANDING PAGE — edit src/pages/StagingLandingPage.tsx */}
         <Route path="/" element={<StagingLandingPage />} />
         <Route path="/staging" element={<StagingLandingPage />} />
+        <Route path="/template" element={<CampusTemplatePage />} />
+        <Route path="/school/:slug" element={<CampusTemplatePage />} />
         <Route path="/old-home" element={<LandingPage />} />
         <Route path="/get-access" element={<GetAccess />} />
         <Route path="/get-org-access" element={<GetOrgAccess />} />

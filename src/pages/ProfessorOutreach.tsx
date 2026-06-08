@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import Papa from "papaparse";
 import { AccessRestrictedGuard } from "@/components/AccessRestrictedGuard";
+import CampusPagesPanel from "@/components/outreach/CampusPagesPanel";
 import { useOutreachRole } from "@/hooks/useOutreachRole";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -174,6 +175,7 @@ export default function ProfessorOutreachPage() {
           <TabsList>
             <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
             <TabsTrigger value="schools">Schools</TabsTrigger>
+            <TabsTrigger value="campus-pages">Campus Pages</TabsTrigger>
             {canImportLeads && <TabsTrigger value="import">Import</TabsTrigger>}
             {canEditTemplates && <TabsTrigger value="templates">Templates</TabsTrigger>}
           </TabsList>
@@ -183,6 +185,9 @@ export default function ProfessorOutreachPage() {
           </TabsContent>
           <TabsContent value="schools" className="mt-4">
             <SchoolsPanel />
+          </TabsContent>
+          <TabsContent value="campus-pages" className="mt-4">
+            <CampusPagesPanel />
           </TabsContent>
           {canImportLeads && (
             <TabsContent value="import" className="mt-4">
