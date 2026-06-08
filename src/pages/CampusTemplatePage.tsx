@@ -5,17 +5,22 @@
 //   /template            -> renders with placeholder/default school data
 //   /school/:slug        -> loads from `campus_landing_pages` table by slug
 //
-// V1: the only visible changes vs homepage are school name + course codes + URL slug.
-// Mascot, colors, booking link, notes are stored only (future use).
+// V1: the only visible changes vs homepage are school name + course codes + URL slug,
+// plus *safe* school-color accents (pill borders, divider, small badge, hero glow).
+// Surface backgrounds, body text, and primary CTAs always stay default.
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import StagingLandingPage from "@/pages/StagingLandingPage";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
+import {
+  buildSchoolPalette,
+  DEFAULT_PALETTE,
+  type SchoolPalette,
+} from "@/lib/schoolColorSafety";
 
 const NAVY = "#14213D";
-const RED = "#CE1126";
 
 export interface CampusPageRow {
   id: string;
@@ -28,6 +33,9 @@ export interface CampusPageRow {
   booking_link: string | null;
   notes: string | null;
   status: "needs_review" | "approved";
+  use_school_colors: boolean;
+  color_review_status: "pending" | "approved" | "rejected";
+  fallback_to_default_colors: boolean;
 }
 
 const DEFAULTS: CampusPageRow = {
@@ -41,9 +49,18 @@ const DEFAULTS: CampusPageRow = {
   booking_link: null,
   notes: null,
   status: "needs_review",
+  use_school_colors: false,
+  color_review_status: "pending",
+  fallback_to_default_colors: true,
 };
 
-function SchoolEyebrowBar({ schoolName }: { schoolName: string }) {
+function SchoolEyebrowBar({
+  schoolName,
+  palette,
+}: {
+  schoolName: string;
+  palette: SchoolPalette;
+}) {
   return (
     <div
       style={{
@@ -58,13 +75,31 @@ function SchoolEyebrowBar({ schoolName }: { schoolName: string }) {
         textTransform: "uppercase",
       }}
     >
+      <span
+        aria-hidden
+        style={{
+          display: "inline-block",
+          width: 7,
+          height: 7,
+          borderRadius: 999,
+          background: palette.eyebrowBadge,
+          marginRight: 8,
+          verticalAlign: "middle",
+        }}
+      />
       <span style={{ opacity: 0.7 }}>Accounting Help for </span>
       <span style={{ color: "#FFFFFF" }}>{schoolName}</span>
     </div>
   );
 }
 
-function CourseCodesStrip({ codes }: { codes: string[] }) {
+export function CourseCodesStrip({
+  codes,
+  palette,
+}: {
+  codes: string[];
+  palette: SchoolPalette;
+}) {
   if (!codes.length) return null;
   return (
     <section
@@ -99,9 +134,9 @@ function CourseCodesStrip({ codes }: { codes: string[] }) {
               display: "inline-block",
               padding: "6px 12px",
               borderRadius: 999,
-              border: `1px solid ${NAVY}`,
-              background: "#F8FAFC",
-              color: NAVY,
+              border: `1.5px solid ${palette.pillBorder}`,
+              background: palette.pillBackground,
+              color: palette.pillText,
               fontFamily: "Inter, sans-serif",
               fontSize: 13,
               fontWeight: 600,
@@ -112,6 +147,18 @@ function CourseCodesStrip({ codes }: { codes: string[] }) {
           </span>
         ))}
       </div>
+      <div
+        aria-hidden
+        className="mx-auto"
+        style={{
+          marginTop: 14,
+          maxWidth: 64,
+          height: 2,
+          borderRadius: 2,
+          background: palette.accentDivider,
+          opacity: 0.7,
+        }}
+      />
     </section>
   );
 }
@@ -135,8 +182,32 @@ function NeedsReviewBanner() {
   );
 }
 
+function HeroGlow({ color }: { color: string }) {
+  return (
+    <div
+      aria-hidden
+      style={{
+        position: "absolute",
+        top: 0,
+        left: "50%",
+        transform: "translateX(-50%)",
+        width: 720,
+        height: 360,
+        background: `radial-gradient(ellipse at center, ${color} 0%, transparent 70%)`,
+        pointerEvents: "none",
+        zIndex: 0,
+      }}
+    />
+  );
+}
+
 export default function CampusTemplatePage() {
   const { slug } = useParams<{ slug?: string }>();
+  const [searchParams] = useSearchParams();
+  // Admin override: /template?colors=force renders with school colors even if
+  // not approved, so the review modal can preview the "with colors" variant.
+  const colorsOverride = searchParams.get("colors"); // "force" | "default" | null
+
   const [page, setPage] = useState<CampusPageRow | null>(slug ? null : DEFAULTS);
   const [loading, setLoading] = useState(!!slug);
   const [notFound, setNotFound] = useState(false);
@@ -167,6 +238,26 @@ export default function CampusTemplatePage() {
 
   const ctx = useMemo(() => page ?? DEFAULTS, [page]);
 
+  const palette: SchoolPalette = useMemo(() => {
+    if (colorsOverride === "default") return DEFAULT_PALETTE;
+    if (colorsOverride === "force") {
+      return buildSchoolPalette({
+        primary: ctx.primary_color,
+        secondary: ctx.secondary_color,
+        useSchoolColors: true,
+        colorReviewStatus: "approved",
+        fallbackToDefaultColors: false,
+      });
+    }
+    return buildSchoolPalette({
+      primary: ctx.primary_color,
+      secondary: ctx.secondary_color,
+      useSchoolColors: ctx.use_school_colors,
+      colorReviewStatus: ctx.color_review_status,
+      fallbackToDefaultColors: ctx.fallback_to_default_colors,
+    });
+  }, [ctx, colorsOverride]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "#F8FAFC" }}>
@@ -191,10 +282,11 @@ export default function CampusTemplatePage() {
   }
 
   return (
-    <div data-campus-slug={ctx.slug}>
+    <div data-campus-slug={ctx.slug} className="relative">
       {ctx.status !== "approved" && <NeedsReviewBanner />}
-      <SchoolEyebrowBar schoolName={ctx.school_name} />
-      <CourseCodesStrip codes={ctx.course_codes} />
+      <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
+      <CourseCodesStrip codes={ctx.course_codes} palette={palette} />
+      {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
       <StagingLandingPage />
     </div>
   );
