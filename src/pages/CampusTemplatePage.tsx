@@ -10,6 +10,7 @@
 // Surface backgrounds, body text, and primary CTAs always stay default.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "react-router-dom";
 import StagingLandingPage from "@/pages/StagingLandingPage";
 import { supabase } from "@/integrations/supabase/client";
