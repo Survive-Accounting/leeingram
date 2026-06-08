@@ -336,7 +336,7 @@ export function CampusTemplateView({ page }: { page: CampusPageRow }) {
         e.stopPropagation();
         setPillsOpen(true);
         setTimeout(() => {
-          (pillsMountRef.current ?? root.querySelector('[data-campus-pills-slot]'))
+          root.querySelector('[data-campus-pills-slot]')
             ?.scrollIntoView({ behavior: "smooth", block: "center" });
         }, 60);
       } else if (text.startsWith("read reviews")) {
