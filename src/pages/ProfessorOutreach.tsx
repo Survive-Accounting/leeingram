@@ -927,7 +927,7 @@ function SchoolsPanel() {
                   return (
                     <tr key={s.id} className="hover:bg-muted/30">
                       <td className="px-3 py-2 font-medium">{s.school_name}</td>
-                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{s.slug}</td>
+                      
                       <td className="px-3 py-2 text-xs">
                         {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
                       </td>
