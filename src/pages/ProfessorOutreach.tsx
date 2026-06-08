@@ -122,12 +122,36 @@ function useSchools() {
     queryKey: ["outreach-schools"],
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
-        .from("outreach_schools").select("*").order("school_name");
+        .from("campuses")
+        .select("id,name,slug,course_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status")
+        .order("name");
       if (error) throw error;
-      return data ?? [];
+      const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
+      return (data ?? []).map((c: any): School => {
+        const raw = c.course_codes_json;
+        let codes: string[] = [];
+        if (Array.isArray(raw)) {
+          codes = raw.map((x: any) => (typeof x === "string" ? x : x?.code ?? x?.course_code ?? "")).filter(Boolean);
+        } else if (raw && typeof raw === "object") {
+          codes = Object.keys(raw);
+        }
+        const colors = [c.color_primary, c.color_secondary, c.color_tertiary].filter(Boolean) as string[];
+        const status = allowed.includes(c.landing_page_status) ? (c.landing_page_status as SchoolStatus) : "needs_review";
+        return {
+          id: c.id,
+          school_name: c.name ?? "",
+          slug: c.slug ?? "",
+          course_codes: codes,
+          mascot: c.mascot ?? null,
+          school_colors: colors,
+          landing_page_status: status,
+          waitlist_count: 0,
+        };
+      });
     },
   });
 }
+
 function useTemplates() {
   return useQuery({
     queryKey: ["outreach-templates"],
@@ -827,7 +851,7 @@ function SchoolsPanel() {
   const approve = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await (supabase as any)
-        .from("outreach_schools")
+        .from("campuses")
         .update({ landing_page_status: "approved" })
         .eq("id", id);
       if (error) throw error;
@@ -835,6 +859,7 @@ function SchoolsPanel() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-schools"] }); toast.success("Approved"); },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
+
 
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
@@ -943,32 +968,39 @@ function SchoolFormDialog({ open, school, onClose }: { open: boolean; school?: S
 
   const save = useMutation({
     mutationFn: async () => {
-      const payload: any = {
-        school_name: form.school_name?.trim(),
-        slug: (form.slug ?? "").trim() || slugify(form.school_name ?? ""),
-        course_codes: typeof form.course_codes === "string"
-          ? (form.course_codes as any).split(",").map((s: string) => s.trim()).filter(Boolean)
-          : (form.course_codes ?? []),
+      const codes = typeof form.course_codes === "string"
+        ? (form.course_codes as any).split(",").map((s: string) => s.trim()).filter(Boolean)
+        : (form.course_codes ?? []);
+      const colors = typeof form.school_colors === "string"
+        ? (form.school_colors as any).split(",").map((s: string) => s.trim()).filter(Boolean)
+        : (form.school_colors ?? []);
+      const name = form.school_name?.trim();
+      if (!name) throw new Error("School name required");
+
+      const fullPayload: any = {
+        name,
+        slug: (form.slug ?? "").trim() || slugify(name),
+        course_codes_json: codes,
         mascot: form.mascot?.trim() || null,
-        school_colors: typeof form.school_colors === "string"
-          ? (form.school_colors as any).split(",").map((s: string) => s.trim()).filter(Boolean)
-          : (form.school_colors ?? []),
+        color_primary: colors[0] ?? null,
+        color_secondary: colors[1] ?? null,
+        color_tertiary: colors[2] ?? null,
         landing_page_status: form.landing_page_status ?? "needs_review",
       };
-      if (!payload.school_name) throw new Error("School name required");
+
       if (school) {
-        // VAs can only change status
-        const update = isLee ? payload : { landing_page_status: payload.landing_page_status };
-        const { error } = await (supabase as any).from("outreach_schools").update(update).eq("id", school.id);
+        const update = isLee ? fullPayload : { landing_page_status: fullPayload.landing_page_status };
+        const { error } = await (supabase as any).from("campuses").update(update).eq("id", school.id);
         if (error) throw error;
       } else {
-        const { error } = await (supabase as any).from("outreach_schools").insert(payload);
+        const { error } = await (supabase as any).from("campuses").insert(fullPayload);
         if (error) throw error;
       }
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-schools"] }); toast.success("Saved"); onClose(); },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
+
 
   const locked = !isLee && !!school;
   return (
