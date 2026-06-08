@@ -243,6 +243,17 @@ export default function CampusPagesPanel() {
           }}
         />
       )}
+
+      {reviewPage && (
+        <ReviewColorsModal
+          page={reviewPage}
+          onClose={() => setReviewPage(null)}
+          onSaved={() => {
+            setReviewPage(null);
+            refetch();
+          }}
+        />
+      )}
     </div>
   );
 }
