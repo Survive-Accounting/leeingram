@@ -360,7 +360,7 @@ export function CampusTemplateView({ page }: { page: CampusPageRow }) {
         <SchoolEyebrowBar schoolName={page.school_name} palette={palette} />
         {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
         <StagingLandingPage />
-        <CourseCodesStrip codes={page.course_codes} palette={palette} />
+        
         {pillsMount &&
           createPortal(
             <BookTutoringPills
