@@ -23,6 +23,7 @@ import {
 import BookVirtualTutoring, {
   type BookVirtualTutoringHandle,
 } from "@/components/campus/BookVirtualTutoring";
+import { CampusContactContext } from "@/components/campus/CampusContactContext";
 
 const NAVY = "#14213D";
 
@@ -293,18 +294,16 @@ export default function CampusTemplatePage() {
     const contact = document.getElementById("contact-form");
     contact?.scrollIntoView({ behavior: "smooth", block: "start" });
     setTimeout(() => {
-      const textarea = contact?.querySelector("textarea") as HTMLTextAreaElement | null;
-      if (!textarea) return;
-      const msg =
-        "I'm not seeing my course listed, but I still need help with my _________ course.";
-      const setter = Object.getOwnPropertyDescriptor(
-        window.HTMLTextAreaElement.prototype,
-        "value"
-      )?.set;
-      setter?.call(textarea, msg);
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      textarea.focus();
-    }, 700);
+      window.dispatchEvent(
+        new CustomEvent("campus-contact-prefill", {
+          detail: {
+            message:
+              "I'm not seeing my course code listed, but I still need help with [your course here].",
+            notSeeingCourse: true,
+          },
+        })
+      );
+    }, 500);
   };
 
   // Inject the booking section directly below the hero (portal target).
@@ -360,20 +359,28 @@ export default function CampusTemplatePage() {
   }, []);
 
   return (
-    <div ref={rootRef} data-campus-slug={ctx.slug} className="relative">
-      {ctx.status !== "approved" && <NeedsReviewBanner />}
-      <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
-      {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
-      <StagingLandingPage />
-      {bookingMount &&
-        createPortal(
-          <BookVirtualTutoring
-            ref={bookingRef}
-            courseCodes={ctx.course_codes}
-            onNotSeeingCourse={scrollToContactAndPrefill}
-          />,
-          bookingMount
-        )}
-    </div>
+    <CampusContactContext.Provider
+      value={{
+        slug: ctx.slug,
+        schoolName: ctx.school_name,
+        courseCodes: ctx.course_codes,
+      }}
+    >
+      <div ref={rootRef} data-campus-slug={ctx.slug} className="relative">
+        {ctx.status !== "approved" && <NeedsReviewBanner />}
+        <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
+        {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
+        <StagingLandingPage />
+        {bookingMount &&
+          createPortal(
+            <BookVirtualTutoring
+              ref={bookingRef}
+              courseCodes={ctx.course_codes}
+              onNotSeeingCourse={scrollToContactAndPrefill}
+            />,
+            bookingMount
+          )}
+      </div>
+    </CampusContactContext.Provider>
   );
 }
