@@ -216,6 +216,7 @@ const AppRoutes = () => {
         <Route path="/join-org/:code" element={<JoinOrg />} />
         <Route path="/join/:code" element={<JoinOrg />} />
         <Route path="/post-checkout" element={<PostCheckout />} />
+        <Route path="/booking-prep" element={<BookingPrep />} />
         <Route path="/greek-landing" element={<GreekLandingPage />} />
         <Route path="/survive" element={<Navigate to="/content" replace />} />
         <Route path="/survive" element={<Navigate to="/" replace />} />
