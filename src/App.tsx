@@ -28,6 +28,7 @@ const GetOrgAccess = lazy(() => import("./pages/GetOrgAccess"));
 const OrgDashboard = lazy(() => import("./pages/OrgDashboard"));
 const JoinOrg = lazy(() => import("./pages/JoinOrg"));
 const PostCheckout = lazy(() => import("./pages/PostCheckout"));
+const BookingPrep = lazy(() => import("./pages/BookingPrep"));
 const GreekLandingPage = lazy(() => import("./pages/GreekLandingPage"));
 const SurviveHome = lazy(() => import("./pages/SurviveHome"));
 const ContentFactory = lazy(() => import("./pages/ContentFactory"));
