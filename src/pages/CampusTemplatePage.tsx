@@ -319,6 +319,7 @@ export default function CampusTemplatePage() {
     );
   }
 
+  const isLee = useIsLee();
   const bookingRef = useRef<BookVirtualTutoringHandle>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [bookingMount, setBookingMount] = useState<HTMLDivElement | null>(null);
