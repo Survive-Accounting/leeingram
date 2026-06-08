@@ -284,7 +284,8 @@ export function CampusTemplateView({ page }: { page: CampusPageRow }) {
       window.dispatchEvent(
         new CustomEvent("campus-contact-prefill", {
           detail: {
-            message: "Hey Lee! I need tutoring in ",
+            message:
+              "I'm not seeing my course listed, but I still need help with my accounting course.",
             notSeeingCourse: true,
           },
         })
