@@ -6127,6 +6127,7 @@ export type Database = {
           replied_at: string | null
           school_id: string | null
           sent_at: string | null
+          skip_landing_page: boolean
           source: string | null
           status: string
           updated_at: string
@@ -6154,6 +6155,7 @@ export type Database = {
           replied_at?: string | null
           school_id?: string | null
           sent_at?: string | null
+          skip_landing_page?: boolean
           source?: string | null
           status?: string
           updated_at?: string
@@ -6181,6 +6183,7 @@ export type Database = {
           replied_at?: string | null
           school_id?: string | null
           sent_at?: string | null
+          skip_landing_page?: boolean
           source?: string | null
           status?: string
           updated_at?: string
