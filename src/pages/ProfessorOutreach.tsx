@@ -749,11 +749,13 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => send.mutate()} disabled={!active || send.isPending}>
-            {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            Send
-          </Button>
+          <Button variant="outline" onClick={onClose}>{previewOnly ? "Close" : "Cancel"}</Button>
+          {!previewOnly && (
+            <Button onClick={() => send.mutate()} disabled={!active || send.isPending}>
+              {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Send
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
