@@ -20,9 +20,7 @@ import {
   DEFAULT_PALETTE,
   type SchoolPalette,
 } from "@/lib/schoolColorSafety";
-import BookVirtualTutoring, {
-  type BookVirtualTutoringHandle,
-} from "@/components/campus/BookVirtualTutoring";
+import BookTutoringPills from "@/components/campus/BookTutoringPills";
 import { CampusContactContext } from "@/components/campus/CampusContactContext";
 import { useIsLee } from "@/components/AccessRestrictedGuard";
 
@@ -320,11 +318,12 @@ export default function CampusTemplatePage() {
   }
 
   const isLee = useIsLee();
-  const bookingRef = useRef<BookVirtualTutoringHandle>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const [bookingMount, setBookingMount] = useState<HTMLDivElement | null>(null);
+  const [pillsMount, setPillsMount] = useState<HTMLDivElement | null>(null);
+  const [pillsOpen, setPillsOpen] = useState(false);
 
   const scrollToContactAndPrefill = () => {
+    setPillsOpen(false);
     const contact = document.getElementById("contact-form");
     contact?.scrollIntoView({ behavior: "smooth", block: "start" });
     setTimeout(() => {
@@ -339,7 +338,8 @@ export default function CampusTemplatePage() {
     }, 500);
   };
 
-  // Inject the booking section directly below the hero (portal target).
+  // Mount pills container as the LAST child of the hero so they appear
+  // directly below the Book Tutoring / Read Reviews button row.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -347,11 +347,11 @@ export default function CampusTemplatePage() {
     let tries = 0;
     const tryMount = () => {
       const hero = root.querySelector('[data-export-id="hero"]');
-      if (hero && hero.parentNode) {
+      if (hero) {
         mount = document.createElement("div");
-        mount.setAttribute("data-campus-booking-slot", "");
-        hero.parentNode.insertBefore(mount, hero.nextSibling);
-        setBookingMount(mount);
+        mount.setAttribute("data-campus-pills-slot", "");
+        hero.appendChild(mount);
+        setPillsMount(mount);
         return true;
       }
       return false;
@@ -371,20 +371,26 @@ export default function CampusTemplatePage() {
     };
   }, []);
 
-  // Intercept hero "Book Tutoring" clicks on this campus page only.
+  // Intercept hero "Book Tutoring" → toggle pills.
+  // Intercept hero "Read Reviews" → smooth scroll to #reviews-section.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const handler = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
-      const btn = target?.closest("button");
+      const btn = target?.closest("button, a");
       if (!btn || !root.contains(btn)) return;
-      if (btn.closest("#book-virtual-tutoring")) return;
       const text = (btn.textContent || "").trim().toLowerCase();
       if (text.startsWith("book tutoring")) {
         e.preventDefault();
         e.stopPropagation();
-        bookingRef.current?.scrollIntoViewAndPrompt();
+        setPillsOpen((v) => !v);
+      } else if (text.startsWith("read reviews")) {
+        e.preventDefault();
+        e.stopPropagation();
+        document
+          .getElementById("reviews-section")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     };
     root.addEventListener("click", handler, true);
@@ -404,14 +410,14 @@ export default function CampusTemplatePage() {
         <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
         {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
         <StagingLandingPage />
-        {bookingMount &&
+        {pillsMount &&
           createPortal(
-            <BookVirtualTutoring
-              ref={bookingRef}
+            <BookTutoringPills
+              open={pillsOpen}
               courseCodes={ctx.course_codes}
               onNotSeeingCourse={scrollToContactAndPrefill}
             />,
-            bookingMount
+            pillsMount
           )}
       </div>
     </CampusContactContext.Provider>

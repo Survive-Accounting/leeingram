@@ -1,68 +1,44 @@
-## Professor Outreach MVP
+## Goal
+Remove the standalone "Book Virtual Accounting Tutoring" section. Make Book Tutoring an inline toggle that reveals course pills directly under the hero CTAs, each pill opening the correct Square booking link in a new tab. Wire Read Reviews to scroll to the testimonials section.
 
-Wipe the previous `professor_leads` / `professor_email_events` tables and rebuild a clean, role-split CRM at `/outreach`. Lee = full admin. King (identified via `va_accounts.email`) = view + send + notes only, capped at 50 sends/day, cannot edit locked templates.
+## Changes
 
----
+### 1. `src/lib/squareBookingLinks.ts` (new)
+- Export the four Square URLs as constants (`INTRO_1`, `INTRO_2`, `INTERMEDIATE_1`, `INTERMEDIATE_2`).
+- Export `getSquareLinkForCourseCode(code: string): string | null` that auto-infers level from the numeric portion of the code:
+  - Extract first integer found in the code.
+  - Map by hundreds digit (or first digit of 3-digit / 4-digit number):
+    - `1xx` or `2xxx` ending in `1` → Intro 1
+    - `2xx` → Intro 2
+    - `3xx` → Intermediate 1
+    - `4xx` → Intermediate 2
+  - More precise rule: take the last 3 digits, then bucket by first digit (1→Intro1, 2→Intro2, 3→Int1, 4→Int2). Handles ACCY 201/202/303/304, ACC 2301/2302/3311/3312, ACCT 201/202/301/302, etc.
+  - Return null if no match (button still opens generic Square location URL as fallback).
 
-### 1. Database (single migration, wipes prior outreach tables)
+### 2. `src/components/campus/BookVirtualTutoring.tsx` → repurpose as `BookTutoringPills`
+- Strip the section wrapper, headline, subheadline, dropdown, and Square placeholder.
+- Component renders only the pills row (course code pills + "Not seeing your course?" pill) with a smooth height/opacity transition (CSS max-height + opacity, ~200ms).
+- Controlled by `open` prop from parent so the hero button toggles it.
+- Pill click → `window.open(getSquareLinkForCourseCode(code) ?? FALLBACK, "_blank", "noopener")`.
+- "Not seeing your course?" → calls `onNotSeeingCourse` (existing prefill scroll behavior preserved).
+- Keep `forwardRef` exposing `scrollIntoViewAndPrompt` only if still needed; otherwise remove (parent now owns open state).
 
-- `outreach_schools` — `school_name`, `slug` (unique), `course_codes` (text[]), `mascot`, `school_colors` (text[]), `landing_page_status` ('needs_review'|'approved'|'needs_edit'), `waitlist_count` (int default 0).
-- `outreach_leads` — `school_id` FK, `email` (unique), `first_name`, `last_name`, `affiliation`, `department`, `course_notes`, `source`, `status` ('not_sent'|'sent'|'replied'|'bounced'|'complained'), `sent_at`, `last_message_id`, `opens_count`, `clicks_count`, `replied_at`, `bounced_at`, `notes`, `follow_up_1_sent_at`, `follow_up_2_sent_at`.
-- `outreach_email_templates` — `name`, `subject`, `body`, `is_locked`, `is_active` (only one active at a time, enforced by partial unique index).
-- `outreach_email_events` — append-only Resend webhook log (`lead_id`, `message_id`, `event_type`, `payload`).
-- `outreach_waitlist_signups` — `school_id`, `name`, `email`, `course`, `need_help_with`, `created_at`. Trigger increments `outreach_schools.waitlist_count`.
-- `outreach_send_log` — `sender_email`, `lead_id`, `sent_at` (used to count today's sends for King's 50/day cap).
-- RLS + GRANTs: authenticated read/write for all admin/VA tables; `anon` insert-only on `outreach_waitlist_signups`; `anon` select on `outreach_schools` (for public landing pages).
-- Seed default active template with the spec body and `[Booking Link]` placeholder.
+### 3. `src/pages/CampusTemplatePage.tsx`
+- Replace portal-after-hero injection of the full section with a portal that mounts the pills strip directly beneath the hero button row (target a stable selector inside the hero, or mount as a sibling immediately after hero with minimal vertical spacing).
+- Hold `pillsOpen` state on the page. Hero click handler:
+  - "Book Tutoring" → toggle `pillsOpen` (open if closed, close if open).
+  - "Read Reviews" → smooth scroll to the testimonials/"From students who studied with Lee" section. Identify that section in `StagingLandingPage` and add a stable id (`id="student-reviews"`) if not present; scroll via `document.getElementById("student-reviews")?.scrollIntoView({ behavior: "smooth" })`.
+- Remove the auto-prompt-on-Book-Tutoring scroll behavior (no longer scrolls; pills appear in place).
 
-### 2. Roles
+### 4. `src/pages/StagingLandingPage.tsx` (light touch)
+- Locate the testimonials section ("From students who studied with Lee") and add `id="student-reviews"` to its outer element so Read Reviews can target it. No visual changes.
 
-- Lee → existing `useIsLee()`.
-- King → `va_accounts` row, surfaced via a new `useIsOutreachVa()` (checks `va_accounts.email === current user email` and not Lee). Add `/outreach` (already restricted to Lee) → expand `AccessRestrictedGuard` to allow King's specific VA email through.
+## Out of scope
+- Hero copy, layout, contact form, admin preview bar, schools/leads workflow.
+- No DB changes; course-code → Square mapping is pure client logic.
 
-### 3. Pages (all under `/outreach`, tabbed layout)
-
-`src/pages/ProfessorOutreach.tsx` — full rebuild with tabs:
-
-1. **Dashboard tab** — metric cards (Total Leads, Not Sent, Sent Today, Daily Limit `X/50`, Delivered, Opens, Clicks, Replies, Waitlist Signups) + lead table with filters (Not Sent / Sent / Replied / By School dropdown / Landing Page Needs Review / Ready to Send) and row actions (View Lead drawer, View Landing Page link, Send Email, Mark Replied, Add Note).
-2. **Import tab** (Lee only) — CSV upload, parse client-side with PapaParse, preview, dedupe by email, auto-create schools by name (slug = kebab-case), commit and show summary (`imported / duplicates / schools created`).
-3. **Schools tab** — list of schools with landing page status; click row → edit panel (name, slug, course codes, mascot, colors, status). Lee can edit all; King can flip status between Needs Review / Approved / Needs Edit.
-4. **Templates tab** (Lee only) — list templates, edit subject/body, toggle locked/active. King sees a read-only preview from the lead drawer.
-
-### 4. Public landing page
-
-`src/pages/OutreachSchoolLanding.tsx` at route `/outreach/school/:slug` (public, no auth). Renders headline `Accounting Help for [School Name]`, subheadline, course code list, waitlist form (Name, Email, Course, What do you need help with?). Form inserts into `outreach_waitlist_signups`. Branded with navy/red per design system.
-
-### 5. Send-Email flow
-
-Replace existing `supabase/functions/outreach-send-email/index.ts`:
-- Auth via `getClaims`; identify sender email.
-- If sender is not Lee, count today's rows in `outreach_send_log` for that sender → reject with 429 + `daily_limit_reached` when ≥ 50.
-- Fetch active template, merge `[First Name]`, `[Booking Link]` (constant placeholder for now), and optional approved landing page URL.
-- Send via Resend (`from: Lee Ingram <lee@mail.surviveaccounting.com>`, `reply_to: lee@surviveaccounting.com`) with tags `lead_id`, `campaign=professor_outreach`.
-- Update lead `status='sent'`, `sent_at`, `last_message_id`; insert send_log row; insert email_event 'sent'.
-
-Preview modal in UI (`SendEmailModal`) shows merged subject + body + recipient + optional landing page link before confirming. Body is read-only when template is locked.
-
-Keep existing `outreach-resend-webhook` function but point it at the new tables (events table + lead counters for delivered/opened/clicked/bounced/complained).
-
-### 6. Files touched
-
-**New**
-- `supabase/migrations/<ts>_outreach_mvp.sql`
-- `src/pages/OutreachSchoolLanding.tsx`
-- `src/components/outreach/` — `LeadsTable.tsx`, `LeadDrawer.tsx`, `ImportLeadsPanel.tsx`, `SchoolsPanel.tsx`, `TemplatesPanel.tsx`, `SendEmailModal.tsx`, `MetricsCards.tsx`
-- `src/hooks/useOutreachRole.ts`
-
-**Edited**
-- `src/pages/ProfessorOutreach.tsx` — rewritten as tabbed shell
-- `src/App.tsx` — add `/outreach/school/:slug` public route
-- `src/components/AccessRestrictedGuard.tsx` — allow King's VA email at `/outreach`
-- `supabase/functions/outreach-send-email/index.ts` — template merge + 50/day cap
-- `supabase/functions/outreach-resend-webhook/index.ts` — point at new tables
-
-### 7. Explicitly out of scope
-
-- Automated follow-up sequences (placeholder columns only).
-- Real booking link (uses `[Booking Link]` placeholder until Lee provides URL).
-- Integrating with `campuses` table — schools are a separate lightweight namespace.
+## Verification
+- Open `/school/:slug` in preview, click Book Tutoring → pills slide in under buttons; click again → collapse.
+- Click each pill → new tab opens correct Square URL.
+- Click Read Reviews → page scrolls smoothly to testimonials.
+- Verify on `/template` (defaults: ACCY 201/202/303/304) all four map correctly.
