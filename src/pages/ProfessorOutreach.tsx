@@ -162,7 +162,6 @@ function useTodaySends(senderEmail: string | null) {
 export default function ProfessorOutreachPage() {
   const { isLee, canImportLeads, canEditTemplates } = useOutreachRole();
   const [tab, setTab] = useState("dashboard");
-  const [dashboardFilter, setDashboardFilter] = useState<string>("all");
 
   return (
     <AccessRestrictedGuard>
