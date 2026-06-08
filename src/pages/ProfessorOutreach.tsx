@@ -117,6 +117,29 @@ function useLeads() {
     },
   });
 }
+
+const SA_COURSE_ORDER = ["intro-accounting-1", "intro-accounting-2", "intermediate-accounting-1", "intermediate-accounting-2"];
+export function extractCourseCodes(raw: any): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map((x: any) => (typeof x === "string" ? x : x?.local_course_code ?? x?.code ?? x?.course_code ?? "")).filter(Boolean);
+  }
+  if (typeof raw === "object") {
+    const codes: string[] = [];
+    const seen = new Set<string>();
+    for (const k of SA_COURSE_ORDER) {
+      const v = raw[k]?.local_course_code;
+      if (v) { codes.push(v); seen.add(k); }
+    }
+    for (const [k, v] of Object.entries(raw)) {
+      if (seen.has(k)) continue;
+      const code = (v as any)?.local_course_code;
+      if (code) codes.push(code);
+    }
+    return codes;
+  }
+  return [];
+}
 function useSchools() {
   return useQuery({
     queryKey: ["outreach-schools"],
