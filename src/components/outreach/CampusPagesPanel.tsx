@@ -13,8 +13,16 @@ import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
-import { ExternalLink, Pencil, Check, Plus, Loader2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { ExternalLink, Pencil, Check, Plus, Loader2, Palette, X } from "lucide-react";
 import { toast } from "sonner";
+import {
+  buildSchoolPalette,
+  DEFAULT_PALETTE,
+  colorReport,
+  type SchoolPalette,
+} from "@/lib/schoolColorSafety";
+import { CourseCodesStrip } from "@/pages/CampusTemplatePage";
 
 type PageStatus = "needs_review" | "approved";
 
