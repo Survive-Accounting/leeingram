@@ -399,7 +399,7 @@ export default function CampusTemplatePage() {
       }}
     >
       <div ref={rootRef} data-campus-slug={ctx.slug} className="relative">
-        {ctx.status !== "approved" && <NeedsReviewBanner />}
+        {isLee && ctx.status !== "approved" && <AdminPreviewBar slug={ctx.slug} />}
         <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
         {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
         <StagingLandingPage />
