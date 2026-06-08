@@ -406,7 +406,7 @@ function ReadyToSendPanel() {
       if (!l.email) return false;
       const s = l.school_id ? schoolMap.get(l.school_id) : null;
       if (!s) return false;
-      const lpOk = s.landing_page_status === "approved" || (l as any).skip_landing_page === true;
+      const lpOk = s.approval_status === "approved" || (l as any).skip_landing_page === true;
       return lpOk;
     });
   }, [leads, schoolMap, hasActiveTemplate]);
