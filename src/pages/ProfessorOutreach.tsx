@@ -673,7 +673,7 @@ function fmt(d: string | null) {
 // ============================================================
 // SEND EMAIL DIALOG
 // ============================================================
-function SendEmailDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void }) {
+function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; onClose: () => void; previewOnly?: boolean }) {
   const qc = useQueryClient();
   const { data: templates = [] } = useTemplates();
   const { data: schools = [] } = useSchools();
