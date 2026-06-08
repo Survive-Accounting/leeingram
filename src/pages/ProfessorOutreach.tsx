@@ -33,6 +33,8 @@ import { useAuth } from "@/contexts/AuthContext";
 // ============================================================
 type LeadStatus = "not_sent" | "sent" | "replied" | "bounced" | "complained";
 type SchoolStatus = "needs_review" | "approved" | "needs_edit";
+type ApprovalStatus = "not_reviewed" | "needs_review" | "approved" | "needs_fix";
+type TextbookStatus = "same_textbook_confirmed" | "different_textbook" | "textbook_not_viewable" | "not_checked";
 
 interface School {
   id: string;
@@ -43,6 +45,18 @@ interface School {
   school_colors: string[];
   landing_page_status: SchoolStatus;
   waitlist_count: number;
+  approval_status: ApprovalStatus;
+  course_codes_reviewed: boolean;
+  course_code_notes: string | null;
+  textbook_status: TextbookStatus;
+  textbook_notes: string | null;
+  colors_reviewed: boolean;
+  use_school_colors: boolean | null;
+  landing_page_reviewed: boolean;
+  approved_by: string | null;
+  approved_at: string | null;
+  review_notes: string | null;
+  ready_for_outreach: boolean;
 }
 
 interface Lead {
