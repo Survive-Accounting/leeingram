@@ -717,7 +717,7 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
     <Dialog open={!!lead} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Send outreach email</DialogTitle>
+          <DialogTitle>{previewOnly ? "Preview outreach email" : "Send outreach email"}</DialogTitle>
           <DialogDescription>
             To <span className="font-mono">{lead?.email}</span> {school && <>· {school.school_name}</>}
           </DialogDescription>
