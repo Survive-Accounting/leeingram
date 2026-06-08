@@ -163,9 +163,14 @@ export default function CampusPagesPanel() {
                   <td className="px-3 py-2 font-medium">{p.school_name}</td>
                   <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{p.slug}</td>
                   <td className="px-3 py-2">
-                    <Badge variant="outline" className={STATUS_COLOR[p.status]}>
-                      {STATUS_LABEL[p.status]}
-                    </Badge>
+                    <div className="flex flex-col gap-1">
+                      <Badge variant="outline" className={STATUS_COLOR[p.status]}>
+                        {STATUS_LABEL[p.status]}
+                      </Badge>
+                      <Badge variant="outline" className={COLOR_STATUS_COLOR[p.color_review_status]}>
+                        {COLOR_STATUS_LABEL[p.color_review_status]}
+                      </Badge>
+                    </div>
                   </td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">
                     {p.course_codes?.length ? p.course_codes.join(", ") : "—"}
