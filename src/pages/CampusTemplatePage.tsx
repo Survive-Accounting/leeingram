@@ -286,6 +286,7 @@ export default function CampusTemplatePage() {
 
   const bookingRef = useRef<BookVirtualTutoringHandle>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const [bookingMount, setBookingMount] = useState<HTMLDivElement | null>(null);
 
   const scrollToContactAndPrefill = () => {
     const contact = document.getElementById("contact-form");
@@ -304,6 +305,38 @@ export default function CampusTemplatePage() {
       textarea.focus();
     }, 700);
   };
+
+  // Inject the booking section directly below the hero (portal target).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let mount: HTMLDivElement | null = null;
+    let tries = 0;
+    const tryMount = () => {
+      const hero = root.querySelector('[data-export-id="hero"]');
+      if (hero && hero.parentNode) {
+        mount = document.createElement("div");
+        mount.setAttribute("data-campus-booking-slot", "");
+        hero.parentNode.insertBefore(mount, hero.nextSibling);
+        setBookingMount(mount);
+        return true;
+      }
+      return false;
+    };
+    if (!tryMount()) {
+      const iv = setInterval(() => {
+        tries += 1;
+        if (tryMount() || tries > 20) clearInterval(iv);
+      }, 100);
+      return () => {
+        clearInterval(iv);
+        mount?.remove();
+      };
+    }
+    return () => {
+      mount?.remove();
+    };
+  }, []);
 
   // Intercept hero "Book Tutoring" clicks on this campus page only.
   useEffect(() => {
@@ -331,11 +364,15 @@ export default function CampusTemplatePage() {
       <SchoolEyebrowBar schoolName={ctx.school_name} palette={palette} />
       {palette.usingSchoolColors && <HeroGlow color={palette.heroGlow} />}
       <StagingLandingPage />
-      <BookVirtualTutoring
-        ref={bookingRef}
-        courseCodes={ctx.course_codes}
-        onNotSeeingCourse={scrollToContactAndPrefill}
-      />
+      {bookingMount &&
+        createPortal(
+          <BookVirtualTutoring
+            ref={bookingRef}
+            courseCodes={ctx.course_codes}
+            onNotSeeingCourse={scrollToContactAndPrefill}
+          />,
+          bookingMount
+        )}
     </div>
   );
 }
