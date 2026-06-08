@@ -331,8 +331,7 @@ export default function CampusTemplatePage() {
       window.dispatchEvent(
         new CustomEvent("campus-contact-prefill", {
           detail: {
-            message:
-              "I'm not seeing my course code listed, but I still need help with [your course here].",
+            message: "Hey Lee! I need tutoring in ",
             notSeeingCourse: true,
           },
         })
