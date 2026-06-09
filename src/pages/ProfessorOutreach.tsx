@@ -27,6 +27,7 @@ import CampusPagesPanel from "@/components/outreach/CampusPagesPanel";
 import ApproveCampusModal from "@/components/outreach/ApproveCampusModal";
 import MetricsPanel from "@/components/outreach/MetricsPanel";
 import { useOutreachRole } from "@/hooks/useOutreachRole";
+import { useVaAccount } from "@/hooks/useVaAccount";
 import { useAuth } from "@/contexts/AuthContext";
 
 // ============================================================
