@@ -190,7 +190,7 @@ export default function CampusFilterBar({
           <div className="flex items-baseline gap-2">
             <h2 className="text-sm font-semibold">Campuses</h2>
             <span className="text-xs text-muted-foreground">
-              {filteredCount} of {totalCount}
+              {filteredCount}
             </span>
           </div>
           {studentsTotal != null && (
@@ -198,7 +198,7 @@ export default function CampusFilterBar({
               className="text-[11px] text-muted-foreground"
               title={`Sum of AI-estimated accounting-course enrollments (Intro 1 + Intro 2 + Int I + Int II) across the ${filteredCount} visible campuses. ${studentsMissingCount ?? 0} campuses have no estimate yet and are excluded.`}
             >
-              ~{studentsTotal.toLocaleString()} students/yr
+              ~{studentsTotal.toLocaleString()} target students/yr
             </span>
           )}
         </div>
