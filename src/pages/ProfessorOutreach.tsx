@@ -1338,7 +1338,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
           <h2 className="text-sm font-semibold">Campuses</h2>
-          <span className="text-xs text-muted-foreground">{filtered.length} of {schools.length}</span>
+          <span className="text-xs text-muted-foreground">{filtered.length}</span>
           <Input
             placeholder="Search campuses, course codes…"
             className="h-9 max-w-xs"
