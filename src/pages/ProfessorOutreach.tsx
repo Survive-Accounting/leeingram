@@ -1565,17 +1565,6 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                               <Check className="h-3.5 w-3.5" /> Review
                             </Button>
                           )}
-                          {isLee && (
-                            isArchived ? (
-                              <Button size="sm" variant="ghost" title="Unarchive" onClick={() => handleUnarchive(s)}>
-                                <ArchiveRestore className="h-3.5 w-3.5" />
-                              </Button>
-                            ) : (
-                              <Button size="sm" variant="ghost" title="Archive (remove from outreach)" onClick={() => handleArchive(s)}>
-                                <Archive className="h-3.5 w-3.5" />
-                              </Button>
-                            )
-                          )}
                         </div>
                       </td>
                     </tr>
