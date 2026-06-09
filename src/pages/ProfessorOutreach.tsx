@@ -574,6 +574,8 @@ function ReadyToSendPanel() {
 // ============================================================
 function LeadsTabContent() {
   const [category, setCategory] = useState<"professors" | "students">("professors");
+  const { data: leads = [] } = useLeads();
+  const total = category === "professors" ? leads.length : 0;
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -596,6 +598,7 @@ function LeadsTabContent() {
             </SelectItem>
           </SelectContent>
         </Select>
+        <span className="text-sm font-medium text-muted-foreground">{total.toLocaleString()} total</span>
       </div>
       {category === "professors" ? <AllLeadsPanel /> : <StudentLeadsPanel />}
     </div>
@@ -610,8 +613,8 @@ function AllLeadsPanel() {
   const senderEmail = user?.email?.toLowerCase() ?? null;
   const { data: leads = [], isLoading, refetch, isRefetching } = useLeads();
   const { data: schools = [] } = useSchools();
+  const { data: assignedCampuses = [] } = useAssignedCampuses();
   const { data: todaySent = 0 } = useTodaySends(senderEmail);
-  const [filter, setFilter] = useState<string>("all");
   const [schoolFilter, setSchoolFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [sending, setSending] = useState<Lead | null>(null);
@@ -619,20 +622,16 @@ function AllLeadsPanel() {
 
   const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
 
+  const visibleSchools = useMemo(() => {
+    const assignedNames = new Set(assignedCampuses.map((c) => c.name.toLowerCase().trim()));
+    const importedSchoolIds = new Set(leads.map((l) => l.school_id).filter(Boolean) as string[]);
+    return schools.filter(
+      (s) => importedSchoolIds.has(s.id) || assignedNames.has(s.school_name.toLowerCase().trim())
+    );
+  }, [schools, leads, assignedCampuses]);
+
   const filtered = useMemo(() => {
     return leads.filter((l) => {
-      if (filter === "not_sent" && l.status !== "not_sent") return false;
-      if (filter === "sent" && l.status !== "sent") return false;
-      if (filter === "replied" && l.status !== "replied") return false;
-      if (filter === "needs_review") {
-        const s = l.school_id ? schoolMap.get(l.school_id) : null;
-        if (s?.landing_page_status !== "needs_review") return false;
-      }
-      if (filter === "ready_to_send") {
-        const s = l.school_id ? schoolMap.get(l.school_id) : null;
-        const lpOk = s?.approval_status === "approved" || (l as any).skip_landing_page === true;
-        if (l.status !== "not_sent" || !lpOk) return false;
-      }
       if (schoolFilter !== "all" && l.school_id !== schoolFilter) return false;
       if (search) {
         const q = search.toLowerCase();
@@ -642,29 +641,18 @@ function AllLeadsPanel() {
       }
       return true;
     });
-  }, [leads, filter, schoolFilter, search, schoolMap]);
+  }, [leads, schoolFilter, search, schoolMap]);
 
   return (
     <div className="space-y-3">
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
           <Input placeholder="Search…" className="h-9 max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <Select value={filter} onValueChange={setFilter}>
-            <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="not_sent">Not Sent</SelectItem>
-              <SelectItem value="sent">Sent</SelectItem>
-              <SelectItem value="replied">Replied</SelectItem>
-              <SelectItem value="needs_review">Landing Page Needs Review</SelectItem>
-              <SelectItem value="ready_to_send">Ready to Send</SelectItem>
-            </SelectContent>
-          </Select>
           <Select value={schoolFilter} onValueChange={setSchoolFilter}>
             <SelectTrigger className="h-9 w-52"><SelectValue placeholder="By school" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All schools</SelectItem>
-              {schools.map((s) => (
+              {visibleSchools.map((s) => (
                 <SelectItem key={s.id} value={s.id}>{s.school_name}</SelectItem>
               ))}
             </SelectContent>
