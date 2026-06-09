@@ -377,24 +377,49 @@ export default function ApproveCampusModal({
 
 
             {/* STEP 1 — Course Codes */}
-            <TabsContent value="1" className="space-y-3 pt-4">
-              <p className="text-xs text-muted-foreground">
-                Enter the course code for each course family at {school.school_name}. Leave blank if not offered.
-              </p>
-              <div className="space-y-2">
-                {FAMILIES.map((f) => (
-                  <div key={f.key} className="grid grid-cols-[1fr,220px] items-center gap-3 rounded-md border p-2.5">
-                    <Label className="text-sm font-medium">{f.label}</Label>
-                    <Input
-                      value={familyCodes[f.key] ?? ""}
-                      onChange={(e) => updateFamilyCode(f.key, e.target.value)}
-                      placeholder="e.g. ACCY 201"
-                      className="h-9"
-                    />
-                  </div>
-                ))}
+            <TabsContent value="1" className="space-y-4 pt-4">
+              <div className="overflow-hidden rounded-md border">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50">
+                    <tr>
+                      <th className="text-left font-medium px-3 py-2 w-[60%]">Course Family</th>
+                      <th className="text-left font-medium px-3 py-2">Course Code</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {FAMILIES.map((f) => (
+                      <tr key={f.key}>
+                        <td className="px-3 py-2">{f.label}</td>
+                        <td className="px-3 py-2">
+                          <Input
+                            value={familyCodes[f.key] ?? ""}
+                            onChange={(e) => updateFamilyCode(f.key, e.target.value)}
+                            placeholder="e.g. ACCY 201"
+                            className="h-8"
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                  {autoSaving ? (
+                    <><Loader2 className="h-3 w-3 animate-spin" /> Saving…</>
+                  ) : lastSavedAt ? (
+                    <><CheckCircle2 className="h-3 w-3 text-emerald-600" /> Saved</>
+                  ) : (
+                    <>Auto-saves as you type</>
+                  )}
+                </span>
+                <div className="flex gap-2">
+                  <Button variant="outline" disabled>Previous</Button>
+                  <Button onClick={() => setStep("2")}>Next Step</Button>
+                </div>
               </div>
             </TabsContent>
+
 
             {/* STEP 2 — Textbook Research */}
             <TabsContent value="2" className="space-y-3 pt-4">
