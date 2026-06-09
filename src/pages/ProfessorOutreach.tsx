@@ -1153,13 +1153,12 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((s) => {
-                  const codes = s.course_codes ?? [];
                   const isApproved = s.approval_status === "approved";
                   return (
                     <tr key={s.id} className="hover:bg-muted/30">
                       <td className="px-3 py-2 font-medium">{s.school_name}</td>
                       <td className="px-3 py-2 text-xs">
-                        {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
+                        <InlineCourseCodesEditor school={s} onSaved={refetch} />
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex justify-end items-center gap-1.5">
