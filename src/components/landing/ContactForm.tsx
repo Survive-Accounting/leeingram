@@ -146,6 +146,12 @@ export default function ContactForm() {
         >
           Need Help? Get in touch.
         </h2>
+        <p
+          className="text-center text-white/70 text-[14px] sm:text-[15px]"
+          style={{ fontFamily: "Inter, sans-serif" }}
+        >
+          I personally read and reply to all messages.
+        </p>
         <div className="mb-10" />
 
         <div
