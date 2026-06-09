@@ -1042,13 +1042,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   };
   const [editing, setEditing] = useState<School | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "archived">("all");
+  const showArchived = statusFilter === "archived";
   const [generating, setGenerating] = useState<null | "all" | string>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [assignedOnly, setAssignedOnly] = useState(false);
   const [secOnly, setSecOnly] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [assignKingOpen, setAssignKingOpen] = useState(false);
   const [bulkArchiving, setBulkArchiving] = useState(false);
@@ -1154,9 +1154,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     const q = search.trim().toLowerCase();
     const base = schools.filter((s) => {
       const isArchived = !!s.archived_at;
-      if (!showArchived && isArchived) return false;
-      if (showArchived && !isArchived) return false;
-      if (statusFilter !== "all" && s.approval_status !== statusFilter) return false;
+      if (statusFilter === "archived") {
+        if (!isArchived) return false;
+      } else {
+        if (isArchived) return false;
+        if (statusFilter === "approved" && s.approval_status !== "approved") return false;
+        if (statusFilter === "pending" && s.approval_status === "approved") return false;
+      }
       if (assignedOnly && !assignedSchoolIds.has(s.id)) return false;
       if (secOnly && !s.is_sec) return false;
       if (!q) return true;
@@ -1352,11 +1356,10 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
             <SelectTrigger className="h-9 w-[170px]"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All approval statuses</SelectItem>
-              <SelectItem value="not_reviewed">Not Reviewed</SelectItem>
-              <SelectItem value="needs_review">Needs Review</SelectItem>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
               <SelectItem value="approved">Approved</SelectItem>
-              <SelectItem value="needs_fix">Needs Fix</SelectItem>
+              <SelectItem value="archived">Archived ({archivedCount})</SelectItem>
             </SelectContent>
           </Select>
           {canImportLeads && (
@@ -1385,15 +1388,6 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             />
             🏈 SEC only
           </label>
-          {isLee && (
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none" title={`${archivedCount} archived`}>
-              <Checkbox
-                checked={showArchived}
-                onCheckedChange={(v) => setShowArchived(!!v)}
-              />
-              <Archive className="h-3 w-3" /> Archived ({archivedCount})
-            </label>
-          )}
           {isLee && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
