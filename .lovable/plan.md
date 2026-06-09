@@ -1,98 +1,50 @@
-# Campuses Table: Filter-First + Bulk Assignment Workflow
+## 1. Assign-to-King modal: one field, "Due by"
 
-Rebuild the Campuses tab on `/outreach` (ProfessorOutreach.tsx) around a filter-first workflow so Lee can methodically batch-assign campuses to King.
+- Remove the **Schedule day** date picker entirely.
+- Rename **Due date (optional)** → **Due by (optional)**.
+- On submit, when a Due by date is set:
+  - Write it to `campuses.due_date` (unchanged).
+  - **Also** insert one row per campus into `outreach_va_campus_assignments` with `va_account_id = King`, `assigned_for_date = due_by`, `assigned_by_email`, `notes` — i.e. the behavior the old "Schedule day" field had.
+  - Keep the existing dedupe (skip campuses already on King's grid for that date) and the "Undo schedule" toast action.
+- Helper text under the field: "Pins these campuses to King's queue for that day."
+- Modal subtitle drops "Optionally schedule for a specific day."
 
-## 1. Schema changes (new migration)
+No DB migration needed — fields already exist.
 
-Add to `outreach_schools` (the campus row table used in this view):
+## 2. Today's Work → "Due Today"
 
-- `assigned_to text` — e.g. "king", "lee", null
-- `assignment_batch text` — free-text batch name
-- `assignment_status text` — enum-like: `not_assigned | assigned | in_progress | approved | blocked` (default `not_assigned`)
-- `assigned_at timestamptz`
-- `due_date date`
-- `assignment_notes text`
+Rename the eyebrow label "TODAY'S WORK" → **"DUE TODAY"** in the top card on the Home tab. Keep the existing daily-target headline, progress bar, and "Approved today X / 20" sidebar exactly as they are.
 
-Plus a `outreach_saved_views` table for per-user saved filter sets:
+## 3. Replace 3-card QuickActionsRow with a step-by-step Due Today checklist
 
-- `id`, `user_id`, `name`, `filters jsonb`, `is_shared bool`, `created_at`, `updated_at`
-- RLS: owner read/write; shared rows readable by any authenticated admin
-- GRANTs to `authenticated` + `service_role`
+Delete the current `QuickActionsRow` (three side-by-side cards: Approve Campus Details, Import Professors, Send Cold Emails). Replace it with a single Card containing three numbered steps stacked vertically. All three steps are scoped to **today's campuses** = campuses in `outreach_va_campus_assignments` where `assigned_for_date = today (Chicago)` and `va_account_id = King`.
 
-Seed four built-in views (stored as `is_shared=true`, owned by Lee or system):
-Test Batch · High Tuition Campuses · SEC Campuses · Unassigned High-Priority Campuses.
+### STEP 1 — Approve {N} campuses for outreach today
+- Bullet list of today's campus names (linked → opens that campus row on the Campuses tab). Each row shows a small check when `approval_status = 'approved'`.
+- Batch stats line beneath the list:
+  - `~$XX,XXX avg tuition/yr` — average of `annual_tuition_out_state_cents ?? annual_tuition_in_state_cents` across today's campuses with a value.
+  - `~NNN,NNN target students/yr` — sum of `tam_total_base` across today's campuses (skip nulls), matching the toolbar format.
+- Empty state: "No campuses due today. Assign some from the Campuses tab."
 
-## 2. Filter bar (replaces dual-sort UI)
+### STEP 2 — Import accounting professors for each campus
+- One row per today's campus with: campus name, professor count, an **Import** button that opens the existing Import Professors flow pre-scoped to that campus.
+- Aggregate metric beneath: `X of N campuses have professors`.
 
-New `<CampusFilterBar />` above the table:
+### STEP 3 — Schedule / send out cold emails
+- Aggregate metric: `X ready · Y sent today` scoped to today's campuses.
+- Primary button: **Go to Email Queue** → jumps to the Ready-to-Send tab pre-filtered to today's campuses.
 
-- **Tuition range**: Min / Max numeric inputs
-- **Student count range**: Min / Max numeric inputs
-- **Campus Status** select: All · Not Reviewed · Needs Review · Approved · Ready for Outreach · Assigned
-- **Conference / Region**:
-  - SEC-only toggle
-  - State dropdown (from existing campus.state values)
-  - Region dropdown (if `region` data exists; hidden otherwise)
-- **Assignment** select: All · Assigned only · Unassigned only · Assigned to King
-- "Clear filters" + "Save view…" + saved-view dropdown (built-in + user views)
+## 4. Files touched
 
-Filters are applied client-side over the already-fetched campus list (same pattern as today). URL-synced via query params so views are shareable.
+- `src/components/outreach/AssignToKingModal.tsx` — remove Schedule day field + calendar; rename Due date → Due by; mutation always inserts the schedule-grid rows when due_by is set.
+- `src/pages/ProfessorOutreach.tsx`
+  - Header label change in the Today's Work card (line ~504).
+  - Delete `QuickActionsRow` component + its render site (lines ~537, 548–591).
+  - Add new `DueTodayChecklist` component rendering Steps 1–3 with the per-campus list and batch stats.
+  - New hook `useTodaysCampuses()` that queries `outreach_va_campus_assignments` joined to `campuses` for today (Chicago tz) + King's `va_account_id`.
 
-## 3. Column sorting (after filtering)
+## Out of scope
 
-Keep existing sort-on-header behavior but limit clickable sort to:
-- Campus name
-- Students / yr
-- Tuition / yr
-
-Remove the current "dual sort" controls.
-
-## 4. Default columns (clean view)
-
-Reduce the default table to:
-
-`☐ · Campus · Landing Page · Students / yr · Tuition / yr · Assignment Status · Actions`
-
-Other existing columns move behind a "Columns" popover (toggle on/off, persisted to localStorage). Approved / Import Leads / View Metrics stay inside the Actions cell as today.
-
-Assignment Status renders as a colored pill (gray/blue/amber/green/red) with the assignee name + batch on hover.
-
-## 5. Bulk assignment workflow
-
-- Checkbox column + header "select all (filtered)"
-- Sticky bottom action bar appears when ≥1 selected:
-  - "Assign N campuses to King" primary button
-  - Count + "Clear selection"
-- Clicking opens `<AssignToKingDialog />`:
-  - Assignee: King (fixed for now, dropdown-ready)
-  - Assignment Batch Name (optional, free text, autocomplete from existing batches)
-  - Due Date (optional, shadcn DatePicker with `pointer-events-auto`)
-  - Notes (optional textarea)
-  - Confirm → single update writing `assigned_to`, `assignment_batch`, `assignment_status='assigned'`, `assigned_at=now()`, `due_date`, `assignment_notes` for all selected ids
-  - Toast on success, refetch list
-
-## 6. Saved views
-
-- Dropdown next to filter bar lists built-in + user views
-- "Save current filters as view…" opens small dialog (name + shared toggle)
-- Built-in view definitions:
-  - **Test Batch**: `assignment_batch = 'Test Batch'`
-  - **High Tuition Campuses**: tuition ≥ 40000
-  - **SEC Campuses**: SEC toggle on
-  - **Unassigned High-Priority Campuses**: assignment = unassigned + status in (Approved, Ready for Outreach)
-
-## 7. Files
-
-- `supabase/migrations/<new>.sql` — schema + saved views table + GRANTs + RLS + seed views
-- `src/pages/ProfessorOutreach.tsx` — wire new UI, remove dual sort, swap columns
-- `src/components/outreach/CampusFilterBar.tsx` — new
-- `src/components/outreach/AssignToKingDialog.tsx` — new
-- `src/components/outreach/SavedViewsMenu.tsx` — new
-- `src/components/outreach/CampusColumnsMenu.tsx` — new
-- `src/hooks/useCampusFilters.ts` — filter state + URL sync + saved-view apply
-
-## Out of scope (for this pass)
-- Multi-assignee management UI (only King for now, schema supports more)
-- Per-batch dashboard / progress reports — can come next once batches exist
-
-Ready to build on approval.
+- Changing the daily target number or the progress bar.
+- Touching MetricsPanel or OutreachActivityFeed.
+- Backfilling existing `due_date` rows into the schedule grid retroactively.
