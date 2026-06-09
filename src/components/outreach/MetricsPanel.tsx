@@ -2,6 +2,12 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { ChevronRight, Loader2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +44,12 @@ function fmtDate(d: string | null) {
   const x = new Date(d);
   return `${x.getMonth() + 1}/${x.getDate()}/${String(x.getFullYear()).slice(2)}`;
 }
+
+const SECTION_LABELS: Record<string, string> = {
+  overall: "Overall",
+  "by-school": "By School",
+  "by-professor": "By Professor",
+};
 
 export default function MetricsPanel() {
   const { data: leads = [], isLoading: l1 } = useQuery({
@@ -100,7 +112,6 @@ export default function MetricsPanel() {
     { label: "Spam Complaints", count: overall.complained, percentage: pct(overall.complained, overall.delivered) },
   ];
 
-  // Per-school stats
   const signupsBySchool = useMemo(() => {
     const m = new Map<string, number>();
     for (const s of signups) {
@@ -120,6 +131,8 @@ export default function MetricsPanel() {
     return m;
   }, [leads]);
 
+  const schoolMap = useMemo(() => new Map(schools.map(s => [s.id, s])), [schools]);
+
   const schoolRows = useMemo(() => {
     return schools.map(s => {
       const ls = leadsBySchool.get(s.id) || [];
@@ -134,6 +147,20 @@ export default function MetricsPanel() {
       .sort((a, b) => b.sent - a.sent);
   }, [schools, leadsBySchool, signupsBySchool]);
 
+  const professorRows = useMemo(() => {
+    return leads
+      .filter(l => !!l.sent_at)
+      .map(l => ({
+        lead: l,
+        schoolName: l.school_id ? (schoolMap.get(l.school_id)?.school_name || "—") : "—",
+      }))
+      .sort((a, b) => {
+        const da = a.lead.sent_at ? new Date(a.lead.sent_at).getTime() : 0;
+        const db = b.lead.sent_at ? new Date(b.lead.sent_at).getTime() : 0;
+        return db - da;
+      });
+  }, [leads, schoolMap]);
+
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggle = (id: string) => {
     setExpanded(prev => {
@@ -142,6 +169,8 @@ export default function MetricsPanel() {
       return next;
     });
   };
+
+  const [openSection, setOpenSection] = useState<string>("overall");
 
   if (isLoading) {
     return (
@@ -152,136 +181,213 @@ export default function MetricsPanel() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Overall */}
-      <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Overall Campaign Metrics
-        </h2>
-        <Card className="overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-              <tr className="text-left">
-                <th className="px-4 py-2.5">Metric</th>
-                <th className="px-4 py-2.5 text-right">Count</th>
-                <th className="px-4 py-2.5 text-right">Percentage</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.map(r => (
-                <tr key={r.label} className="hover:bg-muted/20">
-                  <td className="px-4 py-2.5 font-medium">{r.label}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{r.count}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{r.percentage}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </section>
+    <div className="space-y-4">
+      {/* Breadcrumb */}
+      <div className="sticky top-0 z-10 -mx-1 flex items-center gap-1.5 rounded-md border border-border bg-card/95 px-3 py-2 text-xs font-medium text-muted-foreground backdrop-blur">
+        <span className="text-foreground">Metrics</span>
+        <ChevronRight className="h-3.5 w-3.5" />
+        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">
+          {openSection ? SECTION_LABELS[openSection] : "—"}
+        </span>
+      </div>
 
-      {/* By School */}
-      <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          By School
-        </h2>
-        <Card className="overflow-hidden">
-          {schoolRows.length === 0 ? (
-            <div className="p-6 text-center text-sm text-muted-foreground">No school activity yet.</div>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr className="text-left">
-                  <th className="w-8 px-3 py-2.5"></th>
-                  <th className="px-3 py-2.5">School</th>
-                  <th className="px-3 py-2.5 text-right">Sent</th>
-                  <th className="px-3 py-2.5 text-right">Delivered %</th>
-                  <th className="px-3 py-2.5 text-right">Open Rate</th>
-                  <th className="px-3 py-2.5 text-right">Click Rate</th>
-                  <th className="px-3 py-2.5 text-right">Reply Rate</th>
-                  <th className="px-3 py-2.5 text-right">Waitlist</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {schoolRows.map(r => {
-                  const isOpen = expanded.has(r.school.id);
-                  return (
-                    <>
-                      <tr
-                        key={r.school.id}
-                        className="cursor-pointer hover:bg-muted/30"
-                        onClick={() => toggle(r.school.id)}
-                      >
-                        <td className="px-3 py-2.5">
-                          <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
-                        </td>
-                        <td className="px-3 py-2.5 font-medium">{r.school.school_name}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{r.sent}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.delivered, r.sent)}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.opened, r.delivered)}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.clicked, r.delivered)}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.replied, r.delivered)}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{r.waitlist}</td>
+      <Accordion
+        type="single"
+        collapsible
+        value={openSection}
+        onValueChange={(v) => setOpenSection(v)}
+        className="space-y-3"
+      >
+        {/* Overall */}
+        <AccordionItem value="overall" className="rounded-lg border border-border bg-card px-4">
+          <AccordionTrigger className="text-sm font-semibold uppercase tracking-wide hover:no-underline">
+            Overall Campaign Metrics
+          </AccordionTrigger>
+          <AccordionContent>
+            <Card className="overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr className="text-left">
+                    <th className="px-4 py-2.5">Metric</th>
+                    <th className="px-4 py-2.5 text-right">Count</th>
+                    <th className="px-4 py-2.5 text-right">Percentage</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rows.map(r => (
+                    <tr key={r.label} className="hover:bg-muted/20">
+                      <td className="px-4 py-2.5 font-medium">{r.label}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{r.count}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{r.percentage}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* By School */}
+        <AccordionItem value="by-school" className="rounded-lg border border-border bg-card px-4">
+          <AccordionTrigger className="text-sm font-semibold uppercase tracking-wide hover:no-underline">
+            By School
+          </AccordionTrigger>
+          <AccordionContent>
+            <Card className="overflow-hidden">
+              {schoolRows.length === 0 ? (
+                <div className="p-6 text-center text-sm text-muted-foreground">No school activity yet.</div>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr className="text-left">
+                      <th className="w-8 px-3 py-2.5"></th>
+                      <th className="px-3 py-2.5">School</th>
+                      <th className="px-3 py-2.5 text-right">Sent</th>
+                      <th className="px-3 py-2.5 text-right">Delivered %</th>
+                      <th className="px-3 py-2.5 text-right">Open Rate</th>
+                      <th className="px-3 py-2.5 text-right">Click Rate</th>
+                      <th className="px-3 py-2.5 text-right">Reply Rate</th>
+                      <th className="px-3 py-2.5 text-right">Waitlist</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {schoolRows.map(r => {
+                      const isOpen = expanded.has(r.school.id);
+                      return (
+                        <>
+                          <tr
+                            key={r.school.id}
+                            className="cursor-pointer hover:bg-muted/30"
+                            onClick={() => toggle(r.school.id)}
+                          >
+                            <td className="px-3 py-2.5">
+                              <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
+                            </td>
+                            <td className="px-3 py-2.5 font-medium">{r.school.school_name}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">{r.sent}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.delivered, r.sent)}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.opened, r.delivered)}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.clicked, r.delivered)}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.replied, r.delivered)}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">{r.waitlist}</td>
+                          </tr>
+                          {isOpen && (
+                            <tr key={`${r.school.id}-detail`} className="bg-muted/10">
+                              <td colSpan={8} className="px-3 py-3">
+                                <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                                  <span>Metrics</span>
+                                  <ChevronRight className="h-3 w-3" />
+                                  <span>By School</span>
+                                  <ChevronRight className="h-3 w-3" />
+                                  <span className="font-semibold text-foreground">{r.school.school_name}</span>
+                                </div>
+                                <div className="overflow-x-auto rounded-md border border-border bg-card">
+                                  <table className="w-full text-xs">
+                                    <thead className="bg-muted/40 text-[10px] uppercase tracking-wide text-muted-foreground">
+                                      <tr className="text-left">
+                                        <th className="px-2.5 py-2">Professor</th>
+                                        <th className="px-2.5 py-2">Email</th>
+                                        <th className="px-2.5 py-2">Title / Affiliation</th>
+                                        <th className="px-2.5 py-2">Sent</th>
+                                        <th className="px-2.5 py-2 text-center">Delivered</th>
+                                        <th className="px-2.5 py-2 text-right">Opens</th>
+                                        <th className="px-2.5 py-2 text-right">Clicks</th>
+                                        <th className="px-2.5 py-2 text-center">Replied</th>
+                                        <th className="px-2.5 py-2">Notes</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-border">
+                                      {r.leads.map(l => (
+                                        <tr key={l.id} className="hover:bg-muted/20">
+                                          <td className="px-2.5 py-1.5">
+                                            {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
+                                          </td>
+                                          <td className="px-2.5 py-1.5 font-mono text-[11px]">{l.email}</td>
+                                          <td className="px-2.5 py-1.5">{l.affiliation || "—"}</td>
+                                          <td className="px-2.5 py-1.5">{fmtDate(l.sent_at)}</td>
+                                          <td className="px-2.5 py-1.5 text-center">
+                                            {l.delivered_at ? <Check className="mx-auto h-3 w-3 text-emerald-600" /> : "—"}
+                                          </td>
+                                          <td className="px-2.5 py-1.5 text-right tabular-nums">{l.opens_count || 0}</td>
+                                          <td className="px-2.5 py-1.5 text-right tabular-nums">{l.clicks_count || 0}</td>
+                                          <td className="px-2.5 py-1.5 text-center">
+                                            {l.replied_at ? <Check className="mx-auto h-3 w-3 text-emerald-600" /> : "—"}
+                                          </td>
+                                          <td className="px-2.5 py-1.5 max-w-[200px] truncate text-muted-foreground">
+                                            {l.notes || "—"}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                      {r.leads.length === 0 && (
+                                        <tr><td colSpan={9} className="px-2.5 py-3 text-center text-muted-foreground">No leads.</td></tr>
+                                      )}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </Card>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* By Professor */}
+        <AccordionItem value="by-professor" className="rounded-lg border border-border bg-card px-4">
+          <AccordionTrigger className="text-sm font-semibold uppercase tracking-wide hover:no-underline">
+            By Professor
+          </AccordionTrigger>
+          <AccordionContent>
+            <Card className="overflow-hidden">
+              {professorRows.length === 0 ? (
+                <div className="p-6 text-center text-sm text-muted-foreground">No professors emailed yet.</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr className="text-left">
+                        <th className="px-3 py-2.5">Professor</th>
+                        <th className="px-3 py-2.5">School</th>
+                        <th className="px-3 py-2.5">Email</th>
+                        <th className="px-3 py-2.5">Sent</th>
+                        <th className="px-3 py-2.5 text-center">Delivered</th>
+                        <th className="px-3 py-2.5 text-right">Opens</th>
+                        <th className="px-3 py-2.5 text-right">Clicks</th>
+                        <th className="px-3 py-2.5 text-center">Replied</th>
                       </tr>
-                      {isOpen && (
-                        <tr key={`${r.school.id}-detail`} className="bg-muted/10">
-                          <td colSpan={8} className="px-3 py-3">
-                            <div className="overflow-x-auto rounded-md border border-border bg-card">
-                              <table className="w-full text-xs">
-                                <thead className="bg-muted/40 text-[10px] uppercase tracking-wide text-muted-foreground">
-                                  <tr className="text-left">
-                                    <th className="px-2.5 py-2">Professor</th>
-                                    <th className="px-2.5 py-2">Email</th>
-                                    <th className="px-2.5 py-2">Title / Affiliation</th>
-                                    <th className="px-2.5 py-2">Sent</th>
-                                    <th className="px-2.5 py-2 text-center">Delivered</th>
-                                    <th className="px-2.5 py-2 text-right">Opens</th>
-                                    <th className="px-2.5 py-2 text-right">Clicks</th>
-                                    <th className="px-2.5 py-2 text-center">Replied</th>
-                                    <th className="px-2.5 py-2 text-center">Waitlist</th>
-                                    <th className="px-2.5 py-2">Notes</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-border">
-                                  {r.leads.map(l => (
-                                    <tr key={l.id} className="hover:bg-muted/20">
-                                      <td className="px-2.5 py-1.5">
-                                        {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
-                                      </td>
-                                      <td className="px-2.5 py-1.5 font-mono text-[11px]">{l.email}</td>
-                                      <td className="px-2.5 py-1.5">{l.affiliation || "—"}</td>
-                                      <td className="px-2.5 py-1.5">{fmtDate(l.sent_at)}</td>
-                                      <td className="px-2.5 py-1.5 text-center">
-                                        {l.delivered_at ? <Check className="mx-auto h-3 w-3 text-emerald-600" /> : "—"}
-                                      </td>
-                                      <td className="px-2.5 py-1.5 text-right tabular-nums">{l.opens_count || 0}</td>
-                                      <td className="px-2.5 py-1.5 text-right tabular-nums">{l.clicks_count || 0}</td>
-                                      <td className="px-2.5 py-1.5 text-center">
-                                        {l.replied_at ? <Check className="mx-auto h-3 w-3 text-emerald-600" /> : "—"}
-                                      </td>
-                                      <td className="px-2.5 py-1.5 text-center text-muted-foreground">—</td>
-                                      <td className="px-2.5 py-1.5 max-w-[200px] truncate text-muted-foreground">
-                                        {l.notes || "—"}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                  {r.leads.length === 0 && (
-                                    <tr><td colSpan={10} className="px-2.5 py-3 text-center text-muted-foreground">No leads.</td></tr>
-                                  )}
-                                </tbody>
-                              </table>
-                            </div>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {professorRows.map(({ lead: l, schoolName }) => (
+                        <tr key={l.id} className="hover:bg-muted/20">
+                          <td className="px-3 py-2 font-medium">
+                            {[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}
+                          </td>
+                          <td className="px-3 py-2">{schoolName}</td>
+                          <td className="px-3 py-2 font-mono text-[11px]">{l.email}</td>
+                          <td className="px-3 py-2">{fmtDate(l.sent_at)}</td>
+                          <td className="px-3 py-2 text-center">
+                            {l.delivered_at ? <Check className="mx-auto h-3.5 w-3.5 text-emerald-600" /> : "—"}
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums">{l.opens_count || 0}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{l.clicks_count || 0}</td>
+                          <td className="px-3 py-2 text-center">
+                            {l.replied_at ? <Check className="mx-auto h-3.5 w-3.5 text-emerald-600" /> : "—"}
                           </td>
                         </tr>
-                      )}
-                    </>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </Card>
-      </section>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
     </div>
   );
 }
