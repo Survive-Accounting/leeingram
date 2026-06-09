@@ -346,8 +346,8 @@ export default function ProfessorOutreachPage() {
           <TabsList className={`grid w-full ${isLee ? "grid-cols-4" : "grid-cols-3"} h-12 gap-2 bg-muted/40 p-1.5`}>
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
             <TabsTrigger value="schools" className="text-sm font-medium">Campuses</TabsTrigger>
-            <TabsTrigger value="templates" className="text-sm font-medium">Templates</TabsTrigger>
-            {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Schedule</TabsTrigger>}
+            <TabsTrigger value="templates" className="text-sm font-medium">Email Queue</TabsTrigger>
+            {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Admin Settings</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="home" className="mt-8 space-y-8">
@@ -364,7 +364,7 @@ export default function ProfessorOutreachPage() {
           </TabsContent>
           {isLee && (
             <TabsContent value="schedule" className="mt-8 space-y-8">
-              <ScheduleWeekGrid />
+              <AdminSettingsPanel />
             </TabsContent>
           )}
         </Tabs>
