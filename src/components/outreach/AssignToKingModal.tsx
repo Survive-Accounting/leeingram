@@ -44,7 +44,6 @@ function fmtDateOnly(d: Date): string {
 export default function AssignToKingModal({ open, onClose, campuses, onAssigned }: Props) {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const [scheduleDate, setScheduleDate] = useState<Date | undefined>(undefined);
   const [dueDate, setDueDate] = useState<Date | undefined>(undefined);
   const [batchName, setBatchName] = useState("");
   const [notes, setNotes] = useState("");
@@ -100,11 +99,12 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
         .in("id", ids);
       if (updErr) throw updErr;
 
-      // Optional: also create a scheduled day row in the existing schedule grid.
+      // When a Due by date is set, also pin these campuses to King's schedule
+      // grid for that day (dedupe against anything already on the grid).
       let insertedIds: string[] = [];
       let iso: string | null = null;
-      if (scheduleDate) {
-        iso = fmtDateOnly(scheduleDate);
+      if (dueDate) {
+        iso = fmtDateOnly(dueDate);
         const { data: existing, error: existErr } = await (supabase as any)
           .from("outreach_va_campus_assignments")
           .select("campus_id")
@@ -137,10 +137,11 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
       qc.invalidateQueries({ queryKey: ["outreach-assigned-school-ids"] });
       qc.invalidateQueries({ queryKey: ["outreach-schools"] });
       qc.invalidateQueries({ queryKey: ["campus-assignment-batches"] });
-      const dateLabel = scheduleDate ? format(scheduleDate, "EEE, MMM d") : null;
+      qc.invalidateQueries({ queryKey: ["todays-king-campuses"] });
+      const dateLabel = dueDate ? format(dueDate, "EEE, MMM d") : null;
       toast.success(
         `Assigned ${count} campus${count === 1 ? "" : "es"} to King` +
-          (dateLabel ? ` for ${dateLabel}` : ""),
+          (dateLabel ? ` · due ${dateLabel}` : ""),
         {
           action:
             insertedIds.length > 0
@@ -156,6 +157,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
                       toast.success("Schedule undone");
                       qc.invalidateQueries({ queryKey: ["schedule-assignments"] });
                       qc.invalidateQueries({ queryKey: ["outreach-assigned-school-ids"] });
+                      qc.invalidateQueries({ queryKey: ["todays-king-campuses"] });
                     }
                   },
                 }
@@ -163,7 +165,6 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
         }
       );
       void iso;
-      setScheduleDate(undefined);
       setDueDate(undefined);
       setBatchName("");
       setNotes("");
@@ -173,12 +174,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
     onError: (e: any) => toast.error(e?.message ?? "Failed to assign"),
   });
 
-  const disabledScheduleDays = (d: Date) => {
-    const dow = d.getDay();
-    if (dow === 0 || dow === 1) return true;
-    if (d < today) return true;
-    return false;
-  };
+  const disabledDueDays = (d: Date) => d < today;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -188,7 +184,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
             Assign {campuses.length} campus{campuses.length === 1 ? "" : "es"} to King
           </DialogTitle>
           <DialogDescription>
-            Add a batch name, optional due date, and notes. Optionally schedule for a specific day.
+            Add a batch name, optional due date, and notes.
           </DialogDescription>
         </DialogHeader>
 
@@ -215,42 +211,29 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
             </datalist>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label>Due date (optional)</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" className={cn("h-9 w-full justify-start font-normal", !dueDate && "text-muted-foreground")}>
-                    <CalendarIcon className="h-3.5 w-3.5" />
-                    {dueDate ? format(dueDate, "PPP") : "Pick a date"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-auto p-0">
-                  <Calendar mode="single" selected={dueDate} onSelect={setDueDate} initialFocus className={cn("p-3 pointer-events-auto")} />
-                </PopoverContent>
-              </Popover>
-            </div>
-            <div>
-              <Label>Schedule day (optional)</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" className={cn("h-9 w-full justify-start font-normal", !scheduleDate && "text-muted-foreground")}>
-                    <CalendarIcon className="h-3.5 w-3.5" />
-                    {scheduleDate ? format(scheduleDate, "EEE, MMM d") : "Tue–Sat only"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={scheduleDate}
-                    onSelect={setScheduleDate}
-                    disabled={disabledScheduleDays}
-                    initialFocus
-                    className={cn("p-3 pointer-events-auto")}
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
+          <div>
+            <Label>Due by (optional)</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className={cn("h-9 w-full justify-start font-normal", !dueDate && "text-muted-foreground")}>
+                  <CalendarIcon className="h-3.5 w-3.5" />
+                  {dueDate ? format(dueDate, "EEE, MMM d, yyyy") : "Pick a date"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-auto p-0">
+                <Calendar
+                  mode="single"
+                  selected={dueDate}
+                  onSelect={setDueDate}
+                  disabled={disabledDueDays}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Pins these campuses to King's queue for that day.
+            </p>
           </div>
 
           <div>
