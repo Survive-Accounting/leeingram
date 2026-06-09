@@ -70,6 +70,7 @@ interface School {
   approved_at: string | null;
   review_notes: string | null;
   ready_for_outreach: boolean;
+  is_sec: boolean;
 }
 
 interface Lead {
@@ -184,7 +185,7 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach")
+        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
@@ -220,6 +221,7 @@ function useSchools() {
           approved_at: c.approved_at ?? null,
           review_notes: c.review_notes ?? null,
           ready_for_outreach: !!c.ready_for_outreach,
+          is_sec: !!c.is_sec,
         };
       });
     },
@@ -984,6 +986,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [assignOpen, setAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [assignedOnly, setAssignedOnly] = useState(false);
+  const [secOnly, setSecOnly] = useState(false);
 
   const { data: assignedSchoolIds = new Set<string>() } = useQuery({
     queryKey: ["outreach-assigned-school-ids"],
@@ -1076,6 +1079,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     return schools.filter((s) => {
       if (statusFilter !== "all" && s.approval_status !== statusFilter) return false;
       if (assignedOnly && !assignedSchoolIds.has(s.id)) return false;
+      if (secOnly && !s.is_sec) return false;
       if (!q) return true;
       return (
         s.school_name.toLowerCase().includes(q) ||
@@ -1083,7 +1087,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q))
       );
     });
-  }, [schools, search, statusFilter, assignedOnly, assignedSchoolIds]);
+  }, [schools, search, statusFilter, assignedOnly, secOnly, assignedSchoolIds]);
 
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
@@ -1118,6 +1122,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               Assigned only
             </label>
           )}
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+            <Checkbox
+              checked={secOnly}
+              onCheckedChange={(v) => setSecOnly(!!v)}
+            />
+            🏈 SEC only
+          </label>
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
@@ -1156,7 +1167,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   const isApproved = s.approval_status === "approved";
                   return (
                     <tr key={s.id} className="hover:bg-muted/30">
-                      <td className="px-3 py-2 font-medium">{s.school_name}</td>
+                      <td className="px-3 py-2 font-medium">
+                        <span className="inline-flex items-center gap-1.5">
+                          {s.school_name}
+                          {s.is_sec && (
+                            <span title="SEC Conference" className="text-base leading-none" aria-label="SEC">🏈</span>
+                          )}
+                        </span>
+                      </td>
                       <td className="px-3 py-2 text-xs">
                         <InlineCourseCodesEditor school={s} onSaved={refetch} />
                       </td>
