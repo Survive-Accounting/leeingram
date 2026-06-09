@@ -1637,6 +1637,16 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
           defaultCampusId={lastFocusedCampusId}
         />
       )}
+      {isLee && (
+        <AssignToKingModal
+          open={assignKingOpen}
+          onClose={() => setAssignKingOpen(false)}
+          campuses={filtered
+            .filter((s) => selectedIds.has(s.id))
+            .map((s) => ({ id: s.id, name: s.school_name }))}
+          onAssigned={() => setSelectedIds(new Set())}
+        />
+      )}
     </>
   );
 }
