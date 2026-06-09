@@ -315,35 +315,46 @@ export default function ApproveCampusModal({
 
 
 
-          {/* Progress */}
-          <div className="rounded-lg border bg-muted/30 p-3">
-            <div className="grid grid-cols-4 gap-2">
-              {steps.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => setStep(s.id)}
-                  className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition ${
-                    step === s.id ? "border-primary bg-background" : "border-transparent bg-background/60 hover:bg-background"
-                  }`}
-                >
-                  {s.done ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <Circle className="h-4 w-4 shrink-0 text-muted-foreground/60" />
+          {/* Single Stepper */}
+          <div className="flex items-center gap-1 rounded-lg border bg-muted/30 p-2">
+            {steps.map((s, i) => {
+              const isCurrent = step === s.id;
+              const isDone = s.done && !isCurrent;
+              return (
+                <div key={s.id} className="flex flex-1 items-center gap-1">
+                  <button
+                    onClick={() => setStep(s.id)}
+                    className={`flex flex-1 items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs transition ${
+                      isCurrent
+                        ? "bg-background border border-primary shadow-sm font-semibold text-foreground"
+                        : isDone
+                        ? "text-emerald-700 hover:bg-background/60"
+                        : "text-muted-foreground hover:bg-background/60"
+                    }`}
+                  >
+                    {isDone ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold ${
+                          isCurrent ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"
+                        }`}
+                      >
+                        {s.id}
+                      </span>
+                    )}
+                    <span className="leading-tight">{s.label}</span>
+                  </button>
+                  {i < steps.length - 1 && (
+                    <span className="h-px w-3 shrink-0 bg-border" />
                   )}
-                  <span className="leading-tight">{s.id}. {s.label}</span>
-                </button>
-              ))}
-            </div>
+                </div>
+              );
+            })}
           </div>
 
           <Tabs value={step} onValueChange={setStep} className="mt-2">
-            <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="1">1. Course Codes</TabsTrigger>
-              <TabsTrigger value="2">2. Textbook Research</TabsTrigger>
-              <TabsTrigger value="3">3. Landing Page</TabsTrigger>
-              <TabsTrigger value="4">4. Approval</TabsTrigger>
-            </TabsList>
+
 
             {/* STEP 1 — Course Codes */}
             <TabsContent value="1" className="space-y-3 pt-4">
