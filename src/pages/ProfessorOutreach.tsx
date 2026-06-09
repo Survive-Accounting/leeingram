@@ -221,6 +221,7 @@ function useSchools() {
           approved_at: c.approved_at ?? null,
           review_notes: c.review_notes ?? null,
           ready_for_outreach: !!c.ready_for_outreach,
+          is_sec: !!c.is_sec,
         };
       });
     },
