@@ -1611,7 +1611,6 @@ function ImportPanel() {
           <h2 className="text-sm font-semibold">Import leads</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             Required column: <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>school_name</code>.
-            Excel (.xlsx) and CSV are both supported.
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={downloadImportTemplate}>
