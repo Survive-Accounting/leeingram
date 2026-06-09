@@ -1042,13 +1042,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   };
   const [editing, setEditing] = useState<School | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "archived">("all");
+  const showArchived = statusFilter === "archived";
   const [generating, setGenerating] = useState<null | "all" | string>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [assignedOnly, setAssignedOnly] = useState(false);
   const [secOnly, setSecOnly] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [assignKingOpen, setAssignKingOpen] = useState(false);
   const [bulkArchiving, setBulkArchiving] = useState(false);
