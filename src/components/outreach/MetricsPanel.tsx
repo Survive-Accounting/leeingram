@@ -245,10 +245,10 @@ export default function MetricsPanel() {
                       <th className="px-3 py-2.5">School</th>
                       <th className="px-3 py-2.5 text-right">Sent</th>
                       <th className="px-3 py-2.5 text-right">Delivered %</th>
-                      <th className="px-3 py-2.5 text-right">Open Rate</th>
+                      <th className="px-3 py-2.5 text-right">Opens</th>
                       <th className="px-3 py-2.5 text-right">Click Rate</th>
                       <th className="px-3 py-2.5 text-right">Reply Rate</th>
-                      <th className="px-3 py-2.5 text-right">Waitlist</th>
+                      <th className="px-3 py-2.5 text-right">Conversions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -267,10 +267,12 @@ export default function MetricsPanel() {
                             <td className="px-3 py-2.5 font-medium">{r.school.school_name}</td>
                             <td className="px-3 py-2.5 text-right tabular-nums">{r.sent}</td>
                             <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.delivered, r.sent)}</td>
-                            <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.opened, r.delivered)}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {r.opens}<span className="ml-1 text-xs text-muted-foreground">({pct(r.uniqueOpens, r.delivered)})</span>
+                            </td>
                             <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.clicked, r.delivered)}</td>
                             <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.replied, r.delivered)}</td>
-                            <td className="px-3 py-2.5 text-right tabular-nums">{r.waitlist}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">{r.conversions}</td>
                           </tr>
                           {isOpen && (
                             <tr key={`${r.school.id}-detail`} className="bg-muted/10">
