@@ -1105,27 +1105,6 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               Assigned only
             </label>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleBulkGenerate}
-            disabled={generating !== null || missingCount === 0}
-            className="ml-auto"
-            title={missingCount === 0 ? "All schools have course codes" : `${missingCount} schools missing codes`}
-          >
-            {generating === "all" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            Generate Missing Course Codes
-            {missingCount > 0 && (
-              <span className="ml-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                {missingCount}
-              </span>
-            )}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)}>
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
           {canImportLeads && (
