@@ -289,7 +289,7 @@ export default function ApproveCampusModal({
             {/* STEP 2 — Course Codes */}
             <TabsContent value="2" className="space-y-4 pt-4">
               <div className="grid gap-2">
-                <Label>School Name</Label>
+                <Label>Campus Name</Label>
                 <Input value={school.school_name} disabled />
               </div>
               <div className="grid gap-2">

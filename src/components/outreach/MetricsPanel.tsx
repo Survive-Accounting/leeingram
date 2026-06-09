@@ -47,7 +47,7 @@ function fmtDate(d: string | null) {
 
 const SECTION_LABELS: Record<string, string> = {
   overall: "Overall",
-  "by-school": "By School",
+  "by-school": "By Campus",
   "by-professor": "By Professor",
 };
 
@@ -265,7 +265,7 @@ export default function MetricsPanel() {
                                     <thead className="bg-muted/40 text-[10px] uppercase tracking-wide text-muted-foreground">
                                       <tr className="text-left">
                                         <th className="px-2.5 py-2">Professor</th>
-                                        <th className="px-2.5 py-2">School</th>
+                                        <th className="px-2.5 py-2">Campus</th>
                                         <th className="px-2.5 py-2">Email</th>
                                         <th className="px-2.5 py-2 text-right">Opens</th>
                                         <th className="px-2.5 py-2">First Opened</th>
@@ -306,13 +306,13 @@ export default function MetricsPanel() {
           <AccordionContent>
             <Card className="overflow-hidden">
               {schoolRows.length === 0 ? (
-                <div className="p-6 text-center text-sm text-muted-foreground">No school activity yet.</div>
+                <div className="p-6 text-center text-sm text-muted-foreground">No campus activity yet.</div>
               ) : (
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                     <tr className="text-left">
                       <th className="w-8 px-3 py-2.5"></th>
-                      <th className="px-3 py-2.5">School</th>
+                      <th className="px-3 py-2.5">Campus</th>
                       <th className="px-3 py-2.5 text-right">Sent</th>
                       <th className="px-3 py-2.5 text-right">Delivered %</th>
                       <th className="px-3 py-2.5 text-right">Opens</th>
@@ -350,7 +350,7 @@ export default function MetricsPanel() {
                                 <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                                   <span>Metrics</span>
                                   <ChevronRight className="h-3 w-3" />
-                                  <span>By School</span>
+                                  <span>By Campus</span>
                                   <ChevronRight className="h-3 w-3" />
                                   <span className="font-semibold text-foreground">{r.school.school_name}</span>
                                 </div>
@@ -425,7 +425,7 @@ export default function MetricsPanel() {
                     <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                       <tr className="text-left">
                         <th className="px-3 py-2.5">Professor</th>
-                        <th className="px-3 py-2.5">School</th>
+                        <th className="px-3 py-2.5">Campus</th>
                         <th className="px-3 py-2.5">Email</th>
                         <th className="px-3 py-2.5">Sent</th>
                         <th className="px-3 py-2.5 text-center">Delivered</th>
