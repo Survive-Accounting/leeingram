@@ -6146,6 +6146,7 @@ export type Database = {
         Row: {
           affiliation: string | null
           bounced_at: string | null
+          campus_id: string | null
           clicks_count: number
           complained_at: string | null
           course_notes: string | null
@@ -6174,6 +6175,7 @@ export type Database = {
         Insert: {
           affiliation?: string | null
           bounced_at?: string | null
+          campus_id?: string | null
           clicks_count?: number
           complained_at?: string | null
           course_notes?: string | null
@@ -6202,6 +6204,7 @@ export type Database = {
         Update: {
           affiliation?: string | null
           bounced_at?: string | null
+          campus_id?: string | null
           clicks_count?: number
           complained_at?: string | null
           course_notes?: string | null
@@ -6228,6 +6231,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "outreach_leads_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "outreach_leads_school_id_fkey"
             columns: ["school_id"]
@@ -6301,6 +6311,45 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: false
             referencedRelation: "outreach_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_va_campus_assignments: {
+        Row: {
+          assigned_by_email: string | null
+          campus_id: string
+          created_at: string
+          id: string
+          va_account_id: string
+        }
+        Insert: {
+          assigned_by_email?: string | null
+          campus_id: string
+          created_at?: string
+          id?: string
+          va_account_id: string
+        }
+        Update: {
+          assigned_by_email?: string | null
+          campus_id?: string
+          created_at?: string
+          id?: string
+          va_account_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_va_campus_assignments_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_va_campus_assignments_va_account_id_fkey"
+            columns: ["va_account_id"]
+            isOneToOne: false
+            referencedRelation: "va_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -10558,6 +10607,7 @@ export type Database = {
         Args: { p_asset_id: string; p_prompt_type: string }
         Returns: undefined
       }
+      is_lee: { Args: never; Returns: boolean }
       recompute_campus_intelligence_score: {
         Args: { p_id: string }
         Returns: {

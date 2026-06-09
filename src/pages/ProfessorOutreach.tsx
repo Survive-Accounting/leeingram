@@ -27,6 +27,7 @@ import CampusPagesPanel from "@/components/outreach/CampusPagesPanel";
 import ApproveCampusModal from "@/components/outreach/ApproveCampusModal";
 import MetricsPanel from "@/components/outreach/MetricsPanel";
 import { useOutreachRole } from "@/hooks/useOutreachRole";
+import { useVaAccount } from "@/hooks/useVaAccount";
 import { useAuth } from "@/contexts/AuthContext";
 
 // ============================================================
@@ -876,6 +877,7 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 // ============================================================
 
 function SchoolsPanel() {
+  const { canAssignCampuses } = useOutreachRole();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<School | null>(null);
@@ -883,6 +885,8 @@ function SchoolsPanel() {
   const [editOpen, setEditOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
   const [generating, setGenerating] = useState<null | "all" | string>(null);
+  const [assignOpen, setAssignOpen] = useState(false);
+
 
   const missingCount = useMemo(
     () => schools.filter((s) => (s.course_codes ?? []).length === 0).length,
@@ -997,7 +1001,13 @@ function SchoolsPanel() {
           <Button size="sm" onClick={() => open(undefined)}>
             <Plus className="h-3.5 w-3.5" /> Add School
           </Button>
+          {canAssignCampuses && (
+            <Button size="sm" variant="outline" onClick={() => setAssignOpen(true)}>
+              Assign to VAs
+            </Button>
+          )}
         </div>
+
 
         {isLoading ? (
           <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
@@ -1070,9 +1080,13 @@ function SchoolsPanel() {
 
       <SchoolFormDialog open={editOpen} school={editing} onClose={() => setEditOpen(false)} />
       <ApproveCampusModal school={reviewing} onClose={() => setReviewing(null)} />
+      {canAssignCampuses && (
+        <VaCampusAssignmentsDialog open={assignOpen} onClose={() => setAssignOpen(false)} schools={schools} />
+      )}
     </>
   );
 }
+
 
 
 const APPROVAL_LABEL: Record<ApprovalStatus, string> = {
@@ -1210,76 +1224,154 @@ function slugify(s: string) {
 }
 
 // ============================================================
-// IMPORT PANEL (Lee only)
+// IMPORT PANEL (Lee + VA)
 // ============================================================
 type ImportRow = {
   email: string; first_name: string; last_name: string; school_name: string;
-  affiliation: string; department: string; course_notes: string; source: string;
+  campus_id: string | null;
 };
+
+function downloadImportTemplate() {
+  // Lazy load to avoid pulling xlsx into the main bundle on first paint
+  import("xlsx").then((XLSX) => {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ["email", "first_name", "last_name", "school_name"],
+      ["jdoe@example.edu", "Jane", "Doe", "University of Mississippi"],
+    ]);
+    ws["!cols"] = [{ wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 32 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Leads");
+    XLSX.writeFile(wb, "outreach-leads-template.xlsx");
+  });
+}
+
+function useAssignedCampuses() {
+  const { isLee } = useOutreachRole();
+  const { vaAccount } = useVaAccount();
+  return useQuery({
+    queryKey: ["assigned-campuses", isLee ? "all" : vaAccount?.id ?? "none"],
+    queryFn: async (): Promise<{ id: string; name: string }[]> => {
+      if (isLee) {
+        const { data, error } = await (supabase as any)
+          .from("campuses").select("id,name").order("name");
+        if (error) throw error;
+        return data ?? [];
+      }
+      if (!vaAccount?.id) return [];
+      const { data, error } = await (supabase as any)
+        .from("outreach_va_campus_assignments")
+        .select("campus_id, campuses(id,name)")
+        .eq("va_account_id", vaAccount.id);
+      if (error) throw error;
+      return (data ?? [])
+        .map((r: any) => r.campuses)
+        .filter(Boolean)
+        .sort((a: any, b: any) => a.name.localeCompare(b.name));
+    },
+  });
+}
 
 function ImportPanel() {
   const qc = useQueryClient();
+  const { isLee } = useOutreachRole();
+  const { data: assignedCampuses = [], isLoading: loadingAssigned } = useAssignedCampuses();
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [summary, setSummary] = useState<{ imported: number; duplicates: number; schoolsCreated: number } | null>(null);
   const [importing, setImporting] = useState(false);
 
+  const campusByName = useMemo(() => {
+    const m = new Map<string, string>();
+    assignedCampuses.forEach((c) => m.set(c.name.toLowerCase().trim(), c.id));
+    return m;
+  }, [assignedCampuses]);
+
+  function ingestRows(parsed: any[]) {
+    const cleaned: ImportRow[] = parsed
+      .map((r) => {
+        const email = String(r.email ?? "").trim().toLowerCase();
+        const first_name = String(r.first_name ?? r.firstname ?? "").trim();
+        const last_name = String(r.last_name ?? r.lastname ?? "").trim();
+        const school_name = String(r.school_name ?? r.school ?? r.university ?? "").trim();
+        const auto = school_name ? campusByName.get(school_name.toLowerCase()) ?? null : null;
+        return { email, first_name, last_name, school_name, campus_id: auto };
+      })
+      .filter((r) => r.email);
+    setRows(cleaned);
+    setSummary(null);
+  }
+
   function onFile(file: File) {
+    const name = file.name.toLowerCase();
+    if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
+      import("xlsx").then(async (XLSX) => {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json<any>(sheet, { defval: "" });
+        // normalize keys
+        const norm = json.map((r) => {
+          const o: any = {};
+          for (const k of Object.keys(r)) {
+            o[k.trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "")] = r[k];
+          }
+          return o;
+        });
+        ingestRows(norm);
+      }).catch((e) => toast.error(e.message ?? "Failed to parse Excel file"));
+      return;
+    }
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
       transformHeader: (h) => h.trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, ""),
-      complete: (res) => {
-        const parsed = (res.data as any[]).map((r) => ({
-          email: (r.email ?? "").trim().toLowerCase(),
-          first_name: (r.first_name ?? r.firstname ?? "").trim(),
-          last_name: (r.last_name ?? r.lastname ?? "").trim(),
-          school_name: (r.school_name ?? r.school ?? r.university ?? "").trim(),
-          affiliation: (r.affiliation ?? r.title ?? "").trim(),
-          department: (r.department ?? "").trim(),
-          course_notes: (r.course_notes ?? r.courses ?? "").trim(),
-          source: (r.source ?? "").trim(),
-        })).filter((r) => r.email);
-        setRows(parsed);
-        setSummary(null);
-      },
+      complete: (res) => ingestRows(res.data as any[]),
       error: (e) => toast.error(e.message),
     });
   }
 
+  const allAssigned = rows.length > 0 && rows.every((r) => !!r.campus_id);
+
   async function runImport() {
+    if (!allAssigned) {
+      toast.error("Assign a campus to every row first.");
+      return;
+    }
     setImporting(true);
     try {
-      // 1. existing emails
       const { data: existing } = await (supabase as any)
         .from("outreach_leads").select("email");
       const existingSet = new Set<string>((existing ?? []).map((x: any) => x.email));
 
-      // 2. existing schools
+      // Existing outreach_schools for back-compat school_id linkage
       const { data: existingSchools } = await (supabase as any)
         .from("outreach_schools").select("id, school_name, slug");
       const schoolByName = new Map<string, { id: string; slug: string }>(
         (existingSchools ?? []).map((s: any) => [s.school_name.toLowerCase(), { id: s.id, slug: s.slug }])
       );
 
+      // Campus name lookup (for nice school_name fallback)
+      const campusMap = new Map(assignedCampuses.map((c) => [c.id, c.name]));
+
       let imported = 0, duplicates = 0, schoolsCreated = 0;
 
       for (const r of rows) {
         if (existingSet.has(r.email)) { duplicates++; continue; }
 
+        const campusName = campusMap.get(r.campus_id!) ?? r.school_name;
+        // Ensure outreach_schools row exists by name (so legacy ready-to-send still works)
         let schoolId: string | null = null;
-        if (r.school_name) {
-          const key = r.school_name.toLowerCase();
+        const key = (campusName || "").toLowerCase();
+        if (key) {
           let s = schoolByName.get(key);
           if (!s) {
-            let baseSlug = slugify(r.school_name);
-            // ensure unique slug
+            let baseSlug = slugify(campusName);
             let candidate = baseSlug, n = 2;
             while ([...schoolByName.values()].some((v) => v.slug === candidate)) {
               candidate = `${baseSlug}-${n++}`;
             }
             const { data: ns, error: nsErr } = await (supabase as any)
               .from("outreach_schools")
-              .insert({ school_name: r.school_name, slug: candidate })
+              .insert({ school_name: campusName, slug: candidate })
               .select("id, slug").single();
             if (nsErr) { toast.error(`School create failed: ${nsErr.message}`); continue; }
             s = { id: ns.id, slug: ns.slug };
@@ -1294,10 +1386,7 @@ function ImportPanel() {
           first_name: r.first_name || null,
           last_name: r.last_name || null,
           school_id: schoolId,
-          affiliation: r.affiliation || null,
-          department: r.department || null,
-          course_notes: r.course_notes || null,
-          source: r.source || null,
+          campus_id: r.campus_id,
         });
         if (leadErr) { toast.error(`Lead insert failed: ${leadErr.message}`); continue; }
         existingSet.add(r.email);
@@ -1308,33 +1397,94 @@ function ImportPanel() {
       qc.invalidateQueries({ queryKey: ["outreach-leads"] });
       qc.invalidateQueries({ queryKey: ["outreach-schools"] });
       toast.success("Import complete");
+      setRows([]);
     } finally {
       setImporting(false);
     }
   }
 
+  const updateCampus = (idx: number, campusId: string) => {
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, campus_id: campusId } : r)));
+  };
+
+  const unassignedCount = rows.filter((r) => !r.campus_id).length;
+  const noAssignments = !isLee && !loadingAssigned && assignedCampuses.length === 0;
+
   return (
     <Card className="p-6">
-      <h2 className="text-sm font-semibold">Import leads from CSV</h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Required column: <code>email</code>. Optional: first_name, last_name, school_name, affiliation, department, course_notes, source.
-      </p>
-      <div className="mt-4 flex items-center gap-2">
-        <input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
-        <Button onClick={runImport} disabled={rows.length === 0 || importing}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">Import leads</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Required column: <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>school_name</code>.
+            Excel (.xlsx) and CSV are both supported.
+          </p>
+        </div>
+        <Button size="sm" variant="outline" onClick={downloadImportTemplate}>
+          <Upload className="h-3.5 w-3.5 rotate-180" /> Download Excel Template
+        </Button>
+      </div>
+
+      {noAssignments && (
+        <div className="mt-4 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700">
+          You don't have any campuses assigned yet. Ask Lee to assign campuses to you from the Schools tab.
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <input
+          type="file"
+          accept=".csv,.xlsx,.xls,text/csv"
+          onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
+          disabled={noAssignments}
+        />
+        <Button
+          onClick={runImport}
+          disabled={rows.length === 0 || importing || !allAssigned}
+          title={!allAssigned ? "Assign a campus to every row first" : undefined}
+        >
           {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
           Import {rows.length || ""}
         </Button>
+        {rows.length > 0 && (
+          <div className="text-xs text-muted-foreground">
+            {unassignedCount > 0
+              ? <span className="text-amber-700 font-medium">{unassignedCount} row{unassignedCount === 1 ? "" : "s"} need a campus</span>
+              : <span className="text-emerald-700 font-medium">All rows assigned</span>}
+          </div>
+        )}
       </div>
+
       {rows.length > 0 && (
-        <div className="mt-4 max-h-72 overflow-auto rounded border border-border">
+        <div className="mt-4 max-h-[60vh] overflow-auto rounded border border-border">
           <table className="w-full text-xs">
-            <thead className="bg-muted/40 text-muted-foreground">
-              <tr><th className="px-2 py-1 text-left">Email</th><th className="px-2 py-1 text-left">Name</th><th className="px-2 py-1 text-left">School</th><th className="px-2 py-1 text-left">Title</th></tr>
+            <thead className="sticky top-0 bg-muted/60 text-muted-foreground">
+              <tr>
+                <th className="px-2 py-2 text-left">Email</th>
+                <th className="px-2 py-2 text-left">Name</th>
+                <th className="px-2 py-2 text-left">School (from file)</th>
+                <th className="px-2 py-2 text-left w-[260px]">Campus *</th>
+              </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.slice(0, 200).map((r, i) => (
-                <tr key={i}><td className="px-2 py-1 font-mono">{r.email}</td><td className="px-2 py-1">{r.first_name} {r.last_name}</td><td className="px-2 py-1">{r.school_name}</td><td className="px-2 py-1">{r.affiliation}</td></tr>
+              {rows.map((r, i) => (
+                <tr key={i} className={!r.campus_id ? "bg-amber-500/5" : ""}>
+                  <td className="px-2 py-1.5 font-mono">{r.email}</td>
+                  <td className="px-2 py-1.5">{[r.first_name, r.last_name].filter(Boolean).join(" ") || <span className="text-muted-foreground">—</span>}</td>
+                  <td className="px-2 py-1.5 text-muted-foreground">{r.school_name || <span className="italic">none</span>}</td>
+                  <td className="px-2 py-1.5">
+                    <Select value={r.campus_id ?? ""} onValueChange={(v) => updateCampus(i, v)}>
+                      <SelectTrigger className="h-8">
+                        <SelectValue placeholder="Select campus…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {assignedCampuses.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </td>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -1348,6 +1498,142 @@ function ImportPanel() {
     </Card>
   );
 }
+
+// ============================================================
+// VA CAMPUS ASSIGNMENTS DIALOG (Lee only)
+// ============================================================
+function VaCampusAssignmentsDialog({ open, onClose, schools }: { open: boolean; onClose: () => void; schools: School[] }) {
+  const qc = useQueryClient();
+  const [selectedVa, setSelectedVa] = useState<string>("");
+  const [search, setSearch] = useState("");
+
+  const { data: vas = [] } = useQuery({
+    enabled: open,
+    queryKey: ["va-accounts-for-assignment"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("va_accounts")
+        .select("id, full_name, email, role")
+        .order("full_name");
+      if (error) throw error;
+      return data as { id: string; full_name: string; email: string; role: string }[];
+    },
+  });
+
+  // default to John King if present
+  useMemo(() => {
+    if (open && !selectedVa && vas.length) {
+      const king = vas.find((v) => v.role === "lead_va") ?? vas[0];
+      setSelectedVa(king.id);
+    }
+  }, [open, vas, selectedVa]);
+
+  const { data: assignments = [], refetch } = useQuery({
+    enabled: open && !!selectedVa,
+    queryKey: ["va-campus-assignments", selectedVa],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("outreach_va_campus_assignments")
+        .select("campus_id")
+        .eq("va_account_id", selectedVa);
+      if (error) throw error;
+      return (data ?? []).map((r: any) => r.campus_id as string);
+    },
+  });
+
+  const assignedSet = useMemo(() => new Set(assignments), [assignments]);
+
+  const toggle = useMutation({
+    mutationFn: async ({ campusId, on }: { campusId: string; on: boolean }) => {
+      if (on) {
+        const { error } = await (supabase as any)
+          .from("outreach_va_campus_assignments")
+          .insert({ va_account_id: selectedVa, campus_id: campusId });
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase as any)
+          .from("outreach_va_campus_assignments")
+          .delete()
+          .eq("va_account_id", selectedVa)
+          .eq("campus_id", campusId);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      refetch();
+      qc.invalidateQueries({ queryKey: ["assigned-campuses"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return schools;
+    return schools.filter((s) => s.school_name.toLowerCase().includes(q));
+  }, [schools, search]);
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Assign campuses to VAs</DialogTitle>
+          <DialogDescription>
+            Pick a VA and check the campuses they can import leads for. Only assigned campuses show up in their Import tab.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Label className="text-xs">VA</Label>
+            <Select value={selectedVa} onValueChange={setSelectedVa}>
+              <SelectTrigger className="h-9 w-[260px]"><SelectValue placeholder="Select VA…" /></SelectTrigger>
+              <SelectContent>
+                {vas.map((v) => (
+                  <SelectItem key={v.id} value={v.id}>{v.full_name} ({v.email})</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              placeholder="Search campuses…"
+              className="h-9 max-w-xs ml-auto"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {assignedSet.size} of {schools.length} campuses assigned
+          </div>
+          <div className="max-h-[55vh] overflow-auto rounded border border-border">
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-border">
+                {filtered.map((s) => {
+                  const on = assignedSet.has(s.id);
+                  return (
+                    <tr key={s.id} className="hover:bg-muted/30">
+                      <td className="px-3 py-2 w-10">
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          disabled={!selectedVa || toggle.isPending}
+                          onChange={(e) => toggle.mutate({ campusId: s.id, on: e.target.checked })}
+                        />
+                      </td>
+                      <td className="px-3 py-2">{s.school_name}</td>
+                      <td className="px-3 py-2 text-xs text-muted-foreground">{(s.course_codes ?? []).join(", ")}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button onClick={onClose}>Done</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 // ============================================================
 // TEMPLATES PANEL (Lee only)

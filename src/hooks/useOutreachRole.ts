@@ -14,7 +14,9 @@ export function useOutreachRole() {
     isLee,
     isVa: isVa && !isLee,
     canEditTemplates: isLee,
-    canImportLeads: isLee,
+    // VAs can import leads, but the campus dropdown is limited to their assigned campuses
+    canImportLeads: isLee || isVa,
     canEditAllLeads: isLee,
+    canAssignCampuses: isLee,
   };
 }
