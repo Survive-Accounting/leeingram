@@ -72,6 +72,13 @@ interface School {
   review_notes: string | null;
   ready_for_outreach: boolean;
   is_sec: boolean;
+  archived_at: string | null;
+  tam_total_base: number | null;
+  tam_intro1_base: number | null;
+  tam_intro2_base: number | null;
+  tam_intermediate1_base: number | null;
+  tam_intermediate2_base: number | null;
+  tam_confidence_label: string | null;
 }
 
 interface Lead {
