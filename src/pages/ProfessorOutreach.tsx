@@ -1105,27 +1105,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               Assigned only
             </label>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleBulkGenerate}
-            disabled={generating !== null || missingCount === 0}
-            className="ml-auto"
-            title={missingCount === 0 ? "All schools have course codes" : `${missingCount} schools missing codes`}
-          >
-            {generating === "all" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            Generate Missing Course Codes
-            {missingCount > 0 && (
-              <span className="ml-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                {missingCount}
-              </span>
-            )}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)}>
+          <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
           {canImportLeads && (
@@ -1155,51 +1135,41 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                 <tr className="text-left">
                   <th className="px-3 py-2">School</th>
                   <th className="px-3 py-2">Course Codes</th>
-                  <th className="px-3 py-2">Approval</th>
-                  <th className="px-3 py-2">Textbook</th>
                   <th className="px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((s) => {
                   const codes = s.course_codes ?? [];
-                  const isGen = generating === s.id;
+                  const isApproved = s.approval_status === "approved";
                   return (
                     <tr key={s.id} className="hover:bg-muted/30">
                       <td className="px-3 py-2 font-medium">{s.school_name}</td>
                       <td className="px-3 py-2 text-xs">
-                        {codes.length ? (
-                          codes.join(", ")
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleRowGenerate(s)}
-                            disabled={generating !== null}
-                            className="inline-flex items-center gap-1 text-primary hover:underline disabled:opacity-50"
-                          >
-                            {isGen ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
-                            {isGen ? "Generating…" : "Generate"}
-                          </button>
-                        )}
+                        {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
                       </td>
                       <td className="px-3 py-2">
-                        <Badge variant="outline" className={`text-[10px] ${APPROVAL_COLOR[s.approval_status]}`}>
-                          {APPROVAL_LABEL[s.approval_status]}
-                        </Badge>
-                      </td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground">
-                        {TEXTBOOK_LABEL[s.textbook_status]}
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="flex justify-end gap-1.5">
-                          <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
-                            <Button size="sm" variant="ghost" title="Preview page">
-                              <ExternalLink className="h-3.5 w-3.5" />
+                        <div className="flex justify-end items-center gap-1.5">
+                          {isApproved ? (
+                            <>
+                              <Button
+                                size="sm"
+                                onClick={() => setReviewing(s)}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                              >
+                                <Check className="h-3.5 w-3.5" /> Approved
+                              </Button>
+                              <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
+                                <Button size="sm" variant="ghost" title="Open landing page">
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                </Button>
+                              </a>
+                            </>
+                          ) : (
+                            <Button size="sm" onClick={() => setReviewing(s)}>
+                              <Check className="h-3.5 w-3.5" /> Review
                             </Button>
-                          </a>
-                          <Button size="sm" onClick={() => setReviewing(s)}>
-                            <Check className="h-3.5 w-3.5" /> Review
-                          </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
