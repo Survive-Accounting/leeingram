@@ -94,9 +94,11 @@ export default function ApproveCampusModal({
     [codesStr]
   );
 
-  // Step completion
-  const step1Done = codesArray.length > 0;
-  const step2Done = FAMILIES.every((f) => (familyStatus[f.key] ?? "not_checked") !== "not_checked");
+  // Step completion (step 1 = Campus/Textbook Match, step 2 = Course Codes)
+  const hasAtLeastOneMatch = FAMILIES.some((f) => (familyStatus[f.key] ?? "not_checked") === "matches");
+  const allFamiliesChecked = FAMILIES.every((f) => (familyStatus[f.key] ?? "not_checked") !== "not_checked");
+  const step1Done = hasAtLeastOneMatch && allFamiliesChecked;
+  const step2Done = codesArray.length > 0;
   const step3Done = landingReviewed;
   const canApprove = step1Done && step2Done && step3Done;
 
@@ -118,7 +120,7 @@ export default function ApproveCampusModal({
       const payload: any = {
         course_codes_json: codesArray,
         review_notes: reviewNotes.trim() || null,
-        course_codes_reviewed: step1Done,
+        course_codes_reviewed: step2Done,
         textbook_status: textbookStatus,
         course_family_status_json: familyStatus,
         landing_page_reviewed: landingReviewed,
@@ -157,10 +159,19 @@ export default function ApproveCampusModal({
   if (!school) return null;
 
   const steps = [
-    { id: "1", label: "Confirm Course Codes", done: step1Done },
-    { id: "2", label: "Approve Campus Details", done: step2Done },
-    { id: "3", label: "Landing Page Preview", done: step3Done },
+    { id: "1", label: "Campus/Textbook Match", done: step1Done, locked: false },
+    { id: "2", label: "Course Codes", done: step2Done, locked: !step1Done },
+    { id: "3", label: "Landing Page Preview", done: step3Done, locked: !step1Done },
   ];
+
+  const tryGoToStep = (id: string) => {
+    if ((id === "2" || id === "3") && !step1Done) {
+      toast.error("Select at least one ‘Matches Our Textbook’ before continuing.");
+      setStep("1");
+      return;
+    }
+    setStep(id);
+  };
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -187,10 +198,11 @@ export default function ApproveCampusModal({
               {steps.map((s) => (
                 <button
                   key={s.id}
-                  onClick={() => setStep(s.id)}
+                  onClick={() => tryGoToStep(s.id)}
+                  disabled={s.locked}
                   className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition ${
                     step === s.id ? "border-primary bg-background" : "border-transparent bg-background/60 hover:bg-background"
-                  }`}
+                  } ${s.locked ? "opacity-50 cursor-not-allowed" : ""}`}
                 >
                   {s.done ? (
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -203,44 +215,24 @@ export default function ApproveCampusModal({
             </div>
           </div>
 
-          <Tabs value={step} onValueChange={setStep} className="mt-2">
+          <Tabs value={step} onValueChange={tryGoToStep} className="mt-2">
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="1">1. Course Codes</TabsTrigger>
-              <TabsTrigger value="2">2. Approve Campus Details</TabsTrigger>
-              <TabsTrigger value="3">3. Preview</TabsTrigger>
+              <TabsTrigger value="1">1. Campus/Textbook Match</TabsTrigger>
+              <TabsTrigger value="2" disabled={!step1Done}>2. Course Codes</TabsTrigger>
+              <TabsTrigger value="3" disabled={!step1Done}>3. Preview</TabsTrigger>
             </TabsList>
 
-            {/* STEP 1 */}
-            <TabsContent value="1" className="space-y-4 pt-4">
-              <div className="grid gap-2">
-                <Label>School Name</Label>
-                <Input value={school.school_name} disabled />
-              </div>
-              <div className="grid gap-2">
-                <Label>Course Codes (comma separated)</Label>
-                <Input
-                  value={codesStr}
-                  onChange={(e) => setCodesStr(e.target.value)}
-                  placeholder="ACCY 201, ACCY 202, ACCY 303, ACCY 304"
-                />
-                {codesArray.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {codesArray.map((c) => (
-                      <Badge key={c} variant="outline" className="font-mono text-[11px]">
-                        {c}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="grid gap-2">
-                <Label>Internal Notes (for Lee)</Label>
-                <Textarea rows={2} value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} />
-              </div>
-            </TabsContent>
-
-            {/* STEP 2 */}
-            <TabsContent value="2" className="space-y-3 pt-4">
+            {/* STEP 1 — Textbook Match */}
+            <TabsContent value="1" className="space-y-3 pt-4">
+              {!hasAtLeastOneMatch && (
+                <div className="flex items-start gap-2 rounded-md border border-red-500/50 bg-red-500/10 p-2.5 text-xs font-medium text-red-700">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    At least one course must be marked <strong>“Matches Our Textbook”</strong> before
+                    you can continue or approve this campus.
+                  </span>
+                </div>
+              )}
               <p className="text-xs text-muted-foreground">
                 Set the textbook-match status for each course family. Affects whether tutoring booking
                 or a waitlist shows on that course's landing page.
@@ -292,6 +284,35 @@ export default function ApproveCampusModal({
                   </span>
                 </div>
               )}
+            </TabsContent>
+
+            {/* STEP 2 — Course Codes */}
+            <TabsContent value="2" className="space-y-4 pt-4">
+              <div className="grid gap-2">
+                <Label>School Name</Label>
+                <Input value={school.school_name} disabled />
+              </div>
+              <div className="grid gap-2">
+                <Label>Course Codes (comma separated)</Label>
+                <Input
+                  value={codesStr}
+                  onChange={(e) => setCodesStr(e.target.value)}
+                  placeholder="ACCY 201, ACCY 202, ACCY 303, ACCY 304"
+                />
+                {codesArray.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {codesArray.map((c) => (
+                      <Badge key={c} variant="outline" className="font-mono text-[11px]">
+                        {c}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="grid gap-2">
+                <Label>Internal Notes (for Lee)</Label>
+                <Textarea rows={2} value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} />
+              </div>
             </TabsContent>
 
             {/* STEP 3 — Preview */}
