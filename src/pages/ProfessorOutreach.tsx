@@ -1051,10 +1051,6 @@ function SchoolsPanel() {
               </span>
             )}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isRefetching}>
-            {isRefetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-            Refresh
-          </Button>
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)}>
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
@@ -1063,9 +1059,7 @@ function SchoolsPanel() {
               <Upload className="h-3.5 w-3.5 rotate-180" /> Import
             </Button>
           )}
-          <Button size="sm" onClick={() => open(undefined)}>
-            <Plus className="h-3.5 w-3.5" /> Add School
-          </Button>
+
           {canAssignCampuses && (
             <Button size="sm" variant="outline" onClick={() => setAssignOpen(true)}>
               Assign to VAs
