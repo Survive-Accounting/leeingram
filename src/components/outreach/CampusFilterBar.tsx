@@ -219,15 +219,6 @@ export default function CampusFilterBar({
               </div>
             </div>
 
-            <div>
-              <Label className="text-xs uppercase tracking-wide text-muted-foreground">Students / yr</Label>
-              <div className="mt-1 flex items-center gap-2">
-                <Input type="number" placeholder="Min" value={num(filters.minStudents)} onChange={setNum("minStudents")} className="h-8" />
-                <span className="text-xs text-muted-foreground">to</span>
-                <Input type="number" placeholder="Max" value={num(filters.maxStudents)} onChange={setNum("maxStudents")} className="h-8" />
-              </div>
-            </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">Campus Status</Label>
@@ -253,41 +244,6 @@ export default function CampusFilterBar({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-xs uppercase tracking-wide text-muted-foreground">State</Label>
-                <Select value={filters.state || "__all"} onValueChange={(v) => onChange({ ...filters, state: v === "__all" ? "" : v })}>
-                  <SelectTrigger className="h-8 mt-1"><SelectValue placeholder="All states" /></SelectTrigger>
-                  <SelectContent className="max-h-64">
-                    <SelectItem value="__all">All states</SelectItem>
-                    {states.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              {regions.length > 0 && (
-                <div>
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground">Region</Label>
-                  <Select value={filters.region || "__all"} onValueChange={(v) => onChange({ ...filters, region: v === "__all" ? "" : v })}>
-                    <SelectTrigger className="h-8 mt-1"><SelectValue placeholder="All regions" /></SelectTrigger>
-                    <SelectContent className="max-h-64">
-                      <SelectItem value="__all">All regions</SelectItem>
-                      {regions.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <Label className="text-xs uppercase tracking-wide text-muted-foreground">Assignment Batch</Label>
-              <Select value={filters.assignmentBatch || "__all"} onValueChange={(v) => onChange({ ...filters, assignmentBatch: v === "__all" ? "" : v })}>
-                <SelectTrigger className="h-8 mt-1"><SelectValue placeholder="All batches" /></SelectTrigger>
-                <SelectContent className="max-h-64">
-                  <SelectItem value="__all">All batches</SelectItem>
-                  {batches.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
 
             <div className="flex items-center justify-between pt-1">
               <label className="flex items-center gap-2 text-xs cursor-pointer">
