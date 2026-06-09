@@ -6116,6 +6116,7 @@ export type Database = {
           id: string
           is_active: boolean
           is_locked: boolean
+          kind: string
           name: string
           subject: string
           updated_at: string
@@ -6126,6 +6127,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           is_locked?: boolean
+          kind?: string
           name: string
           subject: string
           updated_at?: string
@@ -6136,6 +6138,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           is_locked?: boolean
+          kind?: string
           name?: string
           subject?: string
           updated_at?: string
@@ -6159,6 +6162,7 @@ export type Database = {
           first_opened_at: string | null
           follow_up_1_sent_at: string | null
           follow_up_2_sent_at: string | null
+          follow_up_3_sent_at: string | null
           id: string
           last_message_id: string | null
           last_name: string | null
@@ -6167,6 +6171,8 @@ export type Database = {
           replied_at: string | null
           school_id: string | null
           sent_at: string | null
+          sequence_stopped_at: string | null
+          sequence_stopped_reason: string | null
           skip_landing_page: boolean
           source: string | null
           status: string
@@ -6188,6 +6194,7 @@ export type Database = {
           first_opened_at?: string | null
           follow_up_1_sent_at?: string | null
           follow_up_2_sent_at?: string | null
+          follow_up_3_sent_at?: string | null
           id?: string
           last_message_id?: string | null
           last_name?: string | null
@@ -6196,6 +6203,8 @@ export type Database = {
           replied_at?: string | null
           school_id?: string | null
           sent_at?: string | null
+          sequence_stopped_at?: string | null
+          sequence_stopped_reason?: string | null
           skip_landing_page?: boolean
           source?: string | null
           status?: string
@@ -6217,6 +6226,7 @@ export type Database = {
           first_opened_at?: string | null
           follow_up_1_sent_at?: string | null
           follow_up_2_sent_at?: string | null
+          follow_up_3_sent_at?: string | null
           id?: string
           last_message_id?: string | null
           last_name?: string | null
@@ -6225,6 +6235,8 @@ export type Database = {
           replied_at?: string | null
           school_id?: string | null
           sent_at?: string | null
+          sequence_stopped_at?: string | null
+          sequence_stopped_reason?: string | null
           skip_landing_page?: boolean
           source?: string | null
           status?: string
