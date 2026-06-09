@@ -233,10 +233,6 @@ export default function ApproveCampusModal({
                   </span>
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">
-                Set the textbook-match status for each course family. Affects whether tutoring booking
-                or a waitlist shows on that course's landing page.
-              </p>
               <div className="space-y-2">
                 {FAMILIES.map((f) => {
                   const v = (familyStatus[f.key] ?? "not_checked") as FamilyStatus;
