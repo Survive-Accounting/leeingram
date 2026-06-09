@@ -1,61 +1,54 @@
-## Why it's broken
+## 1. Per-professor referral tracking on email links
 
-The "Generate Missing Course Codes" button on the Schools tab calls `campus-ai-enrichment` in batches of 10 campuses, and each campus does a ~90s Anthropic call **inside the request**. A single batch easily exceeds the edge function timeout (and any browser tab close kills it), so most runs return errors or partial results and the UI shows a misleading "Generated…" toast.
+**Email side — `supabase/functions/outreach-send-email/index.ts`**
+- When building `surviveLinkUrl`, append `?ref=<lead.id>&utm_source=cold_email&utm_medium=email&utm_campaign=professor_outreach` to both the campus landing URL and the fallback `https://surviveaccounting.com`.
+- Token replacement still swaps `[SurviveAccounting.com]` → anchor, but anchor `href` now uses the tagged URL.
 
-## Fix
+**Landing side — `src/pages/CampusLandingPage.tsx`**
+- On mount, read `ref` from `useSearchParams`. If present:
+  - Persist `outreach_ref_lead_id` to `sessionStorage` (so downstream checkout/event tracking can attribute).
+  - Fire-and-forget insert into `outreach_email_events` with `lead_id = ref`, `event_type = 'landing_visit'`, `payload = { campus_slug, course_slug, path }`.
+- Also stash on `localStorage` for 30 days so a later purchase can be attributed.
 
-Turn enrichment into a true background job and add a nightly auto-runner.
+**Schema** — no migration required; reuses `outreach_email_events`. Add a new `event_type` value `'landing_visit'` (free-form text column).
 
-### 1. Make `campus-ai-enrichment` fire-and-forget
+## 2. Quick Action cards → "Step #1 / #2 / #3"
 
-- On request, immediately mark every requested campus as `ai_enrichment_status = 'processing'`.
-- Hand the actual loop to `EdgeRuntime.waitUntil(...)` and return `202 Accepted` with the queued ids.
-- Inside the background task, process campuses one at a time (sequential, with the existing 300ms gap and 90s Anthropic timeout). On each one, update the row to `enriched` / `needs_review` / `failed` exactly like today.
-- Errors per campus stay scoped to that row — never crash the whole batch.
+In `QuickActionsRow` (ProfessorOutreach.tsx ~line 367):
+- Each card becomes a vertical layout: tiny eyebrow label "Step #1" / "#2" / "#3" (uppercase, muted, ~11px), then the action title in normal size, then the subtitle metric.
+- Update copy:
+  - Step #1 — **Import Professors** — "For assigned campuses only" + `{totalEmailed} emailed`
+  - Step #2 — **Approve Campus Pages** — "Required before email sends" + `{approvedCount} approved`
+  - Step #3 — **Send Cold Emails** — "Fingers crossed 🤞" + `{readyCount} ready · {todaySent} sent today`
+- `onClick` for Step #1 currently routes to `setTab("import")` but the Import tab was removed; route to `setTab("schools")` instead (where the Import Professors button now lives).
 
-### 2. Schools tab UI ("Generate Missing Course Codes")
+## 3. Activity leaderboard feed (below Quick Actions, above MetricsPanel)
 
-- Call the function once with all missing ids (no client-side batching loop).
-- Show a toast like "Queued N schools — they'll fill in over the next few minutes" and start polling `campuses` for `ai_enrichment_status` every ~5s, updating progress until none are `processing`.
-- The per-row "Generate" button uses the same flow for a single id.
-- Button stays disabled while any school is `processing`.
+New component `OutreachActivityFeed` in `src/components/outreach/OutreachActivityFeed.tsx`.
 
-### 3. Overnight auto-run
+- Query: latest 25 rows from `outreach_email_events` where `event_type IN ('opened','clicked','replied','complained','landing_visit')`, joined to `outreach_leads` (first/last name) and `outreach_schools` (name) via two follow-up `.in()` queries.
+- Render as a small italic list, one line per event:
+  - `opened` → "{First Last} at {School} opened a cold email."
+  - `clicked` → "{First Last} at {School} clicked the campus link."
+  - `landing_visit` → "{First Last} at {School} sent a student to the campus page."
+  - `replied` → "{First Last} at {School} replied to cold email."
+  - `complained` → "{First Last} at {School} marked cold email spam."
+- Right column: formatted timestamp `"Tuesday, June 9 at 2:14 PM"` via `date-fns` `format(date, "EEEE, MMMM d 'at' h:mm a")`.
+- Styling: `text-xs italic text-muted-foreground`, two-column flex per row, subtle divider, header "Live activity".
+- Realtime: subscribe to `outreach_email_events` inserts via `supabase.channel(...).on('postgres_changes', ...)` to prepend new rows.
 
-- Add a new edge function `enqueue-missing-course-codes` that:
-  - Finds all campuses where `course_codes_json` is null/empty (or `ai_enrichment_status` in `('failed','needs_review',null)`), excluding ones already `processing`.
-  - Caps the run (e.g. 200 campuses/night) to stay within Anthropic + edge limits.
-  - Invokes `campus-ai-enrichment` with those ids (which now returns immediately).
-- Schedule it via `pg_cron` + `pg_net` to run nightly at **02:00 America/Chicago (07:00 UTC)**:
+Mount it inside `HomePanel` between `<QuickActionsRow />` and `<MetricsPanel />`.
 
-  ```sql
-  select cron.schedule(
-    'nightly-course-code-enrichment',
-    '0 7 * * *',
-    $$ select net.http_post(
-         url := 'https://<project>.supabase.co/functions/v1/enqueue-missing-course-codes',
-         headers := '{"Content-Type":"application/json","apikey":"<anon>"}'::jsonb,
-         body := '{}'::jsonb
-       ); $$
-  );
-  ```
+## Technical notes
 
-  (Inserted via the data-insert tool, not a migration, since it contains project-specific URL + anon key.)
-
-### 4. Light schema/observability touches
-
-- Make sure `campuses.ai_enrichment_status` allows `'processing'` (it's already free-form text in current rows, but verify and add an index on it for the polling query).
-- Optional: small "Last nightly run" line on the Schools toolbar showing how many ran / failed in the last 24h, sourced from `ai_enrichment_raw_json.generated_at`.
+- `outreach_email_events` already allows `authenticated` SELECT, so the feed works for any logged-in outreach user.
+- Need to confirm an INSERT policy exists for unauthenticated visitors on `outreach_email_events` so `landing_visit` writes succeed from the public landing page. If not, add a policy allowing anon inserts limited to `event_type = 'landing_visit'` (and only the columns we set) — will include in the same change.
+- No edge function changes required for the activity feed; reads are pure client-side.
 
 ## Files touched
 
-- `supabase/functions/campus-ai-enrichment/index.ts` — wrap loop in `EdgeRuntime.waitUntil`, return 202, mark `processing` up front.
-- `supabase/functions/enqueue-missing-course-codes/index.ts` — new, queries missing campuses and invokes the enrichment function.
-- `src/pages/ProfessorOutreach.tsx` (`SchoolsPanel`) — remove batching loop, switch to dispatch + poll, update toasts/button state.
-- pg_cron schedule via data-insert tool.
-
-## Open questions before I build
-
-1. Nightly cap — is **200 campuses/night** OK, or do you want unlimited?
-2. Run window — **02:00 Central** good, or another time?
-3. Should the nightly job also re-try campuses currently marked `failed` / `needs_review`, or only ones with truly empty `course_codes_json`?
+- `supabase/functions/outreach-send-email/index.ts` — append ref/UTM to outbound links.
+- `src/pages/CampusLandingPage.tsx` — capture `ref`, log `landing_visit`, persist for attribution.
+- `src/pages/ProfessorOutreach.tsx` — restyle `QuickActionsRow`, fix Step #1 tab target, mount feed.
+- `src/components/outreach/OutreachActivityFeed.tsx` — new component.
+- Possible migration: RLS policy for anon insert on `outreach_email_events` (landing_visit only).

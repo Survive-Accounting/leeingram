@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Sword, PenLine, MonitorPlay, type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import CampusHeader from "@/components/campus/CampusHeader";
@@ -32,6 +32,7 @@ const WAITLIST_TAG = "tutoring_on_demand_waitlist";
 
 export default function CampusLandingPage() {
   const { campusSlug = "general", courseSlug = "intermediate-accounting-2" } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const courseId = COURSE_SLUG_MAP[courseSlug] || COURSE_SLUG_MAP["intermediate-accounting-2"];
   const courseName = COURSE_NAMES[courseSlug] || "Intermediate Accounting 2";
@@ -52,6 +53,32 @@ export default function CampusLandingPage() {
   useEffect(() => {
     trackPageView("campus_landing", { campus_slug: campusSlug, course_slug: courseSlug });
   }, [campusSlug, courseSlug, trackPageView]);
+
+  // Capture professor referral tag from cold-email links (?ref=<lead_id>)
+  useEffect(() => {
+    const ref = searchParams.get("ref");
+    if (!ref) return;
+    try {
+      sessionStorage.setItem("outreach_ref_lead_id", ref);
+      localStorage.setItem(
+        "outreach_ref_lead_id",
+        JSON.stringify({ id: ref, ts: Date.now() })
+      );
+    } catch {}
+    // Fire-and-forget: log the visit so the dashboard activity feed shows it
+    (supabase as any)
+      .from("outreach_email_events")
+      .insert({
+        lead_id: ref,
+        event_type: "landing_visit",
+        payload: {
+          campus_slug: campusSlug,
+          course_slug: courseSlug,
+          path: window.location.pathname,
+        },
+      })
+      .then(() => {});
+  }, [searchParams, campusSlug, courseSlug]);
 
   useEffect(() => {
     const load = async () => {
