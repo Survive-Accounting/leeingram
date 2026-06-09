@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -7,8 +7,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -16,7 +14,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  ExternalLink, Loader2, CheckCircle2, Circle, Info, AlertTriangle,
+  ExternalLink, Loader2, CheckCircle2, Circle, Info, AlertTriangle, BookOpen, FileText, Store, Save,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -39,26 +37,39 @@ interface SchoolLike {
   textbook_status: TextbookStatus;
   textbook_notes: string | null;
   course_family_status_json?: Record<string, string>;
+  course_family_codes_json?: Record<string, string>;
   colors_reviewed: boolean;
   use_school_colors: boolean | null;
   landing_page_reviewed: boolean;
   review_notes: string | null;
 }
 
-const FAMILIES: { key: string; label: string; textbook: string }[] = [
-  { key: "intro_1", label: "Intro 1 — Financial Accounting Principles", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)" },
-  { key: "intro_2", label: "Intro 2 — Managerial Accounting Principles", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)" },
-  { key: "intermediate_1", label: "Intermediate Accounting I", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield" },
-  { key: "intermediate_2", label: "Intermediate Accounting II", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield" },
+const FAMILIES: { key: string; label: string; shortLabel: string; textbook: string }[] = [
+  { key: "intro_1", label: "Intro 1 — Financial Accounting Principles", shortLabel: "Intro 1", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)" },
+  { key: "intro_2", label: "Intro 2 — Managerial Accounting Principles", shortLabel: "Intro 2", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)" },
+  { key: "intermediate_1", label: "Intermediate Accounting I", shortLabel: "IA1", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield" },
+  { key: "intermediate_2", label: "Intermediate Accounting II", shortLabel: "IA2", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield" },
 ];
 
 const FAMILY_STATUS_LABELS: Record<FamilyStatus, string> = {
   matches: "Matches Our Textbook",
   different: "Different Textbook",
   not_viewable: "Textbook Not Viewable",
-  not_offered: "Not Offered / Not Found",
+  not_offered: "Not Offered",
   not_checked: "Not Checked",
 };
+
+const STATUS_BADGE: Record<FamilyStatus, string> = {
+  matches: "bg-emerald-600 text-white",
+  different: "bg-red-600 text-white",
+  not_viewable: "bg-amber-500 text-white",
+  not_offered: "bg-muted text-muted-foreground",
+  not_checked: "bg-muted text-muted-foreground",
+};
+
+function googleUrl(q: string) {
+  return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+}
 
 export default function ApproveCampusModal({
   school, onClose,
@@ -67,90 +78,148 @@ export default function ApproveCampusModal({
   const { user } = useAuth();
 
   const [step, setStep] = useState("1");
-  const [codesStr, setCodesStr] = useState("");
-  const [reviewNotes, setReviewNotes] = useState("");
+  const [familyCodes, setFamilyCodes] = useState<Record<string, string>>({});
   const [familyStatus, setFamilyStatus] = useState<Record<string, FamilyStatus>>({});
+  const [useSchoolColors, setUseSchoolColors] = useState<boolean>(true);
   const [landingReviewed, setLandingReviewed] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
+  const [autoSaving, setAutoSaving] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const saveTimer = useRef<number | null>(null);
 
   useEffect(() => {
     if (!school) return;
     setStep("1");
-    setCodesStr((school.course_codes ?? []).join(", "));
-    setReviewNotes(school.review_notes ?? "");
-    setLandingReviewed(school.landing_page_reviewed);
-    const init: Record<string, FamilyStatus> = {};
+    const existingCodes = school.course_family_codes_json ?? {};
+    const initCodes: Record<string, string> = {};
+    FAMILIES.forEach((f) => { initCodes[f.key] = existingCodes[f.key] ?? ""; });
+    setFamilyCodes(initCodes);
+
     const existing = school.course_family_status_json ?? {};
+    const init: Record<string, FamilyStatus> = {};
     FAMILIES.forEach((f) => {
       const v = existing[f.key] as FamilyStatus | undefined;
       init[f.key] = v ?? "not_checked";
     });
     setFamilyStatus(init);
+    setUseSchoolColors(school.use_school_colors ?? true);
+    setLandingReviewed(school.landing_page_reviewed);
     setIframeKey((k) => k + 1);
+    setLastSavedAt(null);
   }, [school?.id]);
 
   const codesArray = useMemo(
-    () => codesStr.split(",").map((s) => s.trim()).filter(Boolean),
-    [codesStr]
+    () => Object.values(familyCodes).map((s) => s.trim()).filter(Boolean),
+    [familyCodes]
   );
 
-  // Step completion (step 1 = Campus/Textbook Match, step 2 = Course Codes)
   const hasAtLeastOneMatch = FAMILIES.some((f) => (familyStatus[f.key] ?? "not_checked") === "matches");
-  const allFamiliesChecked = FAMILIES.every((f) => (familyStatus[f.key] ?? "not_checked") !== "not_checked");
-  const step1Done = hasAtLeastOneMatch && allFamiliesChecked;
-  const step2Done = codesArray.length > 0;
+  const step1Done = codesArray.length > 0;
+  const step2Done = FAMILIES.every((f) => (familyStatus[f.key] ?? "not_checked") !== "not_checked") && hasAtLeastOneMatch;
   const step3Done = landingReviewed;
   const canApprove = step1Done && step2Done && step3Done;
 
-  // Aggregate legacy textbook_status from family choices
-  const aggregateTextbookStatus = (): TextbookStatus => {
-    const vals = FAMILIES.map((f) => familyStatus[f.key] ?? "not_checked");
+  const aggregateTextbookStatus = (status: Record<string, FamilyStatus>): TextbookStatus => {
+    const vals = FAMILIES.map((f) => status[f.key] ?? "not_checked");
     if (vals.some((v) => v === "different")) return "different_textbook";
     if (vals.every((v) => v === "not_viewable" || v === "not_offered")) return "textbook_not_viewable";
     if (vals.some((v) => v === "matches")) return "same_textbook_confirmed";
     return "not_checked";
   };
 
-  const previewUrl = `${window.location.origin}/outreach/school/${school?.slug ?? ""}`;
+  const previewUrl = useMemo(() => {
+    const base = `${window.location.origin}/outreach/school/${school?.slug ?? ""}`;
+    return useSchoolColors ? base : `${base}?colors=default`;
+  }, [school?.slug, useSchoolColors]);
 
-  const save = useMutation({
-    mutationFn: async (mode: "save" | "approve") => {
+  // ============ Autosave ============
+  const writePatch = async (patch: Record<string, any>) => {
+    if (!school) return;
+    setAutoSaving(true);
+    try {
+      const { error } = await (supabase as any).from("campuses").update(patch).eq("id", school.id);
+      if (error) throw error;
+      setLastSavedAt(Date.now());
+      qc.invalidateQueries({ queryKey: ["outreach-schools"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Auto-save failed");
+    } finally {
+      setAutoSaving(false);
+    }
+  };
+
+  const debouncedSaveCodes = (codes: Record<string, string>) => {
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      const codesArr = Object.values(codes).map((s) => s.trim()).filter(Boolean);
+      writePatch({
+        course_family_codes_json: codes,
+        course_codes_json: codesArr,
+        course_codes_reviewed: codesArr.length > 0,
+      });
+    }, 700);
+  };
+
+  const updateFamilyCode = (key: string, val: string) => {
+    setFamilyCodes((prev) => {
+      const next = { ...prev, [key]: val };
+      debouncedSaveCodes(next);
+      return next;
+    });
+  };
+
+  const updateFamilyStatus = (key: string, val: FamilyStatus) => {
+    setFamilyStatus((prev) => {
+      const next = { ...prev, [key]: val };
+      writePatch({
+        course_family_status_json: next,
+        textbook_status: aggregateTextbookStatus(next),
+      });
+      return next;
+    });
+  };
+
+  const setColorChoice = (use: boolean) => {
+    setUseSchoolColors(use);
+    setIframeKey((k) => k + 1);
+    writePatch({ use_school_colors: use, colors_reviewed: true });
+  };
+
+  const toggleLandingReviewed = (v: boolean) => {
+    setLandingReviewed(v);
+    writePatch({ landing_page_reviewed: v });
+  };
+
+  const approve = useMutation({
+    mutationFn: async () => {
       if (!school) return;
-      const textbookStatus = aggregateTextbookStatus();
+      const textbookStatus = aggregateTextbookStatus(familyStatus);
       const payload: any = {
+        course_family_codes_json: familyCodes,
         course_codes_json: codesArray,
-        review_notes: reviewNotes.trim() || null,
-        course_codes_reviewed: step2Done,
-        textbook_status: textbookStatus,
+        course_codes_reviewed: true,
         course_family_status_json: familyStatus,
-        landing_page_reviewed: landingReviewed,
+        textbook_status: textbookStatus,
+        use_school_colors: useSchoolColors,
+        colors_reviewed: true,
+        landing_page_reviewed: true,
       };
-      if (mode === "approve") {
-        if (textbookStatus === "different_textbook") {
-          payload.approval_status = "needs_fix";
-          payload.ready_for_outreach = false;
-        } else {
-          payload.approval_status = "approved";
-          payload.approved_at = new Date().toISOString();
-          payload.approved_by = user?.email ?? null;
-          payload.ready_for_outreach = true;
-        }
-      } else if (school.approval_status === "not_reviewed") {
-        payload.approval_status = "needs_review";
+      if (textbookStatus === "different_textbook") {
+        payload.approval_status = "needs_fix";
+        payload.ready_for_outreach = false;
+      } else {
+        payload.approval_status = "approved";
+        payload.approved_at = new Date().toISOString();
+        payload.approved_by = user?.email ?? null;
+        payload.ready_for_outreach = true;
       }
       const { error } = await (supabase as any).from("campuses").update(payload).eq("id", school.id);
       if (error) throw error;
-      return mode;
     },
-    onSuccess: (mode) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["outreach-schools"] });
-      if (mode === "approve") {
-        toast.success(aggregateTextbookStatus() === "different_textbook"
-          ? "Saved — flagged Needs Fix"
-          : "Campus approved & ready for outreach");
-      } else {
-        toast.success("Progress saved");
-      }
+      const t = aggregateTextbookStatus(familyStatus);
+      toast.success(t === "different_textbook" ? "Saved — flagged Needs Fix" : "Campus approved & ready for outreach");
       onClose();
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
@@ -159,88 +228,97 @@ export default function ApproveCampusModal({
   if (!school) return null;
 
   const steps = [
-    { id: "1", label: "Campus/Textbook Match", done: step1Done, locked: false },
-    { id: "2", label: "Course Codes", done: step2Done, locked: !step1Done },
-    { id: "3", label: "Landing Page Preview", done: step3Done, locked: !step1Done },
+    { id: "1", label: "Course Codes", done: step1Done },
+    { id: "2", label: "Textbook Research", done: step2Done },
+    { id: "3", label: "Landing Page", done: step3Done },
+    { id: "4", label: "Approval", done: canApprove },
   ];
-
-  const tryGoToStep = (id: string) => {
-    if ((id === "2" || id === "3") && !step1Done) {
-      toast.error("Select at least one ‘Matches Our Textbook’ before continuing.");
-      setStep("1");
-      return;
-    }
-    setStep(id);
-  };
 
   return (
     <TooltipProvider delayDuration={150}>
       <Dialog open={!!school} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
+        <DialogContent className="max-w-4xl max-h-[94vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Approve Campus — {school.school_name}</DialogTitle>
+            <DialogTitle className="flex items-center justify-between gap-3">
+              <span>Approve Campus — {school.school_name}</span>
+              <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                {autoSaving ? (
+                  <><Loader2 className="h-3 w-3 animate-spin" /> Saving…</>
+                ) : lastSavedAt ? (
+                  <><Save className="h-3 w-3 text-emerald-600" /> Auto-saved</>
+                ) : null}
+              </span>
+            </DialogTitle>
             <DialogDescription>
-              Quick guided review. Complete each step to unlock outreach.
+              Course Codes → Textbook Match → Preview → Approve. Changes save automatically.
             </DialogDescription>
           </DialogHeader>
 
-          {/* Progress Checklist */}
+          {/* Progress */}
           <div className="rounded-lg border bg-muted/30 p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Approval Progress
-              </p>
-              <Badge variant={canApprove ? "default" : "secondary"} className={canApprove ? "bg-emerald-600" : ""}>
-                {canApprove ? "Ready to Approve" : "Missing Required Steps"}
-              </Badge>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               {steps.map((s) => (
                 <button
                   key={s.id}
-                  onClick={() => tryGoToStep(s.id)}
-                  disabled={s.locked}
+                  onClick={() => setStep(s.id)}
                   className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition ${
                     step === s.id ? "border-primary bg-background" : "border-transparent bg-background/60 hover:bg-background"
-                  } ${s.locked ? "opacity-50 cursor-not-allowed" : ""}`}
+                  }`}
                 >
                   {s.done ? (
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
                     <Circle className="h-4 w-4 shrink-0 text-muted-foreground/60" />
                   )}
-                  <span className="leading-tight">{s.label}</span>
+                  <span className="leading-tight">{s.id}. {s.label}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          <Tabs value={step} onValueChange={tryGoToStep} className="mt-2">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="1">1. Campus/Textbook Match</TabsTrigger>
-              <TabsTrigger value="2" disabled={!step1Done}>2. Course Codes</TabsTrigger>
-              <TabsTrigger value="3" disabled={!step1Done}>3. Preview</TabsTrigger>
+          <Tabs value={step} onValueChange={setStep} className="mt-2">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="1">1. Course Codes</TabsTrigger>
+              <TabsTrigger value="2">2. Textbook Research</TabsTrigger>
+              <TabsTrigger value="3">3. Landing Page</TabsTrigger>
+              <TabsTrigger value="4">4. Approval</TabsTrigger>
             </TabsList>
 
-            {/* STEP 1 — Textbook Match */}
+            {/* STEP 1 — Course Codes */}
             <TabsContent value="1" className="space-y-3 pt-4">
-              {!hasAtLeastOneMatch && (
-                <div className="flex items-start gap-2 rounded-md border border-red-500/50 bg-red-500/10 p-2.5 text-xs font-medium text-red-700">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>
-                    At least one course must be marked <strong>“Matches Our Textbook”</strong> before
-                    you can continue or approve this campus.
-                  </span>
-                </div>
-              )}
+              <p className="text-xs text-muted-foreground">
+                Enter the course code for each course family at {school.school_name}. Leave blank if not offered.
+              </p>
+              <div className="space-y-2">
+                {FAMILIES.map((f) => (
+                  <div key={f.key} className="grid grid-cols-[1fr,220px] items-center gap-3 rounded-md border p-2.5">
+                    <Label className="text-sm font-medium">{f.label}</Label>
+                    <Input
+                      value={familyCodes[f.key] ?? ""}
+                      onChange={(e) => updateFamilyCode(f.key, e.target.value)}
+                      placeholder="e.g. ACCY 201"
+                      className="h-9"
+                    />
+                  </div>
+                ))}
+              </div>
+            </TabsContent>
+
+            {/* STEP 2 — Textbook Research */}
+            <TabsContent value="2" className="space-y-3 pt-4">
+              <p className="text-xs text-muted-foreground">
+                Research each course's textbook. Use the quick-search buttons, then set status.
+              </p>
               <div className="space-y-2">
                 {FAMILIES.map((f) => {
                   const v = (familyStatus[f.key] ?? "not_checked") as FamilyStatus;
+                  const code = (familyCodes[f.key] ?? "").trim();
+                  const searchTerm = code || f.shortLabel;
                   return (
-                    <div key={f.key} className="flex items-center gap-2 rounded-md border p-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-medium">{f.label}</span>
+                    <div key={f.key} className="rounded-md border p-2.5 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-sm font-medium truncate">{f.label}</span>
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Info className="h-3.5 w-3.5 shrink-0 cursor-help text-muted-foreground" />
@@ -250,28 +328,45 @@ export default function ApproveCampusModal({
                               <p className="text-xs">{f.textbook}</p>
                             </TooltipContent>
                           </Tooltip>
+                          {code && (
+                            <Badge variant="outline" className="font-mono text-[10px]">{code}</Badge>
+                          )}
                         </div>
+                        <Select value={v} onValueChange={(val) => updateFamilyStatus(f.key, val as FamilyStatus)}>
+                          <SelectTrigger className={`h-8 w-[200px] text-xs ${v !== "not_checked" ? STATUS_BADGE[v] + " border-0" : ""}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(Object.keys(FAMILY_STATUS_LABELS) as FamilyStatus[]).map((k) => (
+                              <SelectItem key={k} value={k} className="text-xs">
+                                {FAMILY_STATUS_LABELS[k]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
-                      <Select
-                        value={v}
-                        onValueChange={(val) => setFamilyStatus((p) => ({ ...p, [f.key]: val as FamilyStatus }))}
-                      >
-                        <SelectTrigger className="h-8 w-[200px] text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {(Object.keys(FAMILY_STATUS_LABELS) as FamilyStatus[]).map((k) => (
-                            <SelectItem key={k} value={k} className="text-xs">
-                              {FAMILY_STATUS_LABELS[k]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <div className="flex flex-wrap gap-1.5">
+                        <a href={googleUrl(`${school.school_name} ${searchTerm} textbook`)} target="_blank" rel="noreferrer">
+                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
+                            <BookOpen className="h-3 w-3" /> Textbook Search
+                          </Button>
+                        </a>
+                        <a href={googleUrl(`${school.school_name} ${searchTerm} syllabus`)} target="_blank" rel="noreferrer">
+                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
+                            <FileText className="h-3 w-3" /> Syllabus Search
+                          </Button>
+                        </a>
+                        <a href={googleUrl(`${school.school_name} bookstore ${searchTerm}`)} target="_blank" rel="noreferrer">
+                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
+                            <Store className="h-3 w-3" /> Bookstore Search
+                          </Button>
+                        </a>
+                      </div>
                     </div>
                   );
                 })}
               </div>
-              {aggregateTextbookStatus() === "different_textbook" && (
+              {aggregateTextbookStatus(familyStatus) === "different_textbook" && (
                 <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-800">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
@@ -282,43 +377,27 @@ export default function ApproveCampusModal({
               )}
             </TabsContent>
 
-            {/* STEP 2 — Course Codes */}
-            <TabsContent value="2" className="space-y-4 pt-4">
-              <div className="grid gap-2">
-                <Label>Campus Name</Label>
-                <Input value={school.school_name} disabled />
-              </div>
-              <div className="grid gap-2">
-                <Label>Course Codes (comma separated)</Label>
-                <Input
-                  value={codesStr}
-                  onChange={(e) => setCodesStr(e.target.value)}
-                  placeholder="ACCY 201, ACCY 202, ACCY 303, ACCY 304"
-                />
-                {codesArray.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {codesArray.map((c) => (
-                      <Badge key={c} variant="outline" className="font-mono text-[11px]">
-                        {c}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="grid gap-2">
-                <Label>Internal Notes (for Lee)</Label>
-                <Textarea rows={2} value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} />
-              </div>
-            </TabsContent>
-
-            {/* STEP 3 — Preview */}
+            {/* STEP 3 — Landing Page Preview */}
             <TabsContent value="3" className="space-y-3 pt-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs text-muted-foreground">
-                  Preview of the campus landing page.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex gap-1.5">
+                  <Button
+                    size="sm"
+                    variant={useSchoolColors ? "default" : "outline"}
+                    onClick={() => setColorChoice(true)}
+                  >
+                    Keep School Colors
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={!useSchoolColors ? "default" : "outline"}
+                    onClick={() => setColorChoice(false)}
+                  >
+                    Use Default Colors
+                  </Button>
+                </div>
                 <a href={previewUrl} target="_blank" rel="noreferrer">
-                  <Button size="sm" variant="outline">
+                  <Button size="sm" variant="outline" className="gap-1">
                     <ExternalLink className="h-3.5 w-3.5" /> Open full page
                   </Button>
                 </a>
@@ -328,35 +407,76 @@ export default function ApproveCampusModal({
                   key={iframeKey}
                   src={previewUrl}
                   title="Landing preview"
-                  className="h-[480px] w-full bg-white"
+                  className="h-[520px] w-full bg-white"
                 />
               </div>
               <div className="flex items-start gap-2 rounded-md border bg-muted/40 p-2">
-                <Checkbox
+                <input
+                  type="checkbox"
                   id="lp-reviewed"
                   checked={landingReviewed}
-                  onCheckedChange={(v) => setLandingReviewed(!!v)}
+                  onChange={(e) => toggleLandingReviewed(e.target.checked)}
+                  className="mt-0.5"
                 />
-                <Label htmlFor="lp-reviewed" className="font-normal leading-tight">
+                <Label htmlFor="lp-reviewed" className="font-normal leading-tight cursor-pointer">
                   I reviewed the landing page and it looks ready.
                 </Label>
               </div>
             </TabsContent>
+
+            {/* STEP 4 — Approval Summary */}
+            <TabsContent value="4" className="space-y-3 pt-4">
+              <p className="text-xs text-muted-foreground">Review your decisions, then approve.</p>
+              <div className="rounded-lg border divide-y">
+                {FAMILIES.map((f) => {
+                  const v = (familyStatus[f.key] ?? "not_checked") as FamilyStatus;
+                  const code = (familyCodes[f.key] ?? "").trim();
+                  return (
+                    <div key={f.key} className="flex items-center justify-between gap-3 p-2.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-sm font-medium">{f.shortLabel}</span>
+                        {code ? (
+                          <Badge variant="outline" className="font-mono text-[10px]">{code}</Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground italic">no code</span>
+                        )}
+                      </div>
+                      <Badge className={`text-[11px] ${STATUS_BADGE[v]}`}>
+                        {FAMILY_STATUS_LABELS[v]}
+                      </Badge>
+                    </div>
+                  );
+                })}
+                <div className="flex items-center justify-between gap-3 p-2.5">
+                  <span className="text-sm font-medium">Landing Page Reviewed</span>
+                  {landingReviewed ? (
+                    <Badge className="bg-emerald-600 text-white text-[11px]">Yes ({useSchoolColors ? "school colors" : "default colors"})</Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-[11px]">Not yet</Badge>
+                  )}
+                </div>
+              </div>
+              {!canApprove && (
+                <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-800">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Complete all steps before approving: at least one course code, all families researched
+                    (with at least one match), and landing page reviewed.
+                  </span>
+                </div>
+              )}
+            </TabsContent>
           </Tabs>
 
           <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate("save")}>
-              {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Save Progress
-            </Button>
+            <Button variant="outline" onClick={onClose}>Close</Button>
             <Button
-              disabled={!canApprove || save.isPending}
-              onClick={() => save.mutate("approve")}
-              title={!canApprove ? "Complete all 3 steps to approve" : ""}
+              disabled={!canApprove || approve.isPending}
+              onClick={() => approve.mutate()}
+              title={!canApprove ? "Complete all 4 steps to approve" : ""}
             >
-              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {aggregateTextbookStatus() === "different_textbook" ? "Save as Needs Fix" : "Approve Campus"}
+              {approve.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              {aggregateTextbookStatus(familyStatus) === "different_textbook" ? "Save as Needs Fix" : "Approve Campus"}
             </Button>
           </DialogFooter>
         </DialogContent>
