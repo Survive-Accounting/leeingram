@@ -1227,6 +1227,52 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     try { await handleEstimateStudents([s.id], true); } finally { setEstimatingId(null); }
   };
 
+  const handleEstimateTuition = async (ids: string[], force: boolean) => {
+    if (!ids.length) { toast.info("Nothing to estimate."); return; }
+    const toastId = toast.loading(`Researching tuition for ${ids.length} campus${ids.length === 1 ? "" : "es"}…`);
+    let done = 0, est = 0, skipped = 0, failed = 0;
+    const chunkSize = 10;
+    try {
+      for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize);
+        const { data, error } = await supabase.functions.invoke("campus-tuition-estimate", {
+          body: { campus_ids: chunk, force },
+        });
+        if (error) throw error;
+        const summary = (data as any)?.summary ?? {};
+        est += summary.estimated ?? 0;
+        skipped += summary.skipped ?? 0;
+        failed += summary.failed ?? 0;
+        done += chunk.length;
+        toast.loading(`Researching tuition… ${done}/${ids.length} (✓ ${est}, skip ${skipped}, fail ${failed})`, { id: toastId });
+      }
+      toast.success(`Done. Estimated ${est}, skipped ${skipped}, failed ${failed}.`, { id: toastId, duration: 8000 });
+      await refetch();
+    } catch (e: any) {
+      toast.error(`Failed: ${e?.message ?? "unknown"}`, { id: toastId });
+    }
+  };
+
+  const handleBatchEstimateTuition = async () => {
+    const ids = filtered.filter((s) => !s.archived_at && s.annual_tuition_in_state_cents == null).map((s) => s.id);
+    if (!ids.length) {
+      if (!confirm(`All ${filtered.length} visible campuses already have tuition. Re-research them all (force)?`)) return;
+      const allIds = filtered.filter((s) => !s.archived_at).map((s) => s.id);
+      setEstimatingTuition(true);
+      try { await handleEstimateTuition(allIds, true); } finally { setEstimatingTuition(false); }
+      return;
+    }
+    if (!confirm(`Research annual tuition for ${ids.length} campuses without tuition? This calls AI in the background.`)) return;
+    setEstimatingTuition(true);
+    try { await handleEstimateTuition(ids, false); } finally { setEstimatingTuition(false); }
+  };
+
+  const handleRowReestimateTuition = async (s: School) => {
+    setEstimatingTuitionId(s.id);
+    try { await handleEstimateTuition([s.id], true); } finally { setEstimatingTuitionId(null); }
+  };
+
+
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
   return (
