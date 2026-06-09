@@ -186,10 +186,22 @@ export default function CampusFilterBar({
   return (
     <div className="space-y-2 border-b border-border p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold">Campuses</h2>
-        <span className="text-xs text-muted-foreground">
-          {filteredCount} of {totalCount}
-        </span>
+        <div className="flex flex-col">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-sm font-semibold">Campuses</h2>
+            <span className="text-xs text-muted-foreground">
+              {filteredCount} of {totalCount}
+            </span>
+          </div>
+          {studentsTotal != null && (
+            <span
+              className="text-[11px] text-muted-foreground"
+              title={`Sum of AI-estimated accounting-course enrollments (Intro 1 + Intro 2 + Int I + Int II) across the ${filteredCount} visible campuses. ${studentsMissingCount ?? 0} campuses have no estimate yet and are excluded.`}
+            >
+              ~{studentsTotal.toLocaleString()} students/yr
+            </span>
+          )}
+        </div>
 
         <Input
           placeholder="Search…"
