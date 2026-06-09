@@ -439,7 +439,7 @@ function ReadyToSendPanel() {
   const [noting, setNoting] = useState<Lead | null>(null);
 
   const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
-  const hasActiveTemplate = templates.some((t) => t.is_active);
+  const hasActiveTemplate = templates.some((t) => t.is_active && t.kind === "initial");
 
   const ready = useMemo(() => {
     if (!hasActiveTemplate) return [];
