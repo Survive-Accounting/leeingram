@@ -104,7 +104,8 @@ Deno.serve(async (req) => {
     }
 
     let landingUrl: string | null = null;
-    if (body.include_landing_page && lead.school_id) {
+    let schoolApproved = false;
+    if (lead.school_id) {
       const { data: school } = await admin
         .from("outreach_schools")
         .select("slug, landing_page_status")
@@ -113,8 +114,12 @@ Deno.serve(async (req) => {
       if (school?.landing_page_status === "approved") {
         const origin = req.headers.get("origin") ?? "https://learn.surviveaccounting.com";
         landingUrl = `${origin}/outreach/school/${school.slug}`;
+        schoolApproved = true;
       }
     }
+
+    // SurviveAccounting.com link: campus landing if approved, else marketing site
+    const surviveLinkUrl = landingUrl ?? "https://surviveaccounting.com";
 
     // Active template
     const { data: template, error: tplErr } = await admin
@@ -131,11 +136,18 @@ Deno.serve(async (req) => {
     const firstName = (lead.first_name ?? "").trim() || "there";
     let mergedBody = template.body
       .replace(/\[First Name\]/g, firstName)
-      .replace(/\[Booking Link\]/g, BOOKING_LINK);
-    if (landingUrl) {
+      .replace(/\[Booking Link\]/g, BOOKING_LINK)
+      .replace(/\[SurviveAccounting\.com\]/g, SA_LINK_TOKEN);
+
+    // Optional: also append a trailing landing-page paragraph when explicitly requested
+    if (body.include_landing_page && schoolApproved && landingUrl) {
       mergedBody += `\n\nA quick landing page made for your students:\n${landingUrl}`;
     }
+
     const subject = template.subject.replace(/\[First Name\]/g, firstName);
+
+    // Plain-text version: replace token with "SurviveAccounting.com (URL)"
+    const textBody = mergedBody.replaceAll(SA_LINK_TOKEN, `SurviveAccounting.com (${surviveLinkUrl})`);
 
     const resendRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -148,8 +160,8 @@ Deno.serve(async (req) => {
         to: [lead.email],
         reply_to: REPLY_TO,
         subject,
-        html: renderHtml(mergedBody),
-        text: mergedBody,
+        html: renderHtml(mergedBody, surviveLinkUrl),
+        text: textBody,
         tags: [
           { name: "lead_id", value: lead.id },
           { name: "campaign", value: "professor_outreach" },
