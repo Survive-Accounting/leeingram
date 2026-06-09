@@ -1040,6 +1040,11 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<School | null>(null);
+  const [lastFocusedCampusId, setLastFocusedCampusId] = useState<string | null>(null);
+  const focusCampusForReview = (s: School) => {
+    setLastFocusedCampusId(s.id);
+    setReviewing(s);
+  };
   const [editing, setEditing] = useState<School | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
