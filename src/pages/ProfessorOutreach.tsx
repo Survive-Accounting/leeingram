@@ -1442,6 +1442,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         {selectedIds.size > 0 && isLee && (
           <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-3 py-2 text-xs">
             <span className="font-medium">{selectedIds.size} selected</span>
+            <Button
+              size="sm"
+              onClick={() => setAssignKingOpen(true)}
+              className="bg-[#14213D] hover:bg-[#14213D]/90 text-white"
+            >
+              <CalendarIcon className="h-3.5 w-3.5" /> Assign to King
+            </Button>
             {showArchived ? (
               <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(false)}>
                 <ArchiveRestore className="h-3.5 w-3.5" /> Unarchive
