@@ -46,8 +46,8 @@ interface SchoolLike {
 }
 
 const FAMILIES: { key: string; label: string; textbook: string }[] = [
-  { key: "intro_1", label: "Intro 1 — Financial Accounting Principles", textbook: "McGraw Hill — Financial Accounting (authors TBD)" },
-  { key: "intro_2", label: "Intro 2 — Managerial Accounting Principles", textbook: "McGraw Hill — Managerial Accounting (authors TBD)" },
+  { key: "intro_1", label: "Intro 1 — Financial Accounting Principles", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)" },
+  { key: "intro_2", label: "Intro 2 — Managerial Accounting Principles", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)" },
   { key: "intermediate_1", label: "Intermediate Accounting I", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield" },
   { key: "intermediate_2", label: "Intermediate Accounting II", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield" },
 ];
@@ -67,23 +67,17 @@ export default function ApproveCampusModal({
   const { user } = useAuth();
 
   const [step, setStep] = useState("1");
-  const [slug, setSlug] = useState("");
   const [codesStr, setCodesStr] = useState("");
   const [reviewNotes, setReviewNotes] = useState("");
-  const [textbookNotes, setTextbookNotes] = useState("");
   const [familyStatus, setFamilyStatus] = useState<Record<string, FamilyStatus>>({});
-  const [useSchoolColors, setUseSchoolColors] = useState<boolean | null>(null);
   const [landingReviewed, setLandingReviewed] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
 
   useEffect(() => {
     if (!school) return;
     setStep("1");
-    setSlug(school.slug);
     setCodesStr((school.course_codes ?? []).join(", "));
     setReviewNotes(school.review_notes ?? "");
-    setTextbookNotes(school.textbook_notes ?? "");
-    setUseSchoolColors(school.use_school_colors);
     setLandingReviewed(school.landing_page_reviewed);
     const init: Record<string, FamilyStatus> = {};
     const existing = school.course_family_status_json ?? {};
@@ -101,11 +95,10 @@ export default function ApproveCampusModal({
   );
 
   // Step completion
-  const step1Done = codesArray.length > 0 && slug.trim().length > 0;
+  const step1Done = codesArray.length > 0;
   const step2Done = FAMILIES.every((f) => (familyStatus[f.key] ?? "not_checked") !== "not_checked");
-  const step3Done = useSchoolColors !== null;
-  const step4Done = landingReviewed;
-  const canApprove = step1Done && step2Done && step3Done && step4Done;
+  const step3Done = landingReviewed;
+  const canApprove = step1Done && step2Done && step3Done;
 
   // Aggregate legacy textbook_status from family choices
   const aggregateTextbookStatus = (): TextbookStatus => {
@@ -116,23 +109,18 @@ export default function ApproveCampusModal({
     return "not_checked";
   };
 
-  const previewBase = `${window.location.origin}/outreach/school/${slug || school?.slug || ""}`;
-  const previewUrl = `${previewBase}?colors=${useSchoolColors === false ? "default" : "school"}`;
+  const previewUrl = `${window.location.origin}/outreach/school/${school?.slug ?? ""}`;
 
   const save = useMutation({
     mutationFn: async (mode: "save" | "approve") => {
       if (!school) return;
       const textbookStatus = aggregateTextbookStatus();
       const payload: any = {
-        slug: slug.trim() || school.slug,
         course_codes_json: codesArray,
         review_notes: reviewNotes.trim() || null,
         course_codes_reviewed: step1Done,
         textbook_status: textbookStatus,
-        textbook_notes: textbookNotes.trim() || null,
         course_family_status_json: familyStatus,
-        colors_reviewed: useSchoolColors !== null,
-        use_school_colors: useSchoolColors,
         landing_page_reviewed: landingReviewed,
       };
       if (mode === "approve") {
@@ -169,10 +157,9 @@ export default function ApproveCampusModal({
   if (!school) return null;
 
   const steps = [
-    { id: "1", label: "Campus Details", done: step1Done },
+    { id: "1", label: "Confirm Course Codes", done: step1Done },
     { id: "2", label: "Course/Textbook Match", done: step2Done },
-    { id: "3", label: "Color Review", done: step3Done },
-    { id: "4", label: "Landing Page Preview", done: step4Done },
+    { id: "3", label: "Landing Page Preview", done: step3Done },
   ];
 
   return (
@@ -196,7 +183,7 @@ export default function ApproveCampusModal({
                 {canApprove ? "Ready to Approve" : "Missing Required Steps"}
               </Badge>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-3 gap-2">
               {steps.map((s) => (
                 <button
                   key={s.id}
@@ -217,11 +204,10 @@ export default function ApproveCampusModal({
           </div>
 
           <Tabs value={step} onValueChange={setStep} className="mt-2">
-            <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="1">1. Details</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="1">1. Course Codes</TabsTrigger>
               <TabsTrigger value="2">2. Textbook</TabsTrigger>
-              <TabsTrigger value="3">3. Colors</TabsTrigger>
-              <TabsTrigger value="4">4. Preview</TabsTrigger>
+              <TabsTrigger value="3">3. Preview</TabsTrigger>
             </TabsList>
 
             {/* STEP 1 */}
@@ -229,10 +215,6 @@ export default function ApproveCampusModal({
               <div className="grid gap-2">
                 <Label>School Name</Label>
                 <Input value={school.school_name} disabled />
-              </div>
-              <div className="grid gap-2">
-                <Label>Slug</Label>
-                <Input value={slug} onChange={(e) => setSlug(e.target.value)} />
               </div>
               <div className="grid gap-2">
                 <Label>Course Codes (comma separated)</Label>
@@ -252,7 +234,7 @@ export default function ApproveCampusModal({
                 )}
               </div>
               <div className="grid gap-2">
-                <Label>Internal Notes</Label>
+                <Label>Internal Notes (for Lee)</Label>
                 <Textarea rows={2} value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} />
               </div>
             </TabsContent>
@@ -310,81 +292,13 @@ export default function ApproveCampusModal({
                   </span>
                 </div>
               )}
-              <div className="grid gap-2">
-                <Label>Textbook / course notes</Label>
-                <Textarea
-                  rows={2}
-                  value={textbookNotes}
-                  onChange={(e) => setTextbookNotes(e.target.value)}
-                  placeholder="Which textbook? Anything weird about the course offering?"
-                />
-              </div>
             </TabsContent>
 
-            {/* STEP 3 */}
-            <TabsContent value="3" className="space-y-4 pt-4">
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: "Primary", c: school.color_primary },
-                  { label: "Secondary", c: school.color_secondary },
-                  { label: "Accent", c: school.color_tertiary },
-                ].map((s) => (
-                  <div key={s.label} className="rounded-md border p-2 text-center">
-                    <div
-                      className="mb-1 h-10 w-full rounded"
-                      style={{ background: s.c ?? "transparent", border: s.c ? "none" : "1px dashed hsl(var(--border))" }}
-                    />
-                    <p className="text-[11px] font-medium">{s.label}</p>
-                    <p className="font-mono text-[10px] text-muted-foreground">{s.c ?? "—"}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div
-                className="rounded-lg border p-4"
-                style={{
-                  background: school.color_primary ?? "hsl(var(--card))",
-                  color: "#fff",
-                }}
-              >
-                <p className="text-xs uppercase tracking-wide opacity-80">Preview</p>
-                <p className="mt-1 text-lg font-bold">{school.school_name}</p>
-                <button
-                  className="mt-2 rounded px-3 py-1 text-xs font-semibold"
-                  style={{ background: school.color_secondary ?? "#CE1126", color: "#fff" }}
-                >
-                  Book Tutoring
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant={useSchoolColors === true ? "default" : "outline"}
-                  onClick={() => setUseSchoolColors(true)}
-                >
-                  Keep School Colors
-                </Button>
-                <Button
-                  size="sm"
-                  variant={useSchoolColors === false ? "default" : "outline"}
-                  onClick={() => setUseSchoolColors(false)}
-                >
-                  Revert to Default Survive Colors
-                </Button>
-              </div>
-              {useSchoolColors !== null && (
-                <p className="text-xs text-emerald-700">
-                  ✓ Color choice: {useSchoolColors ? "School colors" : "Default Survive colors"}
-                </p>
-              )}
-            </TabsContent>
-
-            {/* STEP 4 */}
-            <TabsContent value="4" className="space-y-3 pt-4">
+            {/* STEP 3 — Preview */}
+            <TabsContent value="3" className="space-y-3 pt-4">
               <div className="flex items-center justify-between">
                 <p className="text-xs text-muted-foreground">
-                  Preview shows the current color choice ({useSchoolColors === false ? "default" : "school"}).
+                  Preview of the campus landing page.
                 </p>
                 <a href={previewUrl} target="_blank" rel="noreferrer">
                   <Button size="sm" variant="outline">
@@ -422,7 +336,7 @@ export default function ApproveCampusModal({
             <Button
               disabled={!canApprove || save.isPending}
               onClick={() => save.mutate("approve")}
-              title={!canApprove ? "Complete all 4 steps to approve" : ""}
+              title={!canApprove ? "Complete all 3 steps to approve" : ""}
             >
               {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               {aggregateTextbookStatus() === "different_textbook" ? "Save as Needs Fix" : "Approve Campus"}

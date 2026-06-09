@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner";
 import Papa from "papaparse";
 import { AccessRestrictedGuard } from "@/components/AccessRestrictedGuard";
-import CampusPagesPanel from "@/components/outreach/CampusPagesPanel";
+
 import ApproveCampusModal from "@/components/outreach/ApproveCampusModal";
 import MetricsPanel from "@/components/outreach/MetricsPanel";
 import OutreachActivityFeed from "@/components/outreach/OutreachActivityFeed";
@@ -111,7 +111,7 @@ const TEMPLATE_KIND_META: Record<TemplateKind, { label: string; helper: string }
   follow_up_2: { label: "Follow-up 2", helper: "Sent automatically 14 days after the initial." },
   follow_up_3: { label: "Follow-up 3 (final)", helper: "Sent automatically 21 days after the initial. No more sends after this." },
 };
-const TEMPLATE_KIND_ORDER: TemplateKind[] = ["initial", "follow_up_1", "follow_up_2", "follow_up_3"];
+const TEMPLATE_KIND_ORDER: TemplateKind[] = ["initial"];
 
 
 const STATUS_LABEL: Record<LeadStatus, string> = {
@@ -271,13 +271,12 @@ export default function ProfessorOutreachPage() {
         </header>
 
         <Tabs value={tab} onValueChange={setTab} className="space-y-8">
-          <TabsList className={`grid w-full ${isLee ? "grid-cols-6" : "grid-cols-5"} h-12 gap-2 bg-muted/40 p-1.5`}>
+          <TabsList className={`grid w-full ${isLee ? "grid-cols-5" : "grid-cols-4"} h-12 gap-2 bg-muted/40 p-1.5`}>
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
             <TabsTrigger value="send" className="text-sm font-medium">Send Emails</TabsTrigger>
             <TabsTrigger value="follow-ups" className="text-sm font-medium">Follow-ups</TabsTrigger>
             <TabsTrigger value="schools" className="text-sm font-medium">Schools</TabsTrigger>
             {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Schedule</TabsTrigger>}
-            <TabsTrigger value="campus-pages" className="text-sm font-medium">Landing Pages</TabsTrigger>
           </TabsList>
 
           <TabsContent value="home" className="mt-8 space-y-8">
@@ -298,10 +297,8 @@ export default function ProfessorOutreachPage() {
               <ScheduleWeekGrid />
             </TabsContent>
           )}
-          <TabsContent value="campus-pages" className="mt-8 space-y-8">
-            <CampusPagesPanel />
-          </TabsContent>
         </Tabs>
+
 
       </div>
     </AccessRestrictedGuard>
@@ -419,7 +416,7 @@ function QuickActionsRow({
         title="Approve Campus Pages"
         subtitle="Required before email sends"
         metric={`${approvedCount} approved`}
-        onClick={() => setTab("campus-pages")}
+        onClick={() => setTab("schools")}
       />
       <QuickAction
         icon={Send}
