@@ -1442,13 +1442,13 @@ type ImportRow = {
   campus_id: string | null;
 };
 
-function downloadImportTemplate() {
+function downloadImportTemplate(assignedSchools: string[] = []) {
   // Lazy load to avoid pulling xlsx into the main bundle on first paint
   import("xlsx").then((XLSX) => {
-    const ws = XLSX.utils.aoa_to_sheet([
-      ["email", "first_name", "last_name", "school_name"],
-      ["jdoe@example.edu", "Jane", "Doe", "University of Mississippi"],
-    ]);
+    const header = ["email", "first_name", "last_name", "school_name"];
+    const example = ["jdoe@example.edu", "Jane", "Doe", assignedSchools[0] ?? "University of Mississippi"];
+    const extraRows = assignedSchools.slice(1).map((name) => ["", "", "", name]);
+    const ws = XLSX.utils.aoa_to_sheet([header, example, ...extraRows]);
     ws["!cols"] = [{ wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 32 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Leads");
