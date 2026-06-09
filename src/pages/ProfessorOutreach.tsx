@@ -574,6 +574,8 @@ function ReadyToSendPanel() {
 // ============================================================
 function LeadsTabContent() {
   const [category, setCategory] = useState<"professors" | "students">("professors");
+  const { data: leads = [] } = useLeads();
+  const total = category === "professors" ? leads.length : 0;
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -596,6 +598,7 @@ function LeadsTabContent() {
             </SelectItem>
           </SelectContent>
         </Select>
+        <span className="text-sm font-medium text-muted-foreground">{total.toLocaleString()} total</span>
       </div>
       {category === "professors" ? <AllLeadsPanel /> : <StudentLeadsPanel />}
     </div>
