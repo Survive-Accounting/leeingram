@@ -1184,6 +1184,23 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
 
   const archivedCount = useMemo(() => schools.filter((s) => !!s.archived_at).length, [schools]);
 
+  const handleBulkArchive = async (archive: boolean) => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    const verb = archive ? "Archive" : "Unarchive";
+    if (!confirm(`${verb} ${ids.length} campus${ids.length === 1 ? "" : "es"}?`)) return;
+    setBulkArchiving(true);
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ archived_at: archive ? new Date().toISOString() : null })
+      .in("id", ids);
+    setBulkArchiving(false);
+    if (error) { toast.error(`${verb} failed: ${error.message}`); return; }
+    toast.success(`${verb}d ${ids.length} campus${ids.length === 1 ? "" : "es"}`);
+    setSelectedIds(new Set());
+    refetch();
+  };
+
   const handleArchive = async (s: School) => {
     if (!confirm(`Archive ${s.school_name}? It will be hidden from the outreach list.`)) return;
     const { error } = await (supabase as any)
