@@ -124,17 +124,21 @@ Deno.serve(async (req) => {
     const refQs = `ref=${encodeURIComponent(lead.id)}&utm_source=cold_email&utm_medium=email&utm_campaign=professor_outreach`;
     const surviveLinkUrl = baseSurviveUrl + (baseSurviveUrl.includes("?") ? "&" : "?") + refQs;
 
-    // Active template
+    // Resolve template by follow-up step (kind)
+    const step = Math.max(0, Math.min(3, Number(body.follow_up ?? 0))) as 0 | 1 | 2 | 3;
+    const kind = step === 0 ? "initial" : `follow_up_${step}`;
     const { data: template, error: tplErr } = await admin
       .from("outreach_email_templates")
       .select("subject, body")
       .eq("is_active", true)
+      .eq("kind", kind)
       .maybeSingle();
     if (tplErr || !template) {
-      return new Response(JSON.stringify({ error: "No active template" }), {
+      return new Response(JSON.stringify({ error: `No active template for ${kind}` }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
 
     const firstName = (lead.first_name ?? "").trim() || "there";
     let mergedBody = template.body
