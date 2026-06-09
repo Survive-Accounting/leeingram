@@ -127,6 +127,7 @@ interface Lead {
 }
 
 type TemplateKind = "initial" | "follow_up_1" | "follow_up_2" | "follow_up_3";
+type TemplateVariant = "default" | "phd" | "intro1_only" | "intro2_only" | "intermediate1_only" | "intermediate2_only";
 interface Template {
   id: string;
   name: string;
@@ -135,6 +136,7 @@ interface Template {
   is_locked: boolean;
   is_active: boolean;
   kind: TemplateKind;
+  variant: TemplateVariant;
 }
 
 const TEMPLATE_KIND_META: Record<TemplateKind, { label: string; helper: string }> = {
@@ -144,6 +146,50 @@ const TEMPLATE_KIND_META: Record<TemplateKind, { label: string; helper: string }
   follow_up_3: { label: "Follow-up 3 (final)", helper: "Sent automatically 21 days after the initial. No more sends after this." },
 };
 const TEMPLATE_KIND_ORDER: TemplateKind[] = ["initial"];
+
+const TEMPLATE_VARIANT_ORDER: TemplateVariant[] = [
+  "default", "phd", "intro1_only", "intro2_only", "intermediate1_only", "intermediate2_only",
+];
+const TEMPLATE_VARIANT_LABEL: Record<TemplateVariant, string> = {
+  default: "Default",
+  phd: "If PhD",
+  intro1_only: "If only Intro 1 textbook match",
+  intro2_only: "If only Intro 2 textbook match",
+  intermediate1_only: "If only Intermediate textbook match",
+  intermediate2_only: "If only Intermediate 2 textbook match",
+};
+
+/** Pick the best variant for a lead given campus textbook match status. */
+function pickVariantForLead(
+  lead: { is_phd?: boolean | null } | null | undefined,
+  school: { course_family_status_json?: Record<string, string> } | null | undefined,
+  availableVariants: Set<TemplateVariant>,
+): TemplateVariant {
+  if (lead?.is_phd && availableVariants.has("phd")) return "phd";
+  const fam = school?.course_family_status_json ?? {};
+  const matches = Object.entries(fam).filter(([, v]) => v === "matches").map(([k]) => k);
+  if (matches.length === 1) {
+    const map: Record<string, TemplateVariant> = {
+      "intro-accounting-1": "intro1_only",
+      "intro-accounting-2": "intro2_only",
+      "intermediate-accounting-1": "intermediate1_only",
+      "intermediate-accounting-2": "intermediate2_only",
+    };
+    const v = map[matches[0]];
+    if (v && availableVariants.has(v)) return v;
+  }
+  return "default";
+}
+
+/** Replace merge tags. Supports {first name}, {surviveaccounting.com}, plus legacy [First Name], [SurviveAccounting.com], [Booking Link]. */
+function applyMergeTags(input: string, vars: { firstName: string; surviveLink: string }): string {
+  return input
+    .replace(/\{\s*first\s*name\s*\}/gi, vars.firstName)
+    .replace(/\{\s*surviveaccounting\.com\s*\}/gi, vars.surviveLink)
+    .replace(/\[First Name\]/g, vars.firstName)
+    .replace(/\[SurviveAccounting\.com\]/g, vars.surviveLink)
+    .replace(/\[Booking Link\]/g, "https://surviveaccounting.com/book");
+}
 
 
 const STATUS_LABEL: Record<LeadStatus, string> = {
@@ -898,10 +944,17 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
   const qc = useQueryClient();
   const { data: templates = [] } = useTemplates();
   const { data: schools = [] } = useSchools();
-  const active = templates.find((t) => t.is_active);
   const school = lead?.school_id ? schools.find((s) => s.id === lead.school_id) : null;
   const [includeLanding, setIncludeLanding] = useState(true);
   const canIncludeLanding = school?.landing_page_status === "approved";
+
+  // Pick best active variant for this lead/school
+  const initialActives = templates.filter((t) => t.kind === "initial" && t.is_active);
+  const availableVariants = new Set<TemplateVariant>(initialActives.map((t) => t.variant));
+  const chosenVariant = pickVariantForLead(lead as any, school as any, availableVariants);
+  const active = initialActives.find((t) => t.variant === chosenVariant)
+    ?? initialActives.find((t) => t.variant === "default")
+    ?? initialActives[0];
 
   const firstName = (lead?.first_name ?? "").trim() || "there";
   const canIncludeSurviveLink = !!(school && school.landing_page_status === "approved");
@@ -910,15 +963,13 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
     : "https://surviveaccounting.com";
   const merged = useMemo(() => {
     if (!active) return { subject: "", body: "" };
-    let body = active.body
-      .replace(/\[First Name\]/g, firstName)
-      .replace(/\[Booking Link\]/g, "https://surviveaccounting.com/book")
-      .replace(/\[SurviveAccounting\.com\]/g, `SurviveAccounting.com → ${surviveLinkUrl}`);
+    let body = applyMergeTags(active.body, { firstName, surviveLink: `SurviveAccounting.com → ${surviveLinkUrl}` });
     if (includeLanding && canIncludeLanding && school) {
       body += `\n\nA quick landing page made for your students:\n${window.location.origin}/outreach/school/${school.slug}`;
     }
-    return { subject: active.subject.replace(/\[First Name\]/g, firstName), body };
+    return { subject: applyMergeTags(active.subject, { firstName, surviveLink: "SurviveAccounting.com" }), body };
   }, [active, firstName, includeLanding, canIncludeLanding, school, surviveLinkUrl]);
+
 
   const send = useMutation({
     mutationFn: async () => {
@@ -2378,16 +2429,18 @@ function VaCampusAssignmentsDialog({ open, onClose, schools }: { open: boolean; 
 // TEMPLATES PANEL — one card per kind (initial + 3 follow-ups)
 // ============================================================
 function TemplatesPanel() {
-  const qc = useQueryClient();
   const { data: templates = [], isLoading } = useTemplates();
-  const [editing, setEditing] = useState<{ kind: TemplateKind; template?: Template } | null>(null);
+  const [editing, setEditing] = useState<{ kind: TemplateKind; variant: TemplateVariant; template?: Template } | null>(null);
 
-  const byKind = useMemo(() => {
-    const m = new Map<TemplateKind, Template>();
+  // Group: kind -> variant -> template
+  const grouped = useMemo(() => {
+    const m = new Map<TemplateKind, Map<TemplateVariant, Template>>();
     for (const t of templates) {
-      // Prefer the currently active row for each kind; otherwise the most recent.
-      const existing = m.get(t.kind);
-      if (!existing || (t.is_active && !existing.is_active)) m.set(t.kind, t);
+      if (!m.has(t.kind)) m.set(t.kind, new Map());
+      const inner = m.get(t.kind)!;
+      const v = (t.variant ?? "default") as TemplateVariant;
+      const existing = inner.get(v);
+      if (!existing || (t.is_active && !existing.is_active)) inner.set(v, t);
     }
     return m;
   }, [templates]);
@@ -2396,42 +2449,53 @@ function TemplatesPanel() {
     <Card className="overflow-hidden">
       <div className="flex items-center gap-2 border-b border-border p-3">
         <h2 className="text-sm font-semibold">Email Templates</h2>
-        
       </div>
       {isLoading ? (
         <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2">
+        <div className="space-y-6 p-3">
           {TEMPLATE_KIND_ORDER.map((kind) => {
-            const t = byKind.get(kind);
             const meta = TEMPLATE_KIND_META[kind];
+            const variantMap = grouped.get(kind) ?? new Map<TemplateVariant, Template>();
             return (
-              <div key={kind} className="rounded border border-border p-3">
-                <div className="flex items-center gap-2">
-                  <div className="font-medium">{meta.label}</div>
-                  {t?.is_active ? (
-                    <Badge className="text-[10px]">Active</Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-[10px]">Inactive</Badge>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="ml-auto"
-                    onClick={() => setEditing({ kind, template: t })}
-                  >
-                    <Pencil className="h-3 w-3" /> Edit
-                  </Button>
+              <div key={kind}>
+                <div className="mb-2 flex items-center gap-2">
+                  <div className="text-sm font-semibold">{meta.label}</div>
+                  <div className="text-[11px] text-muted-foreground">— pick the version that fires for each lead</div>
                 </div>
-                <div className="mt-1 text-[11px] text-muted-foreground">{meta.helper}</div>
-                {t ? (
-                  <>
-                    <div className="mt-2 text-xs font-medium">{t.subject}</div>
-                    <pre className="mt-1 max-h-32 overflow-auto rounded bg-muted/40 p-2 text-[11px] font-mono whitespace-pre-wrap">{t.body}</pre>
-                  </>
-                ) : (
-                  <div className="mt-2 text-xs text-muted-foreground italic">No template yet — click Edit to create one.</div>
-                )}
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {TEMPLATE_VARIANT_ORDER.map((variant) => {
+                    const t = variantMap.get(variant);
+                    return (
+                      <div key={variant} className="rounded border border-border p-3">
+                        <div className="flex items-center gap-2">
+                          <div className="font-medium text-sm">{TEMPLATE_VARIANT_LABEL[variant]}</div>
+                          {t?.is_active ? (
+                            <Badge className="text-[10px]">Active</Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px]">Inactive</Badge>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="ml-auto"
+                            onClick={() => setEditing({ kind, variant, template: t })}
+                          >
+                            <Pencil className="h-3 w-3" /> Edit
+                          </Button>
+                        </div>
+                        {t ? (
+                          <>
+                            <div className="mt-2 text-xs font-medium">{t.subject}</div>
+                            <pre className="mt-1 max-h-32 overflow-auto rounded bg-muted/40 p-2 text-[11px] font-mono whitespace-pre-wrap">{t.body}</pre>
+                          </>
+                        ) : (
+                          <div className="mt-2 text-xs text-muted-foreground italic">No version yet — click Edit to create one.</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
@@ -2440,6 +2504,7 @@ function TemplatesPanel() {
       <TemplateFormDialog
         open={!!editing}
         kind={editing?.kind ?? "initial"}
+        variant={editing?.variant ?? "default"}
         template={editing?.template}
         onClose={() => setEditing(null)}
       />
@@ -2447,36 +2512,47 @@ function TemplatesPanel() {
   );
 }
 
-function TemplateFormDialog({ open, kind, template, onClose }: { open: boolean; kind: TemplateKind; template?: Template; onClose: () => void }) {
+function TemplateFormDialog({ open, kind, variant, template, onClose }: { open: boolean; kind: TemplateKind; variant: TemplateVariant; template?: Template; onClose: () => void }) {
   const qc = useQueryClient();
   const meta = TEMPLATE_KIND_META[kind];
-  const [form, setForm] = useState<Partial<Template>>(template ?? {
-    name: meta.label, subject: "", body: "", is_locked: true, is_active: true, kind,
+  const variantLabel = TEMPLATE_VARIANT_LABEL[variant];
+  const buildDefaults = (): Partial<Template> => ({
+    name: `${meta.label} — ${variantLabel}`,
+    subject: "", body: "", is_locked: true, is_active: true, kind, variant,
   });
-  useMemo(() => {
-    if (open) setForm(template ?? {
-      name: meta.label, subject: "", body: "", is_locked: true, is_active: true, kind,
-    });
-  }, [open, template?.id, kind]);
+  const [form, setForm] = useState<Partial<Template>>(template ?? buildDefaults());
+
+  // Reset form only when dialog opens or target template/variant changes — NOT on every render.
+  useEffect(() => {
+    if (!open) return;
+    setForm(template ?? buildDefaults());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, template?.id, kind, variant]);
 
   const save = useMutation({
     mutationFn: async () => {
       const payload = {
-        name: (form.name ?? meta.label).trim(),
+        name: (form.name ?? `${meta.label} — ${variantLabel}`).trim(),
         subject: (form.subject ?? "").trim(),
         body: form.body ?? "",
         is_locked: !!form.is_locked,
         is_active: !!form.is_active,
         kind,
+        variant,
       };
       if (!payload.subject) throw new Error("Subject required");
       if (template) {
+        // If we're activating this row, deactivate any other active row for the same (kind, variant)
+        if (payload.is_active) {
+          await (supabase as any).from("outreach_email_templates")
+            .update({ is_active: false }).eq("kind", kind).eq("variant", variant).neq("id", template.id);
+        }
         const { error } = await (supabase as any).from("outreach_email_templates").update(payload).eq("id", template.id);
         if (error) throw error;
       } else {
-        // Deactivate any other rows for this kind so the unique index holds
         if (payload.is_active) {
-          await (supabase as any).from("outreach_email_templates").update({ is_active: false }).eq("kind", kind);
+          await (supabase as any).from("outreach_email_templates")
+            .update({ is_active: false }).eq("kind", kind).eq("variant", variant);
         }
         const { error } = await (supabase as any).from("outreach_email_templates").insert(payload);
         if (error) throw error;
@@ -2490,9 +2566,9 @@ function TemplateFormDialog({ open, kind, template, onClose }: { open: boolean; 
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Edit — {meta.label}</DialogTitle>
+          <DialogTitle>Edit — {meta.label} · {variantLabel}</DialogTitle>
           <DialogDescription>
-            {meta.helper} Use <code>[First Name]</code>, <code>[Booking Link]</code>, and <code>[SurviveAccounting.com]</code> as merge tags. <code>[SurviveAccounting.com]</code> renders as a hyperlink to the professor's campus landing page (or surviveaccounting.com if none).
+            Merge tags: <code>{"{first name}"}</code> and <code>{"{surviveaccounting.com}"}</code> (campus landing page when available).
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -2517,6 +2593,7 @@ function TemplateFormDialog({ open, kind, template, onClose }: { open: boolean; 
     </Dialog>
   );
 }
+
 
 
 // ============================================================

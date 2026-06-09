@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     // Fetch lead + school
     const { data: lead, error: leadErr } = await admin
       .from("outreach_leads")
-      .select("id, email, first_name, last_name, school_id")
+      .select("id, email, first_name, last_name, school_id, is_phd")
       .eq("id", body.lead_id)
       .single();
     if (leadErr || !lead) {
@@ -123,16 +123,20 @@ Deno.serve(async (req) => {
 
     let landingUrl: string | null = null;
     let schoolApproved = false;
+    let courseFamilyStatus: Record<string, string> = {};
     if (lead.school_id) {
       const { data: school } = await admin
         .from("outreach_schools")
-        .select("slug, landing_page_status")
+        .select("slug, landing_page_status, course_family_status_json")
         .eq("id", lead.school_id)
         .single();
       if (school?.landing_page_status === "approved") {
         const origin = req.headers.get("origin") ?? "https://learn.surviveaccounting.com";
         landingUrl = `${origin}/outreach/school/${school.slug}`;
         schoolApproved = true;
+      }
+      if (school?.course_family_status_json && typeof school.course_family_status_json === "object") {
+        courseFamilyStatus = school.course_family_status_json as Record<string, string>;
       }
     }
 
@@ -142,24 +146,45 @@ Deno.serve(async (req) => {
     const refQs = `ref=${encodeURIComponent(lead.id)}&utm_source=cold_email&utm_medium=email&utm_campaign=professor_outreach`;
     const surviveLinkUrl = baseSurviveUrl + (baseSurviveUrl.includes("?") ? "&" : "?") + refQs;
 
-    // Resolve template by follow-up step (kind)
+    // Resolve template by follow-up step (kind) — pick the best active variant for this lead.
     const step = Math.max(0, Math.min(3, Number(body.follow_up ?? 0))) as 0 | 1 | 2 | 3;
     const kind = step === 0 ? "initial" : `follow_up_${step}`;
-    const { data: template, error: tplErr } = await admin
+    const { data: candidates, error: tplErr } = await admin
       .from("outreach_email_templates")
-      .select("subject, body")
+      .select("subject, body, variant")
       .eq("is_active", true)
-      .eq("kind", kind)
-      .maybeSingle();
-    if (tplErr || !template) {
+      .eq("kind", kind);
+    if (tplErr || !candidates || candidates.length === 0) {
       return new Response(JSON.stringify({ error: `No active template for ${kind}` }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    const available = new Set<string>(candidates.map((c: any) => c.variant ?? "default"));
+    let chosenVariant = "default";
+    if (lead.is_phd && available.has("phd")) {
+      chosenVariant = "phd";
+    } else {
+      const matches = Object.entries(courseFamilyStatus).filter(([, v]) => v === "matches").map(([k]) => k);
+      if (matches.length === 1) {
+        const map: Record<string, string> = {
+          "intro-accounting-1": "intro1_only",
+          "intro-accounting-2": "intro2_only",
+          "intermediate-accounting-1": "intermediate1_only",
+          "intermediate-accounting-2": "intermediate2_only",
+        };
+        const v = map[matches[0]];
+        if (v && available.has(v)) chosenVariant = v;
+      }
+    }
+    const template = candidates.find((c: any) => (c.variant ?? "default") === chosenVariant)
+      ?? candidates.find((c: any) => (c.variant ?? "default") === "default")
+      ?? candidates[0];
 
 
     const firstName = (lead.first_name ?? "").trim() || "there";
     let mergedBody = template.body
+      .replace(/\{\s*first\s*name\s*\}/gi, firstName)
+      .replace(/\{\s*surviveaccounting\.com\s*\}/gi, SA_LINK_TOKEN)
       .replace(/\[First Name\]/g, firstName)
       .replace(/\[Booking Link\]/g, BOOKING_LINK)
       .replace(/\[SurviveAccounting\.com\]/g, SA_LINK_TOKEN);
@@ -169,7 +194,10 @@ Deno.serve(async (req) => {
       mergedBody += `\n\nA quick landing page made for your students:\n${landingUrl}`;
     }
 
-    const subject = template.subject.replace(/\[First Name\]/g, firstName);
+    const subject = template.subject
+      .replace(/\{\s*first\s*name\s*\}/gi, firstName)
+      .replace(/\[First Name\]/g, firstName);
+
 
     // Plain-text version: replace token with "SurviveAccounting.com (URL)"
     const textBody = mergedBody.replaceAll(SA_LINK_TOKEN, `SurviveAccounting.com (${surviveLinkUrl})`);
