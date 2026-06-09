@@ -62,6 +62,7 @@ interface School {
   textbook_status: TextbookStatus;
   textbook_notes: string | null;
   course_family_status_json: Record<string, string>;
+  course_family_codes_json: Record<string, string>;
   colors_reviewed: boolean;
   use_school_colors: boolean | null;
   landing_page_reviewed: boolean;
@@ -183,7 +184,7 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach")
+        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
@@ -211,6 +212,7 @@ function useSchools() {
           textbook_status: allowedTextbook.includes(c.textbook_status) ? c.textbook_status : "not_checked",
           textbook_notes: c.textbook_notes ?? null,
           course_family_status_json: (c.course_family_status_json && typeof c.course_family_status_json === "object") ? c.course_family_status_json : {},
+          course_family_codes_json: (c.course_family_codes_json && typeof c.course_family_codes_json === "object") ? c.course_family_codes_json : {},
           colors_reviewed: !!c.colors_reviewed,
           use_school_colors: c.use_school_colors ?? null,
           landing_page_reviewed: !!c.landing_page_reviewed,

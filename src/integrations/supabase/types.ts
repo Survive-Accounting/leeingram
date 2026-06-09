@@ -1933,6 +1933,7 @@ export type Database = {
           course_code_notes: string | null
           course_codes_json: Json | null
           course_codes_reviewed: boolean
+          course_family_codes_json: Json
           course_family_status_json: Json
           created_at: string
           domains: string[]
@@ -2027,6 +2028,7 @@ export type Database = {
           course_code_notes?: string | null
           course_codes_json?: Json | null
           course_codes_reviewed?: boolean
+          course_family_codes_json?: Json
           course_family_status_json?: Json
           created_at?: string
           domains?: string[]
@@ -2121,6 +2123,7 @@ export type Database = {
           course_code_notes?: string | null
           course_codes_json?: Json | null
           course_codes_reviewed?: boolean
+          course_family_codes_json?: Json
           course_family_status_json?: Json
           created_at?: string
           domains?: string[]
