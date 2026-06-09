@@ -192,14 +192,6 @@ export default function CampusFilterBar({
               {filteredCount}
             </span>
           </div>
-          {studentsTotal != null && (
-            <span
-              className="text-[11px] text-muted-foreground"
-              title={`Sum of AI-estimated accounting-course enrollments (Intro 1 + Intro 2 + Int I + Int II) across the ${filteredCount} visible campuses. ${studentsMissingCount ?? 0} campuses have no estimate yet and are excluded.`}
-            >
-              ~{studentsTotal.toLocaleString()} target students/yr
-            </span>
-          )}
         </div>
 
         <Input
