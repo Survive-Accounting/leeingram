@@ -1434,16 +1434,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
 
       // Campus status
       switch (filters.campusStatus) {
-        case "not_reviewed":
-          if (s.approval_status !== "not_reviewed") return false; break;
-        case "needs_review":
-          if (s.approval_status !== "needs_review") return false; break;
+        case "pending":
+          if (s.approval_status !== "not_reviewed" && s.approval_status !== "needs_review") return false; break;
         case "approved":
           if (s.approval_status !== "approved") return false; break;
         case "ready_for_outreach":
           if (!s.ready_for_outreach) return false; break;
-        case "assigned":
-          if (s.assignment_status === "not_assigned") return false; break;
+        case "emails_sent":
+          if (!emailedSchoolIds.has(s.id)) return false; break;
       }
 
       // Assignment filter
