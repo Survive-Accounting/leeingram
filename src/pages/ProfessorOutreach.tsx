@@ -431,7 +431,7 @@ function QuickActionsRow({
         icon={Upload}
         step="Step #2"
         title="Import Professors"
-        subtitle="For assigned campuses only"
+        subtitle="Required before cold emails"
         metric={`${totalEmailed} emailed`}
         onClick={onImportProfessors}
       />
