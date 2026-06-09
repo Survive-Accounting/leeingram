@@ -1003,6 +1003,7 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 
 function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenImport?: boolean; onAutoOpenImportConsumed?: () => void } = {}) {
   const { canAssignCampuses, canImportLeads } = useOutreachRole();
+  const isLee = useIsLee();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<School | null>(null);
@@ -1014,6 +1015,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [importOpen, setImportOpen] = useState(false);
   const [assignedOnly, setAssignedOnly] = useState(false);
   const [secOnly, setSecOnly] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [estimating, setEstimating] = useState(false);
+  const [estimatingId, setEstimatingId] = useState<string | null>(null);
 
   const { data: assignedSchoolIds = new Set<string>() } = useQuery({
     queryKey: ["outreach-assigned-school-ids"],
