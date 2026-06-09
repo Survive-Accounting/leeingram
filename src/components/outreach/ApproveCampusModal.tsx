@@ -13,8 +13,9 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
-  ExternalLink, Loader2, CheckCircle2, Circle, Info, AlertTriangle, BookOpen, FileText, Store, Save,
+  ExternalLink, Loader2, CheckCircle2, Circle, Info, AlertTriangle, BookOpen, FileText, Store, Save, Search,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
