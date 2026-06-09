@@ -1765,7 +1765,7 @@ function TemplateFormDialog({ open, template, onClose }: { open: boolean; templa
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{template ? "Edit template" : "New template"}</DialogTitle>
-          <DialogDescription>Use <code>[First Name]</code> and <code>[Booking Link]</code> as merge tags.</DialogDescription>
+          <DialogDescription>Use <code>[First Name]</code>, <code>[Booking Link]</code>, and <code>[SurviveAccounting.com]</code> as merge tags. <code>[SurviveAccounting.com]</code> renders as a hyperlink to the professor's campus landing page (or surviveaccounting.com if none).</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <Field label="Name"><Input value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
