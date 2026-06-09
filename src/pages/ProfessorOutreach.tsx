@@ -23,8 +23,9 @@ import {
 import {
   Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Download, Lock, Plus, Check,
   Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown, ChevronDown, Calendar as CalendarIcon,
-  Copy, Eye, MousePointerClick,
+  Copy, Eye, MousePointerClick, CheckCircle2, Circle,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useIsLee } from "@/components/AccessRestrictedGuard";
 import { toast } from "sonner";
 import Papa from "papaparse";
