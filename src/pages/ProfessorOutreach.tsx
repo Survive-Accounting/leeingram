@@ -379,7 +379,7 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
       </Card>
 
       {/* Quick Actions */}
-      <QuickActionsRow leads={leads} schools={schools} readyCount={readyCount} todaySent={todaySent} setTab={setTab} />
+      <QuickActionsRow leads={leads} schools={schools} readyCount={readyCount} todaySent={todaySent} setTab={setTab} onImportProfessors={onImportProfessors} />
 
       {/* Live activity feed */}
       <OutreachActivityFeed />
@@ -391,10 +391,10 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
 }
 
 function QuickActionsRow({
-  leads, schools, readyCount, todaySent, setTab,
+  leads, schools, readyCount, todaySent, setTab, onImportProfessors,
 }: {
   leads: Lead[]; schools: School[]; readyCount: number; todaySent: number;
-  setTab: (v: string) => void;
+  setTab: (v: string) => void; onImportProfessors: () => void;
 }) {
   const totalEmailed = useMemo(
     () => leads.filter((l) => !!(l as any).sent_at || l.status !== "not_sent").length,
