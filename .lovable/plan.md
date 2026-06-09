@@ -1,72 +1,78 @@
 ## Goal
 
-Three follow-ups at +7 / +14 / +21 days after the initial send. Stop the sequence the moment a reply (or bounce/complaint) is recorded. Each follow-up gets its own editable template, surfaced in the Send Emails tab next to the existing initial template.
+Turn `outreach_va_campus_assignments` from a flat "VA owns campus X" list into a **day-scoped weekly schedule**: Lee assigns a campus to a VA for a specific date. The VA's dashboard then only shows today's campuses. Prefill this week (Tue Jun 9 → Fri Jun 12, 2026) with the 20 campuses we agreed on.
 
-## Cadence
+## Schema change (one migration)
 
-| Step | When | Stop conditions |
-|---|---|---|
-| Initial | Manual send from Send Emails tab | — |
-| Follow-up 1 | initial `sent_at + 7d` | replied / bounced / complained / unsubscribed |
-| Follow-up 2 | follow-up 1 `sent_at + 7d` (i.e. +14d from initial) | same |
-| Follow-up 3 (final) | follow-up 2 `sent_at + 7d` (+21d) | same |
+`outreach_va_campus_assignments`
+- Add `assigned_for_date date` (nullable for back-compat; new rows always set it).
+- Add `notes text` (optional per-day note Lee can leave for the VA, e.g. "10 profs, focus on intermediate").
+- Drop `UNIQUE (va_account_id, campus_id)`; replace with `UNIQUE (va_account_id, campus_id, assigned_for_date)` so the same campus can be re-assigned on a different week.
+- Index on `(va_account_id, assigned_for_date)` for the VA dashboard query.
 
-After follow-up 3, the lead is "exhausted" — no more sends. We surface this as a `sequence_status` label in the UI (`active` / `replied` / `exhausted` / `stopped`).
+No RLS change — existing "Lee manages all" + "VAs can view their own" cover it.
 
-## Schema changes (one migration)
+## UI: new Schedule tab in `ProfessorOutreach.tsx`
 
-1. `outreach_email_templates`
-   - Add `kind text not null default 'initial'` with check constraint `kind in ('initial','follow_up_1','follow_up_2','follow_up_3')`.
-   - Replace the partial unique index `outreach_one_active_template` with a per-kind variant: `unique (kind) where is_active = true`.
-   - Seed three follow-up rows (active=true, locked=false) with sensible default subject/body that reference `[First Name]`, `[School]`, `[Course]` placeholders identical to the initial template.
+Add a tab next to **Leads / Schools / Send Emails** called **Schedule** (Lee only — King sees the existing single-campus view).
 
-2. `outreach_leads`
-   - Add `follow_up_3_sent_at timestamptz`.
-   - Add `sequence_stopped_at timestamptz` (set when reply/bounce/complaint arrives, used as the master stop flag).
-
-3. Trigger: when `replied_at`, `bounced_at`, or `complained_at` transitions from NULL → not null, set `sequence_stopped_at = now()`.
-
-## Edge functions
-
-1. **`outreach-send-email`** — accept `follow_up: 0 | 1 | 2 | 3` and select the template by `kind` (`initial`, `follow_up_1/2/3`) instead of "the one active template". Write to `follow_up_3_sent_at` when step is 3. No behavior change for manual sends.
-
-2. **New: `outreach-process-followups`** — scheduled (pg_cron, daily 14:00 UTC ≈ 9am Central). For each step 1→2→3, query leads where:
-   - `sequence_stopped_at IS NULL`
-   - previous-step `sent_at` is older than 7 days
-   - current-step `sent_at IS NULL`
-   - lead `status` not in (`replied`,`bounced`,`complained`)
-   
-   Batch-invoke `outreach-send-email` in chunks of 25 with a small delay so the runtime budget holds (same pattern we just used for course-codes). Cap per run (e.g. 200) to avoid Resend rate spikes.
-
-## UI (Send Emails tab in `ProfessorOutreach.tsx`)
-
-Replace the single Template card with a 2×2 grid:
+Layout: week picker at top (defaults to current ISO week), then a 4-column grid Tue / Wed / Thu / Fri. Each column = a sortable list of campus cards, header shows `(N campuses · ~N×10 emails)`.
 
 ```text
-┌─ Initial ────────┐ ┌─ Follow-up 1 (+7d)─┐
-│ subject / body   │ │ subject / body     │
-│ edit · activate  │ │ edit · activate    │
-└──────────────────┘ └────────────────────┘
-┌─ Follow-up 2 (+14d)┐ ┌─ Follow-up 3 final┐
-│ subject / body   │ │ subject / body     │
-│ edit · activate  │ │ edit · activate    │
-└──────────────────┘ └────────────────────┘
+Week of Jun 9, 2026   ◀ Prev   Today   Next ▶     [Add campus] [Clear week]
+
+┌── Tue Jun 9 ──┐ ┌── Wed Jun 10 ─┐ ┌── Thu Jun 11 ─┐ ┌── Fri Jun 12 ─┐
+│ VA: King ▾    │ │ VA: King ▾    │ │ VA: King ▾    │ │ VA: King ▾    │
+│ • Park Univ × │ │ • UT Arlington│ │ • Hawaii Pac  │ │ • Dallas Bapt │
+│ • UCLA      × │ │ • UT Dallas   │ │ • UMN         │ │ • Lone Star   │
+│ • Texas A&M   │ │ • UT Austin   │ │ • Penn State  │ │ • Casper      │
+│ • USF         │ │ • Texas State │ │ • FAU         │ │ • UMN System  │
+│ • Wisconsin   │ │ • Sam Houston │ │ • Stephen F.A.│ │ • + overflow  │
+└───────────────┘ └───────────────┘ └───────────────┘ └───────────────┘
 ```
 
-Same edit dialog as today, just scoped to one `kind` at a time. Preview pane reuses the existing renderer.
+Interactions:
+- Per-column **VA dropdown** (defaults to King; supports future multi-VA).
+- Per-column **+ Add campus** opens a searchable campus picker (same `campuses` query as the existing assignment modal).
+- Each card has an **×** to unassign, and a small note pencil for the per-day note.
+- Drag a card between columns to move it to a different day.
+- "Clear week" wipes all rows for the visible week (with confirm).
+- "Copy to next week" duplicates the visible week's assignments forward 7 days.
 
-In the leaderboard / lead row, show a small sequence pill: `Initial sent` → `+7d sent` → `+14d sent` → `+21d sent` → `Replied`/`Exhausted`.
+Each card shows: campus name, state badge, tier pill, and `~N leads pending` (count of `outreach_leads` rows where `school_id` resolves to this campus's slug and `sent_at IS NULL`).
 
-## Notes / decisions to confirm
+## VA dashboard change
 
-- 7/14/21 days from the **previous step's send**, not from the initial — this preserves spacing if a step runs late. Confirm OK.
-- Reply detection currently comes from `outreach-resend-webhook` setting `replied_at`. Make sure that path is exercised; if not, we'll need an inbound parser later (out of scope for this plan).
-- Defaults for the three new templates: simple "bumping this" / "last note from me" copy in the same voice as the initial — Lee will edit before activating.
+Wherever King currently sees her assigned campuses (the existing read in `useOutreachRole` flow), filter to `assigned_for_date = (now() AT TIME ZONE 'America/Chicago')::date`. Show a small "Today's campuses" header. If empty, render: *"No campuses assigned for today. Check back tomorrow or ping Lee on Slack."*
+
+Past-date assignments are kept (history) but hidden from the VA's working view.
+
+## Prefill this week
+
+Run a one-shot insert (Supabase insert tool, not migration — it's data, not schema). Locate King's `va_account_id` and each campus's `id` by slug, then insert 20 rows with `assigned_for_date` and `assigned_by_email='lee@surviveaccounting.com'`.
+
+Week of Jun 9, 2026:
+
+```text
+Tue 2026-06-09  park-university, university-of-california-los-angeles, texas-aandm-university, university-of-south-florida, university-of-wisconsinmadison
+Wed 2026-06-10  the-university-of-texas-at-arlington, the-university-of-texas-at-dallas, the-university-of-texas-at-austin, texas-state-university, sam-houston-state-university
+Thu 2026-06-11  hawaii-pacific-university, university-of-minnesota, pennsylvania-state-university, florida-atlantic-university, stephen-f-austin-state-university
+Fri 2026-06-12  dallas-baptist-university, lone-star-college, casper-college, university-of-minnesota-system, [overflow TBD]
+```
+
+If any slug isn't in `campuses`, that row is skipped and Lee gets a console warning listing the misses so he can resolve manually.
 
 ## Files touched
 
-- New migration (templates kind column, lead columns, trigger, seed rows).
-- `supabase/functions/outreach-send-email/index.ts` — template lookup by `kind`, support step 3.
-- `supabase/functions/outreach-process-followups/index.ts` — new scheduler.
-- `pg_cron` job (added via insert tool with the Cloud function URL + anon key).
-- `src/pages/ProfessorOutreach.tsx` (+ existing template editor component) — 4-card layout, kind-aware editor.
+- New migration: column adds + unique constraint swap + index.
+- `src/pages/ProfessorOutreach.tsx`: new Schedule tab, gated by `useOutreachRole().isLee`.
+- New `src/components/outreach/ScheduleWeekGrid.tsx` (4-column day grid + card list).
+- New `src/components/outreach/ScheduleCampusPicker.tsx` (searchable campus search reused from the assignment modal).
+- VA dashboard read site (existing component that lists campuses for King): add today-filter.
+- Supabase insert call to prefill the 20 rows.
+
+## Out of scope
+
+- Multi-VA load balancing (UI supports the dropdown, but only King exists today).
+- Per-day email cap enforcement (still relies on the existing global 50/day cap in `outreach-send-email`).
+- Reporting on completion-vs-assigned by day — surface that in a later iteration once we have data.

@@ -28,6 +28,8 @@ import ApproveCampusModal from "@/components/outreach/ApproveCampusModal";
 import MetricsPanel from "@/components/outreach/MetricsPanel";
 import OutreachActivityFeed from "@/components/outreach/OutreachActivityFeed";
 import OutreachBanner from "@/components/outreach/OutreachBanner";
+import ScheduleWeekGrid from "@/components/outreach/ScheduleWeekGrid";
+
 import { useOutreachRole } from "@/hooks/useOutreachRole";
 import { useVaAccount } from "@/hooks/useVaAccount";
 import { useAuth } from "@/contexts/AuthContext";
@@ -269,11 +271,12 @@ export default function ProfessorOutreachPage() {
         </header>
 
         <Tabs value={tab} onValueChange={setTab} className="space-y-8">
-          <TabsList className="grid w-full grid-cols-5 h-12 gap-2 bg-muted/40 p-1.5">
+          <TabsList className={`grid w-full ${isLee ? "grid-cols-6" : "grid-cols-5"} h-12 gap-2 bg-muted/40 p-1.5`}>
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
             <TabsTrigger value="send" className="text-sm font-medium">Send Emails</TabsTrigger>
             <TabsTrigger value="follow-ups" className="text-sm font-medium">Follow-ups</TabsTrigger>
             <TabsTrigger value="schools" className="text-sm font-medium">Schools</TabsTrigger>
+            {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Schedule</TabsTrigger>}
             <TabsTrigger value="campus-pages" className="text-sm font-medium">Landing Pages</TabsTrigger>
           </TabsList>
 
@@ -290,10 +293,16 @@ export default function ProfessorOutreachPage() {
           <TabsContent value="schools" className="mt-8 space-y-8">
             <SchoolsPanel />
           </TabsContent>
+          {isLee && (
+            <TabsContent value="schedule" className="mt-8 space-y-8">
+              <ScheduleWeekGrid />
+            </TabsContent>
+          )}
           <TabsContent value="campus-pages" className="mt-8 space-y-8">
             <CampusPagesPanel />
           </TabsContent>
         </Tabs>
+
       </div>
     </AccessRestrictedGuard>
   );
@@ -1394,10 +1403,16 @@ function useAssignedCampuses() {
         return data ?? [];
       }
       if (!vaAccount?.id) return [];
+      // VAs only see TODAY's campuses (America/Chicago).
+      const todayChicago = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Chicago",
+        year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date()); // yyyy-mm-dd
       const { data, error } = await (supabase as any)
         .from("outreach_va_campus_assignments")
-        .select("campus_id, campuses(id,name)")
-        .eq("va_account_id", vaAccount.id);
+        .select("campus_id, assigned_for_date, campuses(id,name)")
+        .eq("va_account_id", vaAccount.id)
+        .eq("assigned_for_date", todayChicago);
       if (error) throw error;
       return (data ?? [])
         .map((r: any) => r.campuses)
@@ -1406,6 +1421,7 @@ function useAssignedCampuses() {
     },
   });
 }
+
 
 function ImportPanel() {
   const qc = useQueryClient();
