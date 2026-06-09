@@ -249,6 +249,7 @@ function useSchools() {
           textbook_notes: c.textbook_notes ?? null,
           course_family_status_json: (c.course_family_status_json && typeof c.course_family_status_json === "object") ? c.course_family_status_json : {},
           course_family_codes_json: (c.course_family_codes_json && typeof c.course_family_codes_json === "object") ? c.course_family_codes_json : {},
+          course_family_titles_json: (c.course_family_titles_json && typeof c.course_family_titles_json === "object") ? c.course_family_titles_json : {},
           colors_reviewed: !!c.colors_reviewed,
           use_school_colors: c.use_school_colors ?? null,
           landing_page_reviewed: !!c.landing_page_reviewed,
