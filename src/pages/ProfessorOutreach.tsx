@@ -1128,7 +1128,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return schools.filter((s) => {
+    const base = schools.filter((s) => {
       const isArchived = !!s.archived_at;
       if (!showArchived && isArchived) return false;
       if (showArchived && !isArchived) return false;
@@ -1142,7 +1142,22 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q))
       );
     });
-  }, [schools, search, statusFilter, assignedOnly, secOnly, showArchived, assignedSchoolIds]);
+    const dir = sortDir === "asc" ? 1 : -1;
+    const getKey = (s: School): number | string => {
+      if (sortKey === "students") return s.tam_total_base ?? -1;
+      if (sortKey === "tuition") {
+        const t = s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents;
+        return t ?? -1;
+      }
+      return s.school_name.toLowerCase();
+    };
+    return [...base].sort((a, b) => {
+      const ak = getKey(a), bk = getKey(b);
+      if (typeof ak === "number" && typeof bk === "number") return (ak - bk) * dir;
+      return String(ak).localeCompare(String(bk)) * dir;
+    });
+  }, [schools, search, statusFilter, assignedOnly, secOnly, showArchived, assignedSchoolIds, sortKey, sortDir]);
+
 
   const archivedCount = useMemo(() => schools.filter((s) => !!s.archived_at).length, [schools]);
 
