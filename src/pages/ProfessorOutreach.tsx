@@ -112,7 +112,7 @@ interface School {
 }
 
 export type AssignmentStatus = "not_assigned" | "assigned" | "in_progress" | "approved" | "blocked";
-export type CampusStatusFilter = "all" | "not_reviewed" | "needs_review" | "approved" | "ready_for_outreach" | "assigned";
+export type CampusStatusFilter = "all" | "pending" | "approved" | "ready_for_outreach" | "emails_sent";
 export type AssignmentFilter = "all" | "assigned" | "unassigned" | "king";
 
 export const ASSIGNMENT_STATUS_LABEL: Record<AssignmentStatus, string> = {
@@ -1285,6 +1285,15 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const { canAssignCampuses, canImportLeads } = useOutreachRole();
   const isLee = useIsLee();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
+  const { data: leadsAll = [] } = useLeads();
+  const emailedSchoolIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const l of leadsAll) {
+      if (!l.school_id) continue;
+      if ((l as any).sent_at || (l.status && l.status !== "not_sent")) ids.add(l.school_id);
+    }
+    return ids;
+  }, [leadsAll]);
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<School | null>(null);
   const [lastFocusedCampusId, setLastFocusedCampusId] = useState<string | null>(null);
@@ -1425,16 +1434,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
 
       // Campus status
       switch (filters.campusStatus) {
-        case "not_reviewed":
-          if (s.approval_status !== "not_reviewed") return false; break;
-        case "needs_review":
-          if (s.approval_status !== "needs_review") return false; break;
+        case "pending":
+          if (s.approval_status !== "not_reviewed" && s.approval_status !== "needs_review") return false; break;
         case "approved":
           if (s.approval_status !== "approved") return false; break;
         case "ready_for_outreach":
           if (!s.ready_for_outreach) return false; break;
-        case "assigned":
-          if (s.assignment_status === "not_assigned") return false; break;
+        case "emails_sent":
+          if (!emailedSchoolIds.has(s.id)) return false; break;
       }
 
       // Assignment filter
@@ -1482,7 +1489,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
       if (primary !== 0) return primary * dir;
       return a.school_name.toLowerCase().localeCompare(b.school_name.toLowerCase());
     });
-  }, [schools, filters, sortKey, sortDir]);
+  }, [schools, filters, sortKey, sortDir, emailedSchoolIds]);
 
   const uniqueStates = useMemo(
     () => Array.from(new Set(schools.map((s) => s.state).filter(Boolean) as string[])).sort(),
