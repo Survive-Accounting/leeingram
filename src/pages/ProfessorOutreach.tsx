@@ -1030,6 +1030,15 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [showArchived, setShowArchived] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [estimatingId, setEstimatingId] = useState<string | null>(null);
+  const [estimatingTuition, setEstimatingTuition] = useState(false);
+  const [estimatingTuitionId, setEstimatingTuitionId] = useState<string | null>(null);
+  type SortKey = "name" | "students" | "tuition";
+  const [sortKey, setSortKey] = useState<SortKey>("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const toggleSort = (k: SortKey) => {
+    if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortKey(k); setSortDir(k === "name" ? "asc" : "desc"); }
+  };
 
   const { data: assignedSchoolIds = new Set<string>() } = useQuery({
     queryKey: ["outreach-assigned-school-ids"],
