@@ -1154,9 +1154,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     const q = search.trim().toLowerCase();
     const base = schools.filter((s) => {
       const isArchived = !!s.archived_at;
-      if (!showArchived && isArchived) return false;
-      if (showArchived && !isArchived) return false;
-      if (statusFilter !== "all" && s.approval_status !== statusFilter) return false;
+      if (statusFilter === "archived") {
+        if (!isArchived) return false;
+      } else {
+        if (isArchived) return false;
+        if (statusFilter === "approved" && s.approval_status !== "approved") return false;
+        if (statusFilter === "pending" && s.approval_status === "approved") return false;
+      }
       if (assignedOnly && !assignedSchoolIds.has(s.id)) return false;
       if (secOnly && !s.is_sec) return false;
       if (!q) return true;
