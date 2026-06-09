@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner";
 import Papa from "papaparse";
 import { AccessRestrictedGuard } from "@/components/AccessRestrictedGuard";
-import CampusPagesPanel from "@/components/outreach/CampusPagesPanel";
+
 import ApproveCampusModal from "@/components/outreach/ApproveCampusModal";
 import MetricsPanel from "@/components/outreach/MetricsPanel";
 import OutreachActivityFeed from "@/components/outreach/OutreachActivityFeed";
