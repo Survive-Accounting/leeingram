@@ -62,6 +62,7 @@ interface School {
   textbook_status: TextbookStatus;
   textbook_notes: string | null;
   course_family_status_json: Record<string, string>;
+  course_family_codes_json: Record<string, string>;
   colors_reviewed: boolean;
   use_school_colors: boolean | null;
   landing_page_reviewed: boolean;
