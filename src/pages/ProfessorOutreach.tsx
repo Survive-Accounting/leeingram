@@ -1401,6 +1401,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   const tamTitle = tam != null
                     ? `Intro 1: ${s.tam_intro1_base ?? 0} · Intro 2: ${s.tam_intro2_base ?? 0} · Int I: ${s.tam_intermediate1_base ?? 0} · Int II: ${s.tam_intermediate2_base ?? 0} · confidence: ${s.tam_confidence_label ?? "?"}`
                     : "Not estimated yet";
+                  const inState = s.annual_tuition_in_state_cents != null ? s.annual_tuition_in_state_cents / 100 : null;
+                  const outState = s.annual_tuition_out_state_cents != null ? s.annual_tuition_out_state_cents / 100 : null;
+                  const tuitionDisplay = outState ?? inState;
+                  const tuitionParts: string[] = [];
+                  if (inState != null) tuitionParts.push(`In-state: $${Math.round(inState).toLocaleString()}`);
+                  if (outState != null && outState !== inState) tuitionParts.push(`Out-of-state: $${Math.round(outState).toLocaleString()}`);
+                  if (s.tuition_notes) tuitionParts.push(s.tuition_notes);
+                  const tuitionTitle = tuitionDisplay != null ? tuitionParts.join(" · ") : "Not researched yet";
                   return (
                     <tr key={s.id} className={`hover:bg-muted/30 ${isArchived ? "opacity-50" : ""}`}>
                       <td className="px-3 py-2 font-medium">
@@ -1429,6 +1437,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
+                      <td className="px-3 py-2 text-right text-xs tabular-nums" title={tuitionTitle}>
+                        {tuitionDisplay != null && tuitionDisplay > 0 ? (
+                          <span>${Math.round(tuitionDisplay).toLocaleString()}</span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2">
                         <div className="flex justify-end items-center gap-1.5">
                           {isLee && (
@@ -1440,6 +1455,17 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                               disabled={estimatingId === s.id}
                             >
                               {estimatingId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
+                            </Button>
+                          )}
+                          {isLee && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="Re-research tuition (AI)"
+                              onClick={() => handleRowReestimateTuition(s)}
+                              disabled={estimatingTuitionId === s.id}
+                            >
+                              {estimatingTuitionId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
                             </Button>
                           )}
                           {isApproved ? (
