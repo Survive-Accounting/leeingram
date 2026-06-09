@@ -623,10 +623,10 @@ function AllLeadsPanel() {
   const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
 
   const visibleSchools = useMemo(() => {
-    const assignedCampusIds = new Set(assignedCampuses.map((c) => c.id));
+    const assignedNames = new Set(assignedCampuses.map((c) => c.name.toLowerCase().trim()));
     const importedSchoolIds = new Set(leads.map((l) => l.school_id).filter(Boolean) as string[]);
     return schools.filter(
-      (s) => importedSchoolIds.has(s.id) || (s.campus_id && assignedCampusIds.has(s.campus_id))
+      (s) => importedSchoolIds.has(s.id) || assignedNames.has(s.school_name.toLowerCase().trim())
     );
   }, [schools, leads, assignedCampuses]);
 
