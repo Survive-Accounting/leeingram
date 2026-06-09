@@ -367,7 +367,7 @@ Deno.serve(async (req) => {
     );
 
     const body = await req.json().catch(() => ({}));
-    const { campus_id, campus_ids } = body as { campus_id?: string; campus_ids?: string[] };
+    const { campus_id, campus_ids, wait } = body as { campus_id?: string; campus_ids?: string[]; wait?: boolean };
     const ids = campus_ids?.length ? campus_ids : (campus_id ? [campus_id] : []);
     if (!ids.length) {
       return new Response(JSON.stringify({ error: "campus_id or campus_ids required" }), {
@@ -375,17 +375,42 @@ Deno.serve(async (req) => {
       });
     }
 
-    const results = [];
-    for (const id of ids) {
-      try {
-        results.push(await processOne(supabase, id));
-      } catch (e) {
-        results.push({ campus_id: id, status: "failed", error: (e as Error).message });
+    // Mark all as processing immediately so the UI / polling can react
+    await supabase
+      .from("campuses")
+      .update({ ai_enrichment_status: "processing" })
+      .in("id", ids);
+
+    const runAll = async () => {
+      for (const id of ids) {
+        try {
+          await processOne(supabase, id);
+        } catch (e) {
+          console.error("campus-ai-enrichment processOne failed", id, (e as Error).message);
+          try {
+            await supabase.from("campuses").update({
+              ai_enrichment_status: "failed",
+              ai_enrichment_raw_json: { error: (e as Error).message, attempted_at: new Date().toISOString() },
+            }).eq("id", id);
+          } catch (_) { /* ignore */ }
+        }
+        await new Promise((r) => setTimeout(r, 300));
       }
-      await new Promise((r) => setTimeout(r, 300));
+    };
+
+    // Synchronous mode for tests/cron debugging; default is background.
+    if (wait) {
+      await runAll();
+      return new Response(JSON.stringify({ status: "completed", count: ids.length }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    return new Response(JSON.stringify({ results }), {
+    // @ts-ignore EdgeRuntime is provided by Supabase edge runtime
+    EdgeRuntime.waitUntil(runAll());
+
+    return new Response(JSON.stringify({ status: "queued", count: ids.length, campus_ids: ids }), {
+      status: 202,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {

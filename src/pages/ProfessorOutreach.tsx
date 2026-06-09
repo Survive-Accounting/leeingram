@@ -933,21 +933,37 @@ function SchoolsPanel() {
 
   const generateForIds = async (ids: string[], label: string) => {
     if (!ids.length) return;
-    const batches: string[][] = [];
-    for (let i = 0; i < ids.length; i += 10) batches.push(ids.slice(i, i + 10));
-    let done = 0;
-    const toastId = toast.loading(`Generating ${label}… 0/${ids.length}`);
-    for (const batch of batches) {
-      try {
-        await supabase.functions.invoke("campus-ai-enrichment", { body: { campus_ids: batch } });
-      } catch (e: any) {
-        // swallow batch failure, keep going
-        console.warn("campus-ai-enrichment batch failed", e);
-      }
-      done += batch.length;
-      toast.loading(`Generating ${label}… ${done}/${ids.length}`, { id: toastId });
+    const toastId = toast.loading(`Queuing ${label}…`);
+    try {
+      const { error } = await supabase.functions.invoke("campus-ai-enrichment", {
+        body: { campus_ids: ids },
+      });
+      if (error) throw error;
+    } catch (e: any) {
+      toast.error(`Failed to queue: ${e?.message ?? "unknown error"}`, { id: toastId });
+      return;
     }
-    toast.success(`Generated course codes for ${done} school${done === 1 ? "" : "s"}`, { id: toastId });
+    toast.success(
+      `Queued ${ids.length} school${ids.length === 1 ? "" : "s"}. They'll fill in over the next few minutes.`,
+      { id: toastId, duration: 6000 },
+    );
+
+    // Poll until none are 'processing' (or 5 min cap).
+    const start = Date.now();
+    const idSet = new Set(ids);
+    while (Date.now() - start < 5 * 60_000) {
+      await new Promise((r) => setTimeout(r, 5000));
+      const { data } = await (supabase as any)
+        .from("campuses")
+        .select("id, ai_enrichment_status")
+        .in("id", ids);
+      const stillProcessing = (data ?? []).filter((r: any) => r.ai_enrichment_status === "processing").length;
+      await refetch();
+      if (stillProcessing === 0) break;
+      toast.loading(`Generating ${label}… ${ids.length - stillProcessing}/${ids.length} done`, { id: toastId });
+      // Keep set in sync if rows disappeared
+      void idSet;
+    }
     await refetch();
   };
 
@@ -957,7 +973,7 @@ function SchoolsPanel() {
       toast.info("All schools already have course codes.");
       return;
     }
-    if (!confirm(`Generate course codes for ${ids.length} schools? This may take a few minutes.`)) return;
+    if (!confirm(`Queue course-code generation for ${ids.length} schools? They'll process in the background.`)) return;
     setGenerating("all");
     try {
       await generateForIds(ids, "course codes");
