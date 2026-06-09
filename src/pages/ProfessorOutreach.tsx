@@ -300,7 +300,7 @@ export default function ProfessorOutreachPage() {
   );
 }
 
-const DAILY_TARGET = 30;
+const DAILY_TARGET = 50;
 
 // ============================================================
 // DASHBOARD
@@ -321,9 +321,10 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
     return s.approval_status === "approved" || (l as any).skip_landing_page === true;
   }).length, [leads, schoolMap]);
 
-  const dow = new Date().getDay();
-  const isFriday = dow === 5;
+  const dow = new Date().getDay(); // 0 Sun, 1 Mon, 2 Tue, ..., 6 Sat
+  const isMonday = dow === 1;
   const isWeekend = dow === 0 || dow === 6;
+  const isSendDay = dow >= 2 && dow <= 5; // Tue–Fri
   const remaining = Math.max(0, DAILY_TARGET - todaySent);
   const targetReached = todaySent >= DAILY_TARGET;
   const progressPct = Math.min(100, (todaySent / DAILY_TARGET) * 100);
@@ -338,22 +339,24 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
               Today's Work
             </div>
             <h2 className="mt-1 text-xl font-bold tracking-tight">
-              {isFriday || isWeekend ? (
+              {isMonday ? (
                 <span className="flex items-center gap-2"><Coffee className="h-5 w-5 text-primary" /> Review Day</span>
+              ) : isWeekend ? (
+                <span className="flex items-center gap-2"><Coffee className="h-5 w-5 text-primary" /> Weekend Off</span>
               ) : targetReached ? (
                 "Daily target reached. Great work."
               ) : (
-                "Send 30 professor emails today."
+                `Send ${DAILY_TARGET} professor emails today.`
               )}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {isFriday
-                ? "Friday is for reviewing replies, metrics, and landing pages. No sending required."
+              {isMonday
+                ? "Monday is for reviewing last week's replies, metrics, and landing pages. No sending required."
                 : isWeekend
-                ? "Weekends off. Outreach runs Monday–Thursday."
+                ? "Weekends off. Outreach runs Tuesday–Friday."
                 : targetReached
                 ? "Take a breather, or get a jump on tomorrow."
-                : "Work schedule: Monday–Thursday. Friday is review day."}
+                : "Work schedule: Send assigned emails Tuesday–Friday. Monday is review day from the previous week."}
             </p>
           </div>
           <div className="text-right shrink-0">
@@ -388,9 +391,44 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
           onClick={() => setTab("metrics")}
         />
       </div>
+
+      {/* Road to 1,000 banner */}
+      <RoadToThousandBanner />
+
+      {/* Overall Campaign Metrics */}
+      <section>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Overall Campaign Metrics
+        </h2>
+        <MetricsPanel />
+      </section>
     </div>
   );
 }
+
+function RoadToThousandBanner() {
+  return (
+    <div className="group relative overflow-hidden rounded-xl p-[1.5px] transition-transform duration-300 hover:scale-[1.01]">
+      {/* gold gradient border */}
+      <div className="absolute inset-0 rounded-xl bg-[linear-gradient(120deg,#b8860b_0%,#f5d97a_25%,#fff4b8_50%,#f5d97a_75%,#b8860b_100%)] bg-[length:200%_100%] animate-[goldShift_6s_linear_infinite]" />
+      <div className="relative rounded-[10px] bg-[linear-gradient(135deg,#3a2d10_0%,#5a4418_50%,#3a2d10_100%)] px-6 py-4 shadow-[0_8px_24px_-12px_rgba(212,175,55,0.55)]">
+        {/* sheen sweep */}
+        <div className="pointer-events-none absolute inset-0 -translate-x-full bg-[linear-gradient(110deg,transparent_30%,rgba(255,244,184,0.35)_50%,transparent_70%)] group-hover:translate-x-full transition-transform duration-1000 ease-out" />
+        <div className="pointer-events-none absolute inset-0 animate-[sheenSweep_5s_ease-in-out_infinite] bg-[linear-gradient(110deg,transparent_40%,rgba(255,244,184,0.18)_50%,transparent_60%)]" />
+        <div className="relative flex items-center gap-3">
+          <span className="text-2xl drop-shadow-[0_0_8px_rgba(255,215,0,0.6)]" aria-hidden>🛣️</span>
+          <p
+            className="flex-1 text-base md:text-lg font-bold tracking-tight bg-[linear-gradient(90deg,#f9e07f,#fff4b8,#f9e07f)] bg-clip-text text-transparent drop-shadow-[0_1px_0_rgba(0,0,0,0.4)]"
+            style={{ textShadow: "0 0 12px rgba(255, 215, 0, 0.15)" }}
+          >
+            The road to 1,000 students is in front of us. Let's do this together, King!
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 
 // ============================================================
 // READY TO SEND
