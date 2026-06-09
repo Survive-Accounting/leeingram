@@ -73,6 +73,12 @@ function googleUrl(q: string) {
   return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
 }
 
+function openExternal(url: string) {
+  // Force a brand new top-level tab; bypass any iframe / modal embedding.
+  const win = window.open(url, "_blank", "noopener,noreferrer");
+  if (win) win.opener = null;
+}
+
 export default function ApproveCampusModal({
   school, onClose,
 }: { school: SchoolLike | null; onClose: () => void }) {
@@ -294,11 +300,16 @@ export default function ApproveCampusModal({
                             { emoji: "📋", label: "Accounting Curriculum", q: `${school.school_name} accounting curriculum` },
                             { emoji: "🛒", label: "Bookstore", q: `${school.school_name} bookstore accounting` },
                           ].map((b) => (
-                            <a key={b.label} href={googleUrl(b.q)} target="_blank" rel="noreferrer">
-                              <Button size="sm" variant="outline" className="w-full justify-start h-8 text-xs gap-2 font-normal">
-                                <span>{b.emoji}</span> {b.label}
-                              </Button>
-                            </a>
+                            <Button
+                              key={b.label}
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="w-full justify-start h-8 text-xs gap-2 font-normal"
+                              onClick={() => openExternal(googleUrl(b.q))}
+                            >
+                              <span>{b.emoji}</span> {b.label}
+                            </Button>
                           ))}
                         </div>
                       </div>
@@ -319,18 +330,18 @@ export default function ApproveCampusModal({
                                     <Badge variant="outline" className="font-mono text-[10px]">{code}</Badge>
                                   </div>
                                   <div className="flex flex-wrap gap-1.5">
-                                    <a href={googleUrl(`${school.school_name} ${code} textbook`)} target="_blank" rel="noreferrer">
-                                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Textbook</Button>
-                                    </a>
-                                    <a href={googleUrl(`${school.school_name} ${code} syllabus`)} target="_blank" rel="noreferrer">
-                                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Syllabus</Button>
-                                    </a>
-                                    <a href={googleUrl(`${school.school_name} bookstore ${code}`)} target="_blank" rel="noreferrer">
-                                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Bookstore</Button>
-                                    </a>
-                                    <a href={googleUrl(`${school.school_name} ${code}`)} target="_blank" rel="noreferrer">
-                                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Google</Button>
-                                    </a>
+                                    <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openExternal(googleUrl(`${school.school_name} ${code} textbook`))}>
+                                      🔍 Textbook
+                                    </Button>
+                                    <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openExternal(googleUrl(`${school.school_name} ${code} syllabus`))}>
+                                      🔍 Syllabus
+                                    </Button>
+                                    <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openExternal(googleUrl(`${school.school_name} bookstore ${code}`))}>
+                                      🔍 Bookstore
+                                    </Button>
+                                    <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openExternal(googleUrl(`${school.school_name} ${code}`))}>
+                                      🔍 Google
+                                    </Button>
                                   </div>
                                 </div>
                               );
@@ -488,26 +499,18 @@ export default function ApproveCampusModal({
                         </Select>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        <a href={googleUrl(`${school.school_name} ${searchTerm} textbook`)} target="_blank" rel="noreferrer">
-                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
-                            <BookOpen className="h-3 w-3" /> Textbook Search
-                          </Button>
-                        </a>
-                        <a href={googleUrl(`${school.school_name} ${searchTerm} syllabus`)} target="_blank" rel="noreferrer">
-                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
-                            <FileText className="h-3 w-3" /> Syllabus Search
-                          </Button>
-                        </a>
-                        <a href={googleUrl(`${school.school_name} bookstore ${searchTerm}`)} target="_blank" rel="noreferrer">
-                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
-                            <Store className="h-3 w-3" /> Bookstore Search
-                          </Button>
-                        </a>
-                        <a href={googleUrl(`${school.school_name} ${searchTerm}`)} target="_blank" rel="noreferrer">
-                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
-                            🔍 Google
-                          </Button>
-                        </a>
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openExternal(googleUrl(`${school.school_name} ${searchTerm} textbook`))}>
+                          <BookOpen className="h-3 w-3" /> Textbook Search
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openExternal(googleUrl(`${school.school_name} ${searchTerm} syllabus`))}>
+                          <FileText className="h-3 w-3" /> Syllabus Search
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openExternal(googleUrl(`${school.school_name} bookstore ${searchTerm}`))}>
+                          <Store className="h-3 w-3" /> Bookstore Search
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openExternal(googleUrl(`${school.school_name} ${searchTerm}`))}>
+                          🔍 Google
+                        </Button>
                       </div>
                     </div>
                   );
