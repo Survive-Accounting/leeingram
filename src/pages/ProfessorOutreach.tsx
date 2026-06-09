@@ -1356,11 +1356,10 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
             <SelectTrigger className="h-9 w-[170px]"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All approval statuses</SelectItem>
-              <SelectItem value="not_reviewed">Not Reviewed</SelectItem>
-              <SelectItem value="needs_review">Needs Review</SelectItem>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
               <SelectItem value="approved">Approved</SelectItem>
-              <SelectItem value="needs_fix">Needs Fix</SelectItem>
+              <SelectItem value="archived">Archived ({archivedCount})</SelectItem>
             </SelectContent>
           </Select>
           {canImportLeads && (
@@ -1389,15 +1388,6 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             />
             🏈 SEC only
           </label>
-          {isLee && (
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none" title={`${archivedCount} archived`}>
-              <Checkbox
-                checked={showArchived}
-                onCheckedChange={(v) => setShowArchived(!!v)}
-              />
-              <Archive className="h-3 w-3" /> Archived ({archivedCount})
-            </label>
-          )}
           {isLee && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
