@@ -302,7 +302,7 @@ export default function ProfessorOutreachPage() {
   );
 }
 
-const DAILY_TARGET = 30;
+const DAILY_TARGET = 50;
 
 // ============================================================
 // DASHBOARD
