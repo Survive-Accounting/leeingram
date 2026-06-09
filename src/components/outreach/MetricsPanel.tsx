@@ -86,27 +86,27 @@ export default function MetricsPanel() {
   const overall = useMemo(() => {
     const sent = leads.filter(l => l.sent_at).length;
     const delivered = leads.filter(l => l.delivered_at).length;
-    const opened = leads.filter(l => l.first_opened_at || (l.opens_count || 0) > 0).length;
+    const opens = leads.reduce((acc, l) => acc + (l.opens_count || 0), 0);
     const clicked = leads.filter(l => l.first_clicked_at || (l.clicks_count || 0) > 0).length;
     const replied = leads.filter(l => l.replied_at).length;
     const bounced = leads.filter(l => l.bounced_at).length;
     const complained = leads.filter(l => l.complained_at).length;
-    const waitlist = signups.length;
-    return { sent, delivered, opened, clicked, replied, bounced, complained, waitlist };
+    const conversions = signups.length;
+    return { sent, delivered, opens, clicked, replied, bounced, complained, conversions };
   }, [leads, signups]);
 
   const rows = [
     { label: "Emails Sent", count: overall.sent, percentage: "—" },
     { label: "Delivered", count: overall.delivered, percentage: pct(overall.delivered, overall.sent) },
-    { label: "Opened", count: overall.opened, percentage: pct(overall.opened, overall.delivered) },
+    { label: "Opens", count: overall.opens, percentage: pct(overall.opens, overall.delivered) },
     { label: "Clicked", count: overall.clicked, percentage: pct(overall.clicked, overall.delivered) },
     { label: "Replied", count: overall.replied, percentage: pct(overall.replied, overall.delivered) },
     {
-      label: "Waitlist Signups",
-      count: overall.waitlist,
+      label: "Conversions",
+      count: overall.conversions,
       percentage: overall.clicked > 0
-        ? pct(overall.waitlist, overall.clicked)
-        : pct(overall.waitlist, overall.delivered),
+        ? pct(overall.conversions, overall.clicked)
+        : pct(overall.conversions, overall.delivered),
     },
     { label: "Bounced", count: overall.bounced, percentage: pct(overall.bounced, overall.sent) },
     { label: "Spam Complaints", count: overall.complained, percentage: pct(overall.complained, overall.delivered) },
