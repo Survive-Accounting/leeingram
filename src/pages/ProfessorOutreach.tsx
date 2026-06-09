@@ -1693,7 +1693,7 @@ function exportSchoolsCsv(schools: School[]) {
 
 type LeadType = "professors" | "bap_advisors" | "accounting_depts" | "cpa_alumni";
 
-function ImportLeadsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function ImportLeadsDialog({ open, onClose, defaultCampusId }: { open: boolean; onClose: () => void; defaultCampusId?: string | null }) {
   const [leadType, setLeadType] = useState<LeadType>("professors");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -1718,7 +1718,7 @@ function ImportLeadsDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </Select>
           </div>
           {leadType === "professors" ? (
-            <ImportPanel />
+            <ImportPanel defaultCampusId={defaultCampusId ?? null} />
           ) : (
             <div className="rounded border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
               This lead type isn't available yet. We're focusing on Professors first.
