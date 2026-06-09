@@ -1040,6 +1040,10 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     setLastFocusedCampusId(s.id);
     setReviewing(s);
   };
+  const focusCampusForImport = (s: School) => {
+    setLastFocusedCampusId(s.id);
+    setImportOpen(true);
+  };
   const [editing, setEditing] = useState<School | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "archived">("all");
