@@ -127,6 +127,7 @@ interface Lead {
 }
 
 type TemplateKind = "initial" | "follow_up_1" | "follow_up_2" | "follow_up_3";
+type TemplateVariant = "default" | "phd" | "intro1_only" | "intro2_only" | "intermediate1_only" | "intermediate2_only";
 interface Template {
   id: string;
   name: string;
@@ -135,6 +136,7 @@ interface Template {
   is_locked: boolean;
   is_active: boolean;
   kind: TemplateKind;
+  variant: TemplateVariant;
 }
 
 const TEMPLATE_KIND_META: Record<TemplateKind, { label: string; helper: string }> = {
@@ -144,6 +146,50 @@ const TEMPLATE_KIND_META: Record<TemplateKind, { label: string; helper: string }
   follow_up_3: { label: "Follow-up 3 (final)", helper: "Sent automatically 21 days after the initial. No more sends after this." },
 };
 const TEMPLATE_KIND_ORDER: TemplateKind[] = ["initial"];
+
+const TEMPLATE_VARIANT_ORDER: TemplateVariant[] = [
+  "default", "phd", "intro1_only", "intro2_only", "intermediate1_only", "intermediate2_only",
+];
+const TEMPLATE_VARIANT_LABEL: Record<TemplateVariant, string> = {
+  default: "Default",
+  phd: "If PhD",
+  intro1_only: "If only Intro 1 textbook match",
+  intro2_only: "If only Intro 2 textbook match",
+  intermediate1_only: "If only Intermediate textbook match",
+  intermediate2_only: "If only Intermediate 2 textbook match",
+};
+
+/** Pick the best variant for a lead given campus textbook match status. */
+function pickVariantForLead(
+  lead: { is_phd?: boolean | null } | null | undefined,
+  school: { course_family_status_json?: Record<string, string> } | null | undefined,
+  availableVariants: Set<TemplateVariant>,
+): TemplateVariant {
+  if (lead?.is_phd && availableVariants.has("phd")) return "phd";
+  const fam = school?.course_family_status_json ?? {};
+  const matches = Object.entries(fam).filter(([, v]) => v === "matches").map(([k]) => k);
+  if (matches.length === 1) {
+    const map: Record<string, TemplateVariant> = {
+      "intro-accounting-1": "intro1_only",
+      "intro-accounting-2": "intro2_only",
+      "intermediate-accounting-1": "intermediate1_only",
+      "intermediate-accounting-2": "intermediate2_only",
+    };
+    const v = map[matches[0]];
+    if (v && availableVariants.has(v)) return v;
+  }
+  return "default";
+}
+
+/** Replace merge tags. Supports {first name}, {surviveaccounting.com}, plus legacy [First Name], [SurviveAccounting.com], [Booking Link]. */
+function applyMergeTags(input: string, vars: { firstName: string; surviveLink: string }): string {
+  return input
+    .replace(/\{\s*first\s*name\s*\}/gi, vars.firstName)
+    .replace(/\{\s*surviveaccounting\.com\s*\}/gi, vars.surviveLink)
+    .replace(/\[First Name\]/g, vars.firstName)
+    .replace(/\[SurviveAccounting\.com\]/g, vars.surviveLink)
+    .replace(/\[Booking Link\]/g, "https://surviveaccounting.com/book");
+}
 
 
 const STATUS_LABEL: Record<LeadStatus, string> = {
