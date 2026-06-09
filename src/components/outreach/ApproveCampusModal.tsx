@@ -46,11 +46,11 @@ interface SchoolLike {
   review_notes: string | null;
 }
 
-const FAMILIES: { key: string; label: string; shortLabel: string; textbook: string }[] = [
-  { key: "intro_1", label: "Intro 1 — Financial Accounting Principles", shortLabel: "Intro 1", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)" },
-  { key: "intro_2", label: "Intro 2 — Managerial Accounting Principles", shortLabel: "Intro 2", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)" },
-  { key: "intermediate_1", label: "Intermediate Accounting I", shortLabel: "IA1", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield" },
-  { key: "intermediate_2", label: "Intermediate Accounting II", shortLabel: "IA2", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield" },
+const FAMILIES: { key: string; label: string; shortLabel: string; textbook: string; sampleCode: string; sampleTitle: string }[] = [
+  { key: "intro_1", label: "Intro 1 — Financial Accounting Principles", shortLabel: "Intro 1", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)", sampleCode: "ACCY 201", sampleTitle: "Principles of Financial Accounting" },
+  { key: "intro_2", label: "Intro 2 — Managerial Accounting Principles", shortLabel: "Intro 2", textbook: "McGraw Hill — Financial and Managerial Accounting (Wild/Shaw)", sampleCode: "ACCY 202", sampleTitle: "Principles of Managerial Accounting" },
+  { key: "intermediate_1", label: "Intermediate Accounting I", shortLabel: "IA1", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield", sampleCode: "ACCY 303", sampleTitle: "Intermediate Accounting I" },
+  { key: "intermediate_2", label: "Intermediate Accounting II", shortLabel: "IA2", textbook: "Wiley — Intermediate Accounting, Kieso/Weygandt/Warfield", sampleCode: "ACCY 304", sampleTitle: "Intermediate Accounting II" },
 ];
 
 const FAMILY_STATUS_LABELS: Record<FamilyStatus, string> = {
@@ -453,7 +453,7 @@ export default function ApproveCampusModal({
                           <Input
                             value={familyCodes[f.key] ?? ""}
                             onChange={(e) => updateFamilyCode(f.key, e.target.value)}
-                            placeholder="e.g. ACCY 201"
+                            placeholder={`e.g. ${f.sampleCode}`}
                             className="h-8"
                           />
                         </td>
@@ -461,7 +461,7 @@ export default function ApproveCampusModal({
                           <Input
                             value={familyTitles[f.key] ?? ""}
                             onChange={(e) => updateFamilyTitle(f.key, e.target.value)}
-                            placeholder="e.g. Principles of Financial Accounting"
+                            placeholder={`e.g. ${f.sampleTitle}`}
                             className="h-8"
                           />
                         </td>
