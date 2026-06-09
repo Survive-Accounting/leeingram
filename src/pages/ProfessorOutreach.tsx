@@ -269,6 +269,14 @@ function useSchools() {
           tuition_source_url: c.tuition_source_url ?? null,
           tuition_notes: c.tuition_notes ?? null,
           tuition_estimated_at: c.tuition_estimated_at ?? null,
+          tuition_source: c.tuition_source ?? null,
+          ipeds_unitid: c.ipeds_unitid ?? null,
+          total_enrollment: c.total_enrollment ?? null,
+          undergrad_enrollment: c.undergrad_enrollment ?? null,
+          enrollment_source: c.enrollment_source ?? null,
+          enrollment_source_year: c.enrollment_source_year ?? null,
+          enrollment_updated_at: c.enrollment_updated_at ?? null,
+          scorecard_school_name: c.scorecard_school_name ?? null,
         };
       });
     },
