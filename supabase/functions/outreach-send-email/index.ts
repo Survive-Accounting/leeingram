@@ -119,7 +119,10 @@ Deno.serve(async (req) => {
     }
 
     // SurviveAccounting.com link: campus landing if approved, else marketing site
-    const surviveLinkUrl = landingUrl ?? "https://surviveaccounting.com";
+    // Append per-professor referral tag so we can attribute landings back to this lead.
+    const baseSurviveUrl = landingUrl ?? "https://surviveaccounting.com";
+    const refQs = `ref=${encodeURIComponent(lead.id)}&utm_source=cold_email&utm_medium=email&utm_campaign=professor_outreach`;
+    const surviveLinkUrl = baseSurviveUrl + (baseSurviveUrl.includes("?") ? "&" : "?") + refQs;
 
     // Active template
     const { data: template, error: tplErr } = await admin
