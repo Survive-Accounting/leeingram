@@ -85,6 +85,14 @@ interface School {
   tuition_source_url: string | null;
   tuition_notes: string | null;
   tuition_estimated_at: string | null;
+  tuition_source: string | null;
+  ipeds_unitid: number | null;
+  total_enrollment: number | null;
+  undergrad_enrollment: number | null;
+  enrollment_source: string | null;
+  enrollment_source_year: string | null;
+  enrollment_updated_at: string | null;
+  scorecard_school_name: string | null;
 }
 
 interface Lead {
@@ -199,7 +207,7 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at,annual_tuition_in_state_cents,annual_tuition_out_state_cents,tuition_currency,tuition_source_url,tuition_notes,tuition_estimated_at")
+        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at,annual_tuition_in_state_cents,annual_tuition_out_state_cents,tuition_currency,tuition_source_url,tuition_notes,tuition_estimated_at,tuition_source,ipeds_unitid,total_enrollment,undergrad_enrollment,enrollment_source,enrollment_source_year,enrollment_updated_at,scorecard_school_name")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
@@ -261,6 +269,14 @@ function useSchools() {
           tuition_source_url: c.tuition_source_url ?? null,
           tuition_notes: c.tuition_notes ?? null,
           tuition_estimated_at: c.tuition_estimated_at ?? null,
+          tuition_source: c.tuition_source ?? null,
+          ipeds_unitid: c.ipeds_unitid ?? null,
+          total_enrollment: c.total_enrollment ?? null,
+          undergrad_enrollment: c.undergrad_enrollment ?? null,
+          enrollment_source: c.enrollment_source ?? null,
+          enrollment_source_year: c.enrollment_source_year ?? null,
+          enrollment_updated_at: c.enrollment_updated_at ?? null,
+          scorecard_school_name: c.scorecard_school_name ?? null,
         };
       });
     },
@@ -1227,50 +1243,49 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     try { await handleEstimateStudents([s.id], true); } finally { setEstimatingId(null); }
   };
 
-  const handleEstimateTuition = async (ids: string[], force: boolean) => {
-    if (!ids.length) { toast.info("Nothing to estimate."); return; }
-    const toastId = toast.loading(`Researching tuition for ${ids.length} campus${ids.length === 1 ? "" : "es"}…`);
-    let done = 0, est = 0, skipped = 0, failed = 0;
-    const chunkSize = 10;
+  const handleScorecardSync = async (ids: string[], force: boolean) => {
+    if (!ids.length) { toast.info("Nothing to sync."); return; }
+    const toastId = toast.loading(`Syncing ${ids.length} campus${ids.length === 1 ? "" : "es"} from College Scorecard…`);
+    let done = 0, synced = 0, skipped = 0, noMatch = 0, lowConf = 0, failed = 0;
+    const chunkSize = 25;
     try {
       for (let i = 0; i < ids.length; i += chunkSize) {
         const chunk = ids.slice(i, i + chunkSize);
-        const { data, error } = await supabase.functions.invoke("campus-tuition-estimate", {
+        const { data, error } = await supabase.functions.invoke("campus-scorecard-sync", {
           body: { campus_ids: chunk, force },
         });
         if (error) throw error;
         const summary = (data as any)?.summary ?? {};
-        est += summary.estimated ?? 0;
+        synced += summary.synced ?? 0;
         skipped += summary.skipped ?? 0;
+        noMatch += summary.no_match ?? 0;
+        lowConf += summary.low_confidence ?? 0;
         failed += summary.failed ?? 0;
         done += chunk.length;
-        toast.loading(`Researching tuition… ${done}/${ids.length} (✓ ${est}, skip ${skipped}, fail ${failed})`, { id: toastId });
+        toast.loading(`Scorecard sync… ${done}/${ids.length} (✓ ${synced}, skip ${skipped}, no-match ${noMatch}, fail ${failed})`, { id: toastId });
       }
-      toast.success(`Done. Estimated ${est}, skipped ${skipped}, failed ${failed}.`, { id: toastId, duration: 8000 });
+      toast.success(`Synced ${synced}. Skipped ${skipped}. No match ${noMatch}. Low-conf ${lowConf}. Failed ${failed}.`, { id: toastId, duration: 10000 });
       await refetch();
     } catch (e: any) {
-      toast.error(`Failed: ${e?.message ?? "unknown"}`, { id: toastId });
+      toast.error(`Sync failed: ${e?.message ?? "unknown"}`, { id: toastId });
     }
   };
 
-  const handleBatchEstimateTuition = async () => {
-    const ids = filtered.filter((s) => !s.archived_at && s.annual_tuition_in_state_cents == null).map((s) => s.id);
-    if (!ids.length) {
-      if (!confirm(`All ${filtered.length} visible campuses already have tuition. Re-research them all (force)?`)) return;
-      const allIds = filtered.filter((s) => !s.archived_at).map((s) => s.id);
+  const handleBatchScorecardSync = async () => {
+    const allIds = filtered.filter((s) => !s.archived_at).map((s) => s.id);
+    const unsynced = filtered.filter((s) => !s.archived_at && s.enrollment_source !== "college_scorecard").map((s) => s.id);
+    if (!unsynced.length) {
+      if (!confirm(`All ${allIds.length} visible campuses are already synced from College Scorecard. Force re-sync all?`)) return;
       setEstimatingTuition(true);
-      try { await handleEstimateTuition(allIds, true); } finally { setEstimatingTuition(false); }
+      try { await handleScorecardSync(allIds, true); } finally { setEstimatingTuition(false); }
       return;
     }
-    if (!confirm(`Research annual tuition for ${ids.length} campuses without tuition? This calls AI in the background.`)) return;
+    if (!confirm(`Sync ${unsynced.length} campuses from College Scorecard (official US Dept of Ed data)?`)) return;
     setEstimatingTuition(true);
-    try { await handleEstimateTuition(ids, false); } finally { setEstimatingTuition(false); }
+    try { await handleScorecardSync(unsynced, false); } finally { setEstimatingTuition(false); }
   };
 
-  const handleRowReestimateTuition = async (s: School) => {
-    setEstimatingTuitionId(s.id);
-    try { await handleEstimateTuition([s.id], true); } finally { setEstimatingTuitionId(null); }
-  };
+
 
 
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
@@ -1338,12 +1353,12 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             <Button
               size="sm"
               variant="outline"
-              onClick={handleBatchEstimateTuition}
+              onClick={handleBatchScorecardSync}
               disabled={estimatingTuition}
-              title="AI research of annual tuition for visible campuses"
+              title="Pull official enrollment + tuition from US Dept of Ed College Scorecard (IPEDS data)"
             >
               {estimatingTuition ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
-              Estimate tuition
+              Sync from Scorecard
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
@@ -1398,9 +1413,17 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   const isApproved = s.approval_status === "approved";
                   const isArchived = !!s.archived_at;
                   const tam = s.tam_total_base;
+                  const enrollmentLine = s.total_enrollment != null
+                    ? `Total enrollment: ${s.total_enrollment.toLocaleString()}${s.enrollment_source === "college_scorecard" ? " (Scorecard)" : ""}`
+                    : null;
                   const tamTitle = tam != null
-                    ? `Intro 1: ${s.tam_intro1_base ?? 0} · Intro 2: ${s.tam_intro2_base ?? 0} · Int I: ${s.tam_intermediate1_base ?? 0} · Int II: ${s.tam_intermediate2_base ?? 0} · confidence: ${s.tam_confidence_label ?? "?"}`
-                    : "Not estimated yet";
+                    ? [
+                        `AI estimate of accounting students per year`,
+                        `Intro 1: ${s.tam_intro1_base ?? 0} · Intro 2: ${s.tam_intro2_base ?? 0} · Int I: ${s.tam_intermediate1_base ?? 0} · Int II: ${s.tam_intermediate2_base ?? 0}`,
+                        `Confidence: ${s.tam_confidence_label ?? "?"}`,
+                        enrollmentLine,
+                      ].filter(Boolean).join("\n")
+                    : enrollmentLine ?? "Not estimated yet";
                   const inState = s.annual_tuition_in_state_cents != null ? s.annual_tuition_in_state_cents / 100 : null;
                   const outState = s.annual_tuition_out_state_cents != null ? s.annual_tuition_out_state_cents / 100 : null;
                   const tuitionDisplay = outState ?? inState;
@@ -1408,7 +1431,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   if (inState != null) tuitionParts.push(`In-state: $${Math.round(inState).toLocaleString()}`);
                   if (outState != null && outState !== inState) tuitionParts.push(`Out-of-state: $${Math.round(outState).toLocaleString()}`);
                   if (s.tuition_notes) tuitionParts.push(s.tuition_notes);
-                  const tuitionTitle = tuitionDisplay != null ? tuitionParts.join(" · ") : "Not researched yet";
+                  if (s.tuition_source) tuitionParts.push(`Source: ${s.tuition_source}`);
+                  const tuitionTitle = tuitionDisplay != null ? tuitionParts.join("\n") : "Not researched yet";
+                  const tuitionIsOfficial = s.tuition_source === "college_scorecard";
                   return (
                     <tr key={s.id} className={`hover:bg-muted/30 ${isArchived ? "opacity-50" : ""}`}>
                       <td className="px-3 py-2 font-medium">
@@ -1433,13 +1458,24 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                               <span className="ml-1 text-[10px] text-muted-foreground">({s.tam_confidence_label})</span>
                             )}
                           </span>
+                        ) : s.total_enrollment != null ? (
+                          <span className="text-muted-foreground" title={enrollmentLine ?? ""}>
+                            <span className="text-[10px]">enroll</span> {s.total_enrollment.toLocaleString()}
+                          </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
                       <td className="px-3 py-2 text-right text-xs tabular-nums" title={tuitionTitle}>
                         {tuitionDisplay != null && tuitionDisplay > 0 ? (
-                          <span>${Math.round(tuitionDisplay).toLocaleString()}</span>
+                          <span className="inline-flex items-center gap-1">
+                            ${Math.round(tuitionDisplay).toLocaleString()}
+                            {tuitionIsOfficial ? (
+                              <Badge variant="outline" className="text-[9px] h-4 px-1 border-emerald-500/50 text-emerald-700 dark:text-emerald-400" title="Official IPEDS data via College Scorecard">IPEDS</Badge>
+                            ) : s.tuition_source === "ai_estimate" || (s.tuition_source == null && s.tuition_estimated_at) ? (
+                              <Badge variant="outline" className="text-[9px] h-4 px-1 border-amber-500/50 text-amber-700 dark:text-amber-400" title="AI estimate — may be inaccurate">AI</Badge>
+                            ) : null}
+                          </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
