@@ -1403,6 +1403,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                 <DropdownMenuItem onClick={handleBatchEstimate}>
                   <Users className="h-3.5 w-3.5" /> Estimate students with AI
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleArchiveMissingTuition} disabled={bulkArchiving}>
+                  <Archive className="h-3.5 w-3.5" /> Archive campuses missing tuition
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
