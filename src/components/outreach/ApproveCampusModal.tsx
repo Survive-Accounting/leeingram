@@ -39,6 +39,7 @@ interface SchoolLike {
   textbook_notes: string | null;
   course_family_status_json?: Record<string, string>;
   course_family_codes_json?: Record<string, string>;
+  course_family_titles_json?: Record<string, string>;
   colors_reviewed: boolean;
   use_school_colors: boolean | null;
   landing_page_reviewed: boolean;
@@ -80,6 +81,7 @@ export default function ApproveCampusModal({
 
   const [step, setStep] = useState("1");
   const [familyCodes, setFamilyCodes] = useState<Record<string, string>>({});
+  const [familyTitles, setFamilyTitles] = useState<Record<string, string>>({});
   const [familyStatus, setFamilyStatus] = useState<Record<string, FamilyStatus>>({});
   const [useSchoolColors, setUseSchoolColors] = useState<boolean>(true);
   const [landingReviewed, setLandingReviewed] = useState(false);
@@ -92,9 +94,15 @@ export default function ApproveCampusModal({
     if (!school) return;
     setStep("1");
     const existingCodes = school.course_family_codes_json ?? {};
+    const existingTitles = school.course_family_titles_json ?? {};
     const initCodes: Record<string, string> = {};
-    FAMILIES.forEach((f) => { initCodes[f.key] = existingCodes[f.key] ?? ""; });
+    const initTitles: Record<string, string> = {};
+    FAMILIES.forEach((f) => {
+      initCodes[f.key] = existingCodes[f.key] ?? "";
+      initTitles[f.key] = existingTitles[f.key] ?? "";
+    });
     setFamilyCodes(initCodes);
+    setFamilyTitles(initTitles);
 
     const existing = school.course_family_status_json ?? {};
     const init: Record<string, FamilyStatus> = {};
@@ -148,12 +156,13 @@ export default function ApproveCampusModal({
     }
   };
 
-  const debouncedSaveCodes = (codes: Record<string, string>) => {
+  const debouncedSaveCourseDetails = (codes: Record<string, string>, titles: Record<string, string>) => {
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       const codesArr = Object.values(codes).map((s) => s.trim()).filter(Boolean);
       writePatch({
         course_family_codes_json: codes,
+        course_family_titles_json: titles,
         course_codes_json: codesArr,
         course_codes_reviewed: codesArr.length > 0,
       });
@@ -163,7 +172,15 @@ export default function ApproveCampusModal({
   const updateFamilyCode = (key: string, val: string) => {
     setFamilyCodes((prev) => {
       const next = { ...prev, [key]: val };
-      debouncedSaveCodes(next);
+      debouncedSaveCourseDetails(next, familyTitles);
+      return next;
+    });
+  };
+
+  const updateFamilyTitle = (key: string, val: string) => {
+    setFamilyTitles((prev) => {
+      const next = { ...prev, [key]: val };
+      debouncedSaveCourseDetails(familyCodes, next);
       return next;
     });
   };
@@ -196,6 +213,7 @@ export default function ApproveCampusModal({
       const textbookStatus = aggregateTextbookStatus(familyStatus);
       const payload: any = {
         course_family_codes_json: familyCodes,
+        course_family_titles_json: familyTitles,
         course_codes_json: codesArray,
         course_codes_reviewed: true,
         course_family_status_json: familyStatus,
@@ -228,7 +246,7 @@ export default function ApproveCampusModal({
   if (!school) return null;
 
   const steps = [
-    { id: "1", label: "Course Codes", done: step1Done },
+    { id: "1", label: "Course Details", done: step1Done },
     { id: "2", label: "Textbook Research", done: step2Done },
     { id: "3", label: "Approval", done: canApprove },
   ];
@@ -326,7 +344,7 @@ export default function ApproveCampusModal({
               </div>
             </DialogTitle>
             <DialogDescription>
-              Course Codes → Textbook Match → Approve. Changes save automatically.
+              Course Details → Textbook Match → Approve. Changes save automatically.
             </DialogDescription>
           </DialogHeader>
 
@@ -374,14 +392,15 @@ export default function ApproveCampusModal({
           <Tabs value={step} onValueChange={setStep} className="mt-2">
 
 
-            {/* STEP 1 — Course Codes */}
+            {/* STEP 1 — Course Details */}
             <TabsContent value="1" className="space-y-4 pt-4">
               <div className="overflow-hidden rounded-md border">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50">
                     <tr>
-                      <th className="text-left font-medium px-3 py-2 w-[60%]">Course Family</th>
-                      <th className="text-left font-medium px-3 py-2">Course Code</th>
+                      <th className="text-left font-medium px-3 py-2 w-[34%]">Course Family</th>
+                      <th className="text-left font-medium px-3 py-2 w-[22%]">Course Code</th>
+                      <th className="text-left font-medium px-3 py-2">Course Title</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -393,6 +412,14 @@ export default function ApproveCampusModal({
                             value={familyCodes[f.key] ?? ""}
                             onChange={(e) => updateFamilyCode(f.key, e.target.value)}
                             placeholder="e.g. ACCY 201"
+                            className="h-8"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <Input
+                            value={familyTitles[f.key] ?? ""}
+                            onChange={(e) => updateFamilyTitle(f.key, e.target.value)}
+                            placeholder="e.g. Principles of Financial Accounting"
                             className="h-8"
                           />
                         </td>
