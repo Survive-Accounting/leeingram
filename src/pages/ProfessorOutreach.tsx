@@ -1079,9 +1079,13 @@ function SchoolsPanel() {
 
       <SchoolFormDialog open={editOpen} school={editing} onClose={() => setEditOpen(false)} />
       <ApproveCampusModal school={reviewing} onClose={() => setReviewing(null)} />
+      {canAssignCampuses && (
+        <VaCampusAssignmentsDialog open={assignOpen} onClose={() => setAssignOpen(false)} schools={schools} />
+      )}
     </>
   );
 }
+
 
 
 const APPROVAL_LABEL: Record<ApprovalStatus, string> = {
