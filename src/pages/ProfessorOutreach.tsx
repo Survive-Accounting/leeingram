@@ -1108,6 +1108,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return schools.filter((s) => {
+      const isArchived = !!s.archived_at;
+      if (!showArchived && isArchived) return false;
+      if (showArchived && !isArchived) return false;
       if (statusFilter !== "all" && s.approval_status !== statusFilter) return false;
       if (assignedOnly && !assignedSchoolIds.has(s.id)) return false;
       if (secOnly && !s.is_sec) return false;
@@ -1118,7 +1121,75 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q))
       );
     });
-  }, [schools, search, statusFilter, assignedOnly, secOnly, assignedSchoolIds]);
+  }, [schools, search, statusFilter, assignedOnly, secOnly, showArchived, assignedSchoolIds]);
+
+  const archivedCount = useMemo(() => schools.filter((s) => !!s.archived_at).length, [schools]);
+
+  const handleArchive = async (s: School) => {
+    if (!confirm(`Archive ${s.school_name}? It will be hidden from the outreach list.`)) return;
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ archived_at: new Date().toISOString() })
+      .eq("id", s.id);
+    if (error) { toast.error(`Archive failed: ${error.message}`); return; }
+    toast.success(`Archived ${s.school_name}`);
+    refetch();
+  };
+
+  const handleUnarchive = async (s: School) => {
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ archived_at: null })
+      .eq("id", s.id);
+    if (error) { toast.error(`Unarchive failed: ${error.message}`); return; }
+    toast.success(`Restored ${s.school_name}`);
+    refetch();
+  };
+
+  const handleEstimateStudents = async (ids: string[], force: boolean) => {
+    if (!ids.length) { toast.info("Nothing to estimate."); return; }
+    const toastId = toast.loading(`Estimating students for ${ids.length} campus${ids.length === 1 ? "" : "es"}…`);
+    let done = 0, est = 0, skipped = 0, failed = 0;
+    const chunkSize = 10;
+    try {
+      for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize);
+        const { data, error } = await supabase.functions.invoke("campus-tam-estimate", {
+          body: { campus_ids: chunk, force },
+        });
+        if (error) throw error;
+        const summary = (data as any)?.summary ?? {};
+        est += summary.estimated ?? 0;
+        skipped += summary.skipped ?? 0;
+        failed += summary.failed ?? 0;
+        done += chunk.length;
+        toast.loading(`Estimating students… ${done}/${ids.length} (✓ ${est}, skip ${skipped}, fail ${failed})`, { id: toastId });
+      }
+      toast.success(`Done. Estimated ${est}, skipped ${skipped}, failed ${failed}.`, { id: toastId, duration: 8000 });
+      await refetch();
+    } catch (e: any) {
+      toast.error(`Failed: ${e?.message ?? "unknown"}`, { id: toastId });
+    }
+  };
+
+  const handleBatchEstimate = async () => {
+    const ids = filtered.filter((s) => !s.archived_at && s.tam_total_base == null).map((s) => s.id);
+    if (!ids.length) {
+      if (!confirm(`All ${filtered.length} visible campuses already have estimates. Re-estimate them all (force)?`)) return;
+      const allIds = filtered.filter((s) => !s.archived_at).map((s) => s.id);
+      setEstimating(true);
+      try { await handleEstimateStudents(allIds, true); } finally { setEstimating(false); }
+      return;
+    }
+    if (!confirm(`Estimate students for ${ids.length} campuses without estimates? This calls AI in the background.`)) return;
+    setEstimating(true);
+    try { await handleEstimateStudents(ids, false); } finally { setEstimating(false); }
+  };
+
+  const handleRowReestimate = async (s: School) => {
+    setEstimatingId(s.id);
+    try { await handleEstimateStudents([s.id], true); } finally { setEstimatingId(null); }
+  };
 
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
