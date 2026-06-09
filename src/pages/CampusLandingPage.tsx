@@ -32,6 +32,7 @@ const WAITLIST_TAG = "tutoring_on_demand_waitlist";
 
 export default function CampusLandingPage() {
   const { campusSlug = "general", courseSlug = "intermediate-accounting-2" } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const courseId = COURSE_SLUG_MAP[courseSlug] || COURSE_SLUG_MAP["intermediate-accounting-2"];
   const courseName = COURSE_NAMES[courseSlug] || "Intermediate Accounting 2";
