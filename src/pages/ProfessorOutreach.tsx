@@ -986,6 +986,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [assignOpen, setAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [assignedOnly, setAssignedOnly] = useState(false);
+  const [secOnly, setSecOnly] = useState(false);
 
   const { data: assignedSchoolIds = new Set<string>() } = useQuery({
     queryKey: ["outreach-assigned-school-ids"],
