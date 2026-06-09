@@ -422,6 +422,11 @@ export default function ApproveCampusModal({
                             <Store className="h-3 w-3" /> Bookstore Search
                           </Button>
                         </a>
+                        <a href={googleUrl(`${school.school_name} ${searchTerm}`)} target="_blank" rel="noreferrer">
+                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
+                            🔍 Google
+                          </Button>
+                        </a>
                       </div>
                     </div>
                   );
