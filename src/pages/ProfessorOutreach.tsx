@@ -1664,13 +1664,6 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                                 <Check className="h-3.5 w-3.5" /> Review
                               </Button>
                             )}
-                            {isApproved && (
-                              <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
-                                <Button size="sm" variant="ghost" title="Open landing page" className="px-2">
-                                  <ExternalLink className="h-3.5 w-3.5" />
-                                </Button>
-                              </a>
-                            )}
                           </div>
                           {canImportLeads && (
                             <Button
