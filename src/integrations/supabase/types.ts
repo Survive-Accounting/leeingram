@@ -1944,6 +1944,9 @@ export type Database = {
           email_domain: string | null
           enriched_at: string | null
           enrichment_confidence_notes: string | null
+          enrollment_source: string | null
+          enrollment_source_year: string | null
+          enrollment_updated_at: string | null
           generated_theme_json: Json | null
           hipolabs_raw_json: Json | null
           hipolabs_status: string | null
@@ -1951,6 +1954,7 @@ export type Database = {
           institution_name: string | null
           institution_type: string | null
           international: boolean
+          ipeds_unitid: number | null
           is_active: boolean
           is_sec: boolean
           landing_page_approved_at: string | null
@@ -1982,6 +1986,7 @@ export type Database = {
           rmp_school_name: string | null
           rmp_school_url: string | null
           school_type: string | null
+          scorecard_school_name: string | null
           semester_end: string | null
           semester_start: string | null
           short_name: string | null
@@ -1995,10 +2000,13 @@ export type Database = {
           textbook_status: string
           textbook_track: string | null
           timezone: string
+          total_enrollment: number | null
           tuition_currency: string | null
           tuition_estimated_at: string | null
           tuition_notes: string | null
+          tuition_source: string | null
           tuition_source_url: string | null
+          undergrad_enrollment: number | null
           updated_at: string
           use_school_colors: boolean | null
           warm_connection_notes: string | null
@@ -2048,6 +2056,9 @@ export type Database = {
           email_domain?: string | null
           enriched_at?: string | null
           enrichment_confidence_notes?: string | null
+          enrollment_source?: string | null
+          enrollment_source_year?: string | null
+          enrollment_updated_at?: string | null
           generated_theme_json?: Json | null
           hipolabs_raw_json?: Json | null
           hipolabs_status?: string | null
@@ -2055,6 +2066,7 @@ export type Database = {
           institution_name?: string | null
           institution_type?: string | null
           international?: boolean
+          ipeds_unitid?: number | null
           is_active?: boolean
           is_sec?: boolean
           landing_page_approved_at?: string | null
@@ -2086,6 +2098,7 @@ export type Database = {
           rmp_school_name?: string | null
           rmp_school_url?: string | null
           school_type?: string | null
+          scorecard_school_name?: string | null
           semester_end?: string | null
           semester_start?: string | null
           short_name?: string | null
@@ -2099,10 +2112,13 @@ export type Database = {
           textbook_status?: string
           textbook_track?: string | null
           timezone?: string
+          total_enrollment?: number | null
           tuition_currency?: string | null
           tuition_estimated_at?: string | null
           tuition_notes?: string | null
+          tuition_source?: string | null
           tuition_source_url?: string | null
+          undergrad_enrollment?: number | null
           updated_at?: string
           use_school_colors?: boolean | null
           warm_connection_notes?: string | null
@@ -2152,6 +2168,9 @@ export type Database = {
           email_domain?: string | null
           enriched_at?: string | null
           enrichment_confidence_notes?: string | null
+          enrollment_source?: string | null
+          enrollment_source_year?: string | null
+          enrollment_updated_at?: string | null
           generated_theme_json?: Json | null
           hipolabs_raw_json?: Json | null
           hipolabs_status?: string | null
@@ -2159,6 +2178,7 @@ export type Database = {
           institution_name?: string | null
           institution_type?: string | null
           international?: boolean
+          ipeds_unitid?: number | null
           is_active?: boolean
           is_sec?: boolean
           landing_page_approved_at?: string | null
@@ -2190,6 +2210,7 @@ export type Database = {
           rmp_school_name?: string | null
           rmp_school_url?: string | null
           school_type?: string | null
+          scorecard_school_name?: string | null
           semester_end?: string | null
           semester_start?: string | null
           short_name?: string | null
@@ -2203,10 +2224,13 @@ export type Database = {
           textbook_status?: string
           textbook_track?: string | null
           timezone?: string
+          total_enrollment?: number | null
           tuition_currency?: string | null
           tuition_estimated_at?: string | null
           tuition_notes?: string | null
+          tuition_source?: string | null
           tuition_source_url?: string | null
+          undergrad_enrollment?: number | null
           updated_at?: string
           use_school_colors?: boolean | null
           warm_connection_notes?: string | null
