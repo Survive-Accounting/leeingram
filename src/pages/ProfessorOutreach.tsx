@@ -1489,7 +1489,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
       if (primary !== 0) return primary * dir;
       return a.school_name.toLowerCase().localeCompare(b.school_name.toLowerCase());
     });
-  }, [schools, filters, sortKey, sortDir]);
+  }, [schools, filters, sortKey, sortDir, emailedSchoolIds]);
 
   const uniqueStates = useMemo(
     () => Array.from(new Set(schools.map((s) => s.state).filter(Boolean) as string[])).sort(),
