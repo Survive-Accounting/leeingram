@@ -300,11 +300,16 @@ export default function ApproveCampusModal({
                             { emoji: "📋", label: "Accounting Curriculum", q: `${school.school_name} accounting curriculum` },
                             { emoji: "🛒", label: "Bookstore", q: `${school.school_name} bookstore accounting` },
                           ].map((b) => (
-                            <a key={b.label} href={googleUrl(b.q)} target="_blank" rel="noreferrer">
-                              <Button size="sm" variant="outline" className="w-full justify-start h-8 text-xs gap-2 font-normal">
-                                <span>{b.emoji}</span> {b.label}
-                              </Button>
-                            </a>
+                            <Button
+                              key={b.label}
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="w-full justify-start h-8 text-xs gap-2 font-normal"
+                              onClick={() => openExternal(googleUrl(b.q))}
+                            >
+                              <span>{b.emoji}</span> {b.label}
+                            </Button>
                           ))}
                         </div>
                       </div>
