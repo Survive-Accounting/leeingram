@@ -496,12 +496,12 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
 
   return (
     <div className="space-y-6">
-      {/* Today's Work */}
+      {/* Due Today */}
       <Card className="p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Today's Work
+              Due Today
             </div>
             <h2 className="mt-1 text-xl font-bold tracking-tight">
               {isReviewDay ? (
