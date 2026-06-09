@@ -138,11 +138,12 @@ export default function MetricsPanel() {
       const ls = leadsBySchool.get(s.id) || [];
       const sent = ls.filter(l => l.sent_at).length;
       const delivered = ls.filter(l => l.delivered_at).length;
-      const opened = ls.filter(l => l.first_opened_at || (l.opens_count || 0) > 0).length;
+      const opens = ls.reduce((acc, l) => acc + (l.opens_count || 0), 0);
+      const uniqueOpens = ls.filter(l => l.first_opened_at || (l.opens_count || 0) > 0).length;
       const clicked = ls.filter(l => l.first_clicked_at || (l.clicks_count || 0) > 0).length;
       const replied = ls.filter(l => l.replied_at).length;
-      const waitlist = signupsBySchool.get(s.id) || s.waitlist_count || 0;
-      return { school: s, leads: ls, sent, delivered, opened, clicked, replied, waitlist };
+      const conversions = signupsBySchool.get(s.id) || s.waitlist_count || 0;
+      return { school: s, leads: ls, sent, delivered, opens, uniqueOpens, clicked, replied, conversions };
     }).filter(r => r.sent > 0 || r.leads.length > 0)
       .sort((a, b) => b.sent - a.sent);
   }, [schools, leadsBySchool, signupsBySchool]);
