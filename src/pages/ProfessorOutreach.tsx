@@ -1874,21 +1874,16 @@ function slugify(s: string) {
 // ============================================================
 type ImportRow = {
   email: string; first_name: string; last_name: string; school_name: string;
+  is_phd: boolean;
   campus_id: string | null;
 };
 
-function downloadImportTemplate(assignedSchools: string[] = []) {
-  // Lazy load to avoid pulling xlsx into the main bundle on first paint
-  import("xlsx").then((XLSX) => {
-    const header = ["email", "first_name", "last_name", "school_name"];
-    const example = ["jdoe@example.edu", "Jane", "Doe", assignedSchools[0] ?? "University of Mississippi"];
-    const extraRows = assignedSchools.slice(1).map((name) => ["", "", "", name]);
-    const ws = XLSX.utils.aoa_to_sheet([header, example, ...extraRows]);
-    ws["!cols"] = [{ wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 32 }];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Leads");
-    XLSX.writeFile(wb, "outreach-leads-template.xlsx");
-  });
+const IMPORT_TEMPLATE_SHEET_URL =
+  "https://docs.google.com/spreadsheets/d/1qKxojll0uBmAum9ePnColg3OlZNCJJEbJkunIR51VEg/edit?usp=sharing";
+
+function parsePhdValue(v: any): boolean {
+  const s = String(v ?? "").trim().toLowerCase();
+  return s === "yes" || s === "y" || s === "true" || s === "1" || s === "phd" || s === "dr";
 }
 
 function useAssignedCampuses() {
