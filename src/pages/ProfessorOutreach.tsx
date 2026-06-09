@@ -311,7 +311,7 @@ export default function ProfessorOutreachPage() {
   );
 }
 
-const DAILY_TARGET = 50;
+const DAILY_TARGET = 20;
 
 // ============================================================
 // DASHBOARD
@@ -336,9 +336,20 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
   const isMonday = dow === 1;
   const isWeekend = dow === 0 || dow === 6;
   const isReviewDay = isMonday || isWeekend;
-  const remaining = Math.max(0, DAILY_TARGET - todaySent);
-  const targetReached = todaySent >= DAILY_TARGET;
-  const progressPct = Math.min(100, (todaySent / DAILY_TARGET) * 100);
+
+  const approvedToday = useMemo(() => {
+    const today = new Date();
+    const y = today.getFullYear(), m = today.getMonth(), d = today.getDate();
+    return schools.filter((s) => {
+      if (s.approval_status !== "approved" || !s.approved_at) return false;
+      const dt = new Date(s.approved_at);
+      return dt.getFullYear() === y && dt.getMonth() === m && dt.getDate() === d;
+    }).length;
+  }, [schools]);
+
+  const remaining = Math.max(0, DAILY_TARGET - approvedToday);
+  const targetReached = approvedToday >= DAILY_TARGET;
+  const progressPct = Math.min(100, (approvedToday / DAILY_TARGET) * 100);
 
   return (
     <div className="space-y-6">
@@ -355,12 +366,12 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
               ) : targetReached ? (
                 "Daily target reached. Great work."
               ) : (
-                `Send ${DAILY_TARGET} professor emails today.`
+                `Approve ${DAILY_TARGET} campuses for outreach today.`
               )}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {isMonday
-                ? "Monday is for reviewing replies, metrics, and landing pages. No sending required."
+                ? "Monday is for reviewing replies, metrics, and landing pages. No approvals required."
                 : isWeekend
                 ? "Weekends off. Outreach runs Tuesday–Friday."
                 : targetReached
@@ -369,9 +380,9 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
             </p>
           </div>
           <div className="text-right shrink-0">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Sent today</div>
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Approved today</div>
             <div className="text-3xl font-bold tabular-nums">
-              {todaySent}<span className="text-lg text-muted-foreground"> / {DAILY_TARGET}</span>
+              {approvedToday}<span className="text-lg text-muted-foreground"> / {DAILY_TARGET} Campuses</span>
             </div>
             <div className="text-xs text-muted-foreground">{remaining} remaining</div>
           </div>
