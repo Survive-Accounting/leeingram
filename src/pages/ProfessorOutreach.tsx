@@ -34,6 +34,7 @@ import MetricsPanel from "@/components/outreach/MetricsPanel";
 import OutreachActivityFeed from "@/components/outreach/OutreachActivityFeed";
 import OutreachBanner from "@/components/outreach/OutreachBanner";
 import ScheduleWeekGrid from "@/components/outreach/ScheduleWeekGrid";
+import AssignToKingModal from "@/components/outreach/AssignToKingModal";
 import StudentLeadsPanel from "@/components/outreach/StudentLeadsPanel";
 
 import { useOutreachRole } from "@/hooks/useOutreachRole";
