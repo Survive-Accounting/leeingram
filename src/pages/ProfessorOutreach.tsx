@@ -784,16 +784,21 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
   const canIncludeLanding = school?.landing_page_status === "approved";
 
   const firstName = (lead?.first_name ?? "").trim() || "there";
+  const canIncludeSurviveLink = !!(school && school.landing_page_status === "approved");
+  const surviveLinkUrl = canIncludeSurviveLink && school
+    ? `${window.location.origin}/outreach/school/${school.slug}`
+    : "https://surviveaccounting.com";
   const merged = useMemo(() => {
     if (!active) return { subject: "", body: "" };
     let body = active.body
       .replace(/\[First Name\]/g, firstName)
-      .replace(/\[Booking Link\]/g, "https://surviveaccounting.com/book");
+      .replace(/\[Booking Link\]/g, "https://surviveaccounting.com/book")
+      .replace(/\[SurviveAccounting\.com\]/g, `SurviveAccounting.com → ${surviveLinkUrl}`);
     if (includeLanding && canIncludeLanding && school) {
       body += `\n\nA quick landing page made for your students:\n${window.location.origin}/outreach/school/${school.slug}`;
     }
     return { subject: active.subject.replace(/\[First Name\]/g, firstName), body };
-  }, [active, firstName, includeLanding, canIncludeLanding, school]);
+  }, [active, firstName, includeLanding, canIncludeLanding, school, surviveLinkUrl]);
 
   const send = useMutation({
     mutationFn: async () => {
