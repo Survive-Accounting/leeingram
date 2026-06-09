@@ -1167,7 +1167,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   const isApproved = s.approval_status === "approved";
                   return (
                     <tr key={s.id} className="hover:bg-muted/30">
-                      <td className="px-3 py-2 font-medium">{s.school_name}</td>
+                      <td className="px-3 py-2 font-medium">
+                        <span className="inline-flex items-center gap-1.5">
+                          {s.school_name}
+                          {s.is_sec && (
+                            <span title="SEC Conference" className="text-base leading-none" aria-label="SEC">🏈</span>
+                          )}
+                        </span>
+                      </td>
                       <td className="px-3 py-2 text-xs">
                         <InlineCourseCodesEditor school={s} onSaved={refetch} />
                       </td>
