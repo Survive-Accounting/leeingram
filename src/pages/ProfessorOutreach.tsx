@@ -370,26 +370,46 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
       </Card>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <QuickAction
-          icon={Inbox}
-          title="Review Ready Leads"
-          subtitle={`${readyCount} ready to send`}
-          onClick={() => setTab("ready")}
-        />
-        <QuickAction
-          icon={LayoutGrid}
-          title="Review Campus Pages"
-          subtitle={`${schools.filter(s => s.landing_page_status === "needs_review").length} need review`}
-          onClick={() => setTab("campus-pages")}
-        />
-        <QuickAction
-          icon={BarChart3}
-          title="View Campaign Metrics"
-          subtitle="Opens, clicks, replies, by school"
-          onClick={() => setTab("metrics")}
-        />
-      </div>
+      <QuickActionsRow leads={leads} schools={schools} readyCount={readyCount} todaySent={todaySent} setTab={setTab} />
+    </div>
+  );
+}
+
+function QuickActionsRow({
+  leads, schools, readyCount, todaySent, setTab,
+}: {
+  leads: Lead[]; schools: School[]; readyCount: number; todaySent: number;
+  setTab: (v: string) => void;
+}) {
+  const totalEmailed = useMemo(
+    () => leads.filter((l) => !!(l as any).sent_at || l.status !== "not_sent").length,
+    [leads]
+  );
+  const approvedCount = useMemo(
+    () => schools.filter((s) => s.approval_status === "approved").length,
+    [schools]
+  );
+
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <QuickAction
+        icon={Upload}
+        title="Import Professors"
+        subtitle={`${totalEmailed} emailed`}
+        onClick={() => setTab("import")}
+      />
+      <QuickAction
+        icon={LayoutGrid}
+        title="Approve Campus Pages"
+        subtitle={`${approvedCount} approved`}
+        onClick={() => setTab("campus-pages")}
+      />
+      <QuickAction
+        icon={Send}
+        title="Send Cold Emails"
+        subtitle={`${readyCount} ready · ${todaySent} sent today`}
+        onClick={() => setTab("ready")}
+      />
     </div>
   );
 }
