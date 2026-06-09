@@ -54,6 +54,32 @@ export default function CampusLandingPage() {
     trackPageView("campus_landing", { campus_slug: campusSlug, course_slug: courseSlug });
   }, [campusSlug, courseSlug, trackPageView]);
 
+  // Capture professor referral tag from cold-email links (?ref=<lead_id>)
+  useEffect(() => {
+    const ref = searchParams.get("ref");
+    if (!ref) return;
+    try {
+      sessionStorage.setItem("outreach_ref_lead_id", ref);
+      localStorage.setItem(
+        "outreach_ref_lead_id",
+        JSON.stringify({ id: ref, ts: Date.now() })
+      );
+    } catch {}
+    // Fire-and-forget: log the visit so the dashboard activity feed shows it
+    (supabase as any)
+      .from("outreach_email_events")
+      .insert({
+        lead_id: ref,
+        event_type: "landing_visit",
+        payload: {
+          campus_slug: campusSlug,
+          course_slug: courseSlug,
+          path: window.location.pathname,
+        },
+      })
+      .then(() => {});
+  }, [searchParams, campusSlug, courseSlug]);
+
   useEffect(() => {
     const load = async () => {
       if (campusSlug !== "general") {
