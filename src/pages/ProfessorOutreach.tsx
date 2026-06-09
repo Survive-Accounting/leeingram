@@ -1485,6 +1485,20 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   const tuitionIsOfficial = s.tuition_source === "college_scorecard";
                   return (
                     <tr key={s.id} className={`hover:bg-muted/30 ${isArchived ? "opacity-50" : ""}`}>
+                      {isLee && (
+                        <td className="px-3 py-2">
+                          <Checkbox
+                            checked={selectedIds.has(s.id)}
+                            onCheckedChange={(v) => {
+                              setSelectedIds((prev) => {
+                                const next = new Set(prev);
+                                if (v) next.add(s.id); else next.delete(s.id);
+                                return next;
+                              });
+                            }}
+                          />
+                        </td>
+                      )}
                       <td className="px-3 py-2 font-medium">
                         <span className="inline-flex items-center gap-1.5">
                           {s.school_name}
