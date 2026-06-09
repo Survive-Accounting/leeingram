@@ -1362,28 +1362,30 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             </label>
           )}
           {isLee && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleBatchEstimate}
-              disabled={estimating}
-              title="AI estimate of students per year for visible campuses"
-            >
-              {estimating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
-              Estimate students
-            </Button>
-          )}
-          {isLee && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleBatchScorecardSync}
-              disabled={estimatingTuition}
-              title="Pull official enrollment + tuition from US Dept of Ed College Scorecard (IPEDS data)"
-            >
-              {estimatingTuition ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
-              Sync from Scorecard
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={estimating || estimatingTuition}
+                  title="Sync student and tuition data"
+                >
+                  {(estimating || estimatingTuition)
+                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    : <RefreshCw className="h-3.5 w-3.5" />}
+                  Sync
+                  <ChevronDown className="h-3 w-3 ml-0.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={handleBatchScorecardSync}>
+                  <DollarSign className="h-3.5 w-3.5" /> Sync enrollment from Government Data
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleBatchEstimate}>
+                  <Users className="h-3.5 w-3.5" /> Estimate students with AI
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
@@ -1393,13 +1395,25 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               <Upload className="h-3.5 w-3.5 rotate-180" /> Import
             </Button>
           )}
-
-          {canAssignCampuses && (
-            <Button size="sm" variant="outline" onClick={() => setAssignOpen(true)}>
-              Assign to VAs
-            </Button>
-          )}
         </div>
+
+        {selectedIds.size > 0 && isLee && (
+          <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-3 py-2 text-xs">
+            <span className="font-medium">{selectedIds.size} selected</span>
+            {showArchived ? (
+              <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(false)}>
+                <ArchiveRestore className="h-3.5 w-3.5" /> Unarchive
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(true)}>
+                <Archive className="h-3.5 w-3.5" /> Archive
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>Clear</Button>
+          </div>
+        )}
+
+
 
 
         {isLoading ? (
