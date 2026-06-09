@@ -73,6 +73,12 @@ function googleUrl(q: string) {
   return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
 }
 
+function openExternal(url: string) {
+  // Force a brand new top-level tab; bypass any iframe / modal embedding.
+  const win = window.open(url, "_blank", "noopener,noreferrer");
+  if (win) win.opener = null;
+}
+
 export default function ApproveCampusModal({
   school, onClose,
 }: { school: SchoolLike | null; onClose: () => void }) {
