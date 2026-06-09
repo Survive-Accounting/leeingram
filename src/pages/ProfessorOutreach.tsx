@@ -19,7 +19,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Lock, Plus, Check,
-  Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users,
+  Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown,
 } from "lucide-react";
 import { useIsLee } from "@/components/AccessRestrictedGuard";
 import { toast } from "sonner";
@@ -79,6 +79,12 @@ interface School {
   tam_intermediate1_base: number | null;
   tam_intermediate2_base: number | null;
   tam_confidence_label: string | null;
+  annual_tuition_in_state_cents: number | null;
+  annual_tuition_out_state_cents: number | null;
+  tuition_currency: string | null;
+  tuition_source_url: string | null;
+  tuition_notes: string | null;
+  tuition_estimated_at: string | null;
 }
 
 interface Lead {
@@ -193,7 +199,7 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at")
+        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at,annual_tuition_in_state_cents,annual_tuition_out_state_cents,tuition_currency,tuition_source_url,tuition_notes,tuition_estimated_at")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
@@ -249,6 +255,12 @@ function useSchools() {
           tam_intermediate1_base: tam?.tam_intermediate1_base ?? null,
           tam_intermediate2_base: tam?.tam_intermediate2_base ?? null,
           tam_confidence_label: tam?.confidence_label ?? null,
+          annual_tuition_in_state_cents: c.annual_tuition_in_state_cents ?? null,
+          annual_tuition_out_state_cents: c.annual_tuition_out_state_cents ?? null,
+          tuition_currency: c.tuition_currency ?? null,
+          tuition_source_url: c.tuition_source_url ?? null,
+          tuition_notes: c.tuition_notes ?? null,
+          tuition_estimated_at: c.tuition_estimated_at ?? null,
         };
       });
     },
@@ -1018,6 +1030,15 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [showArchived, setShowArchived] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [estimatingId, setEstimatingId] = useState<string | null>(null);
+  const [estimatingTuition, setEstimatingTuition] = useState(false);
+  const [estimatingTuitionId, setEstimatingTuitionId] = useState<string | null>(null);
+  type SortKey = "name" | "students" | "tuition";
+  const [sortKey, setSortKey] = useState<SortKey>("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const toggleSort = (k: SortKey) => {
+    if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortKey(k); setSortDir(k === "name" ? "asc" : "desc"); }
+  };
 
   const { data: assignedSchoolIds = new Set<string>() } = useQuery({
     queryKey: ["outreach-assigned-school-ids"],
@@ -1107,7 +1128,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return schools.filter((s) => {
+    const base = schools.filter((s) => {
       const isArchived = !!s.archived_at;
       if (!showArchived && isArchived) return false;
       if (showArchived && !isArchived) return false;
@@ -1121,7 +1142,22 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q))
       );
     });
-  }, [schools, search, statusFilter, assignedOnly, secOnly, showArchived, assignedSchoolIds]);
+    const dir = sortDir === "asc" ? 1 : -1;
+    const getKey = (s: School): number | string => {
+      if (sortKey === "students") return s.tam_total_base ?? -1;
+      if (sortKey === "tuition") {
+        const t = s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents;
+        return t ?? -1;
+      }
+      return s.school_name.toLowerCase();
+    };
+    return [...base].sort((a, b) => {
+      const ak = getKey(a), bk = getKey(b);
+      if (typeof ak === "number" && typeof bk === "number") return (ak - bk) * dir;
+      return String(ak).localeCompare(String(bk)) * dir;
+    });
+  }, [schools, search, statusFilter, assignedOnly, secOnly, showArchived, assignedSchoolIds, sortKey, sortDir]);
+
 
   const archivedCount = useMemo(() => schools.filter((s) => !!s.archived_at).length, [schools]);
 
@@ -1191,6 +1227,52 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     try { await handleEstimateStudents([s.id], true); } finally { setEstimatingId(null); }
   };
 
+  const handleEstimateTuition = async (ids: string[], force: boolean) => {
+    if (!ids.length) { toast.info("Nothing to estimate."); return; }
+    const toastId = toast.loading(`Researching tuition for ${ids.length} campus${ids.length === 1 ? "" : "es"}…`);
+    let done = 0, est = 0, skipped = 0, failed = 0;
+    const chunkSize = 10;
+    try {
+      for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize);
+        const { data, error } = await supabase.functions.invoke("campus-tuition-estimate", {
+          body: { campus_ids: chunk, force },
+        });
+        if (error) throw error;
+        const summary = (data as any)?.summary ?? {};
+        est += summary.estimated ?? 0;
+        skipped += summary.skipped ?? 0;
+        failed += summary.failed ?? 0;
+        done += chunk.length;
+        toast.loading(`Researching tuition… ${done}/${ids.length} (✓ ${est}, skip ${skipped}, fail ${failed})`, { id: toastId });
+      }
+      toast.success(`Done. Estimated ${est}, skipped ${skipped}, failed ${failed}.`, { id: toastId, duration: 8000 });
+      await refetch();
+    } catch (e: any) {
+      toast.error(`Failed: ${e?.message ?? "unknown"}`, { id: toastId });
+    }
+  };
+
+  const handleBatchEstimateTuition = async () => {
+    const ids = filtered.filter((s) => !s.archived_at && s.annual_tuition_in_state_cents == null).map((s) => s.id);
+    if (!ids.length) {
+      if (!confirm(`All ${filtered.length} visible campuses already have tuition. Re-research them all (force)?`)) return;
+      const allIds = filtered.filter((s) => !s.archived_at).map((s) => s.id);
+      setEstimatingTuition(true);
+      try { await handleEstimateTuition(allIds, true); } finally { setEstimatingTuition(false); }
+      return;
+    }
+    if (!confirm(`Research annual tuition for ${ids.length} campuses without tuition? This calls AI in the background.`)) return;
+    setEstimatingTuition(true);
+    try { await handleEstimateTuition(ids, false); } finally { setEstimatingTuition(false); }
+  };
+
+  const handleRowReestimateTuition = async (s: School) => {
+    setEstimatingTuitionId(s.id);
+    try { await handleEstimateTuition([s.id], true); } finally { setEstimatingTuitionId(null); }
+  };
+
+
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
   return (
@@ -1252,6 +1334,18 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               Estimate students
             </Button>
           )}
+          {isLee && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleBatchEstimateTuition}
+              disabled={estimatingTuition}
+              title="AI research of annual tuition for visible campuses"
+            >
+              {estimatingTuition ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
+              Estimate tuition
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
@@ -1280,9 +1374,22 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                 <tr className="text-left">
-                  <th className="px-3 py-2">Campus</th>
+                  <th className="px-3 py-2">
+                    <button type="button" onClick={() => toggleSort("name")} className="inline-flex items-center gap-1 hover:text-foreground">
+                      Campus {sortKey === "name" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+                    </button>
+                  </th>
                   <th className="px-3 py-2">Course Codes</th>
-                  <th className="px-3 py-2 text-right">Students / yr</th>
+                  <th className="px-3 py-2 text-right">
+                    <button type="button" onClick={() => toggleSort("students")} className="inline-flex items-center gap-1 hover:text-foreground">
+                      Students / yr {sortKey === "students" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+                    </button>
+                  </th>
+                  <th className="px-3 py-2 text-right">
+                    <button type="button" onClick={() => toggleSort("tuition")} className="inline-flex items-center gap-1 hover:text-foreground">
+                      Tuition / yr {sortKey === "tuition" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+                    </button>
+                  </th>
                   <th className="px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
@@ -1294,6 +1401,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   const tamTitle = tam != null
                     ? `Intro 1: ${s.tam_intro1_base ?? 0} · Intro 2: ${s.tam_intro2_base ?? 0} · Int I: ${s.tam_intermediate1_base ?? 0} · Int II: ${s.tam_intermediate2_base ?? 0} · confidence: ${s.tam_confidence_label ?? "?"}`
                     : "Not estimated yet";
+                  const inState = s.annual_tuition_in_state_cents != null ? s.annual_tuition_in_state_cents / 100 : null;
+                  const outState = s.annual_tuition_out_state_cents != null ? s.annual_tuition_out_state_cents / 100 : null;
+                  const tuitionDisplay = outState ?? inState;
+                  const tuitionParts: string[] = [];
+                  if (inState != null) tuitionParts.push(`In-state: $${Math.round(inState).toLocaleString()}`);
+                  if (outState != null && outState !== inState) tuitionParts.push(`Out-of-state: $${Math.round(outState).toLocaleString()}`);
+                  if (s.tuition_notes) tuitionParts.push(s.tuition_notes);
+                  const tuitionTitle = tuitionDisplay != null ? tuitionParts.join(" · ") : "Not researched yet";
                   return (
                     <tr key={s.id} className={`hover:bg-muted/30 ${isArchived ? "opacity-50" : ""}`}>
                       <td className="px-3 py-2 font-medium">
@@ -1322,6 +1437,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
+                      <td className="px-3 py-2 text-right text-xs tabular-nums" title={tuitionTitle}>
+                        {tuitionDisplay != null && tuitionDisplay > 0 ? (
+                          <span>${Math.round(tuitionDisplay).toLocaleString()}</span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2">
                         <div className="flex justify-end items-center gap-1.5">
                           {isLee && (
@@ -1333,6 +1455,17 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                               disabled={estimatingId === s.id}
                             >
                               {estimatingId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
+                            </Button>
+                          )}
+                          {isLee && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="Re-research tuition (AI)"
+                              onClick={() => handleRowReestimateTuition(s)}
+                              disabled={estimatingTuitionId === s.id}
+                            >
+                              {estimatingTuitionId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
                             </Button>
                           )}
                           {isApproved ? (
