@@ -1205,6 +1205,44 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   );
 }
 
+function InlineCourseCodesEditor({ school, onSaved }: { school: School; onSaved: () => void }) {
+  const initial = (school.course_codes ?? []).join(", ");
+  const [value, setValue] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setValue((school.course_codes ?? []).join(", ")); }, [school.id, school.course_codes]);
+
+  const save = async () => {
+    const codes = value.split(",").map((s) => s.trim()).filter(Boolean);
+    const original = (school.course_codes ?? []).join(", ").trim();
+    if (codes.join(", ") === original) return;
+    setSaving(true);
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ course_codes_json: codes, course_codes_reviewed: true })
+      .eq("id", school.id);
+    setSaving(false);
+    if (error) {
+      toast.error(`Save failed: ${error.message}`);
+      return;
+    }
+    toast.success("Course codes saved");
+    onSaved();
+  };
+
+  return (
+    <input
+      type="text"
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+      placeholder="e.g. ACCT 201, ACCT 202"
+      disabled={saving}
+      className="w-full bg-transparent border border-transparent hover:border-border focus:border-primary focus:bg-background rounded px-2 py-1 text-xs outline-none transition-colors"
+    />
+  );
+}
+
 function exportSchoolsCsv(schools: School[]) {
   const headers = ["school_name","slug","course_codes","approval_status","textbook_status","mascot","color_primary","color_secondary","color_tertiary"];
   const escape = (v: any) => {
