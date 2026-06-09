@@ -281,10 +281,11 @@ export default function ProfessorOutreachPage() {
         </header>
 
         <Tabs value={tab} onValueChange={setTab} className="space-y-8">
-          <TabsList className={`grid w-full ${isLee ? "grid-cols-4" : "grid-cols-3"} h-12 gap-2 bg-muted/40 p-1.5`}>
+          <TabsList className={`grid w-full ${isLee ? "grid-cols-5" : "grid-cols-4"} h-12 gap-2 bg-muted/40 p-1.5`}>
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
             <TabsTrigger value="schools" className="text-sm font-medium">Campuses</TabsTrigger>
-            <TabsTrigger value="follow-ups" className="text-sm font-medium">Leads</TabsTrigger>
+            <TabsTrigger value="follow-ups" className="text-sm font-medium">Follow-ups</TabsTrigger>
+            <TabsTrigger value="templates" className="text-sm font-medium">Templates</TabsTrigger>
             {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Schedule</TabsTrigger>}
           </TabsList>
 
@@ -299,6 +300,9 @@ export default function ProfessorOutreachPage() {
           </TabsContent>
           <TabsContent value="follow-ups" className="mt-8 space-y-8">
             <LeadsTabContent />
+          </TabsContent>
+          <TabsContent value="templates" className="mt-8 space-y-8">
+            <TemplatesPanel />
           </TabsContent>
           {isLee && (
             <TabsContent value="schedule" className="mt-8 space-y-8">
