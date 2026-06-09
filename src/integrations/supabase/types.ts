@@ -6221,6 +6221,7 @@ export type Database = {
           follow_up_2_sent_at: string | null
           follow_up_3_sent_at: string | null
           id: string
+          is_phd: boolean
           last_message_id: string | null
           last_name: string | null
           notes: string | null
@@ -6253,6 +6254,7 @@ export type Database = {
           follow_up_2_sent_at?: string | null
           follow_up_3_sent_at?: string | null
           id?: string
+          is_phd?: boolean
           last_message_id?: string | null
           last_name?: string | null
           notes?: string | null
@@ -6285,6 +6287,7 @@ export type Database = {
           follow_up_2_sent_at?: string | null
           follow_up_3_sent_at?: string | null
           id?: string
+          is_phd?: boolean
           last_message_id?: string | null
           last_name?: string | null
           notes?: string | null

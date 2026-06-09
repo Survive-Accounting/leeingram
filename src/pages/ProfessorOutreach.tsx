@@ -1040,6 +1040,11 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<School | null>(null);
+  const [lastFocusedCampusId, setLastFocusedCampusId] = useState<string | null>(null);
+  const focusCampusForReview = (s: School) => {
+    setLastFocusedCampusId(s.id);
+    setReviewing(s);
+  };
   const [editing, setEditing] = useState<School | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
@@ -1358,6 +1363,16 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               <SelectItem value="needs_fix">Needs Fix</SelectItem>
             </SelectContent>
           </Select>
+          {canImportLeads && (
+            <Button
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              className="bg-[#CE1126] hover:bg-[#CE1126]/90 text-white"
+              title="Import professor leads"
+            >
+              <Upload className="h-3.5 w-3.5 rotate-180" /> Import Leads
+            </Button>
+          )}
           {canAssignCampuses && (
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
               <Checkbox
@@ -1574,7 +1589,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                             <>
                               <Button
                                 size="sm"
-                                onClick={() => setReviewing(s)}
+                                onClick={() => focusCampusForReview(s)}
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white"
                               >
                                 <Check className="h-3.5 w-3.5" /> Approved
@@ -1586,7 +1601,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                               </a>
                             </>
                           ) : (
-                            <Button size="sm" onClick={() => setReviewing(s)}>
+                            <Button size="sm" onClick={() => focusCampusForReview(s)}>
                               <Check className="h-3.5 w-3.5" /> Review
                             </Button>
                           )}
@@ -1607,7 +1622,11 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         <VaCampusAssignmentsDialog open={assignOpen} onClose={() => setAssignOpen(false)} schools={schools} />
       )}
       {canImportLeads && (
-        <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} />
+        <ImportLeadsDialog
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          defaultCampusId={lastFocusedCampusId}
+        />
       )}
     </>
   );
@@ -1674,7 +1693,7 @@ function exportSchoolsCsv(schools: School[]) {
 
 type LeadType = "professors" | "bap_advisors" | "accounting_depts" | "cpa_alumni";
 
-function ImportLeadsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function ImportLeadsDialog({ open, onClose, defaultCampusId }: { open: boolean; onClose: () => void; defaultCampusId?: string | null }) {
   const [leadType, setLeadType] = useState<LeadType>("professors");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -1699,7 +1718,7 @@ function ImportLeadsDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </Select>
           </div>
           {leadType === "professors" ? (
-            <ImportPanel />
+            <ImportPanel defaultCampusId={defaultCampusId ?? null} />
           ) : (
             <div className="rounded border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
               This lead type isn't available yet. We're focusing on Professors first.
@@ -1855,63 +1874,53 @@ function slugify(s: string) {
 // ============================================================
 type ImportRow = {
   email: string; first_name: string; last_name: string; school_name: string;
+  is_phd: boolean;
   campus_id: string | null;
 };
 
-function downloadImportTemplate(assignedSchools: string[] = []) {
-  // Lazy load to avoid pulling xlsx into the main bundle on first paint
-  import("xlsx").then((XLSX) => {
-    const header = ["email", "first_name", "last_name", "school_name"];
-    const example = ["jdoe@example.edu", "Jane", "Doe", assignedSchools[0] ?? "University of Mississippi"];
-    const extraRows = assignedSchools.slice(1).map((name) => ["", "", "", name]);
-    const ws = XLSX.utils.aoa_to_sheet([header, example, ...extraRows]);
-    ws["!cols"] = [{ wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 32 }];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Leads");
-    XLSX.writeFile(wb, "outreach-leads-template.xlsx");
-  });
+const IMPORT_TEMPLATE_SHEET_URL =
+  "https://docs.google.com/spreadsheets/d/1qKxojll0uBmAum9ePnColg3OlZNCJJEbJkunIR51VEg/edit?usp=sharing";
+
+function parsePhdValue(v: any): boolean {
+  const s = String(v ?? "").trim().toLowerCase();
+  return s === "yes" || s === "y" || s === "true" || s === "1" || s === "phd" || s === "dr";
 }
 
 function useAssignedCampuses() {
-  const { isLee } = useOutreachRole();
-  const { vaAccount } = useVaAccount();
   return useQuery({
-    queryKey: ["assigned-campuses", isLee ? "all" : vaAccount?.id ?? "none"],
+    queryKey: ["approved-campuses-for-import"],
     queryFn: async (): Promise<{ id: string; name: string }[]> => {
-      if (isLee) {
-        const { data, error } = await (supabase as any)
-          .from("campuses").select("id,name").order("name");
-        if (error) throw error;
-        return data ?? [];
-      }
-      if (!vaAccount?.id) return [];
-      // VAs only see TODAY's campuses (America/Chicago).
-      const todayChicago = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Chicago",
-        year: "numeric", month: "2-digit", day: "2-digit",
-      }).format(new Date()); // yyyy-mm-dd
       const { data, error } = await (supabase as any)
-        .from("outreach_va_campus_assignments")
-        .select("campus_id, assigned_for_date, campuses(id,name)")
-        .eq("va_account_id", vaAccount.id)
-        .eq("assigned_for_date", todayChicago);
+        .from("campuses")
+        .select("id,name,approval_status,archived_at")
+        .eq("approval_status", "approved")
+        .is("archived_at", null)
+        .order("name");
       if (error) throw error;
-      return (data ?? [])
-        .map((r: any) => r.campuses)
-        .filter(Boolean)
-        .sort((a: any, b: any) => a.name.localeCompare(b.name));
+      return (data ?? []).map((r: any) => ({ id: r.id, name: r.name }));
     },
   });
 }
 
 
-function ImportPanel() {
+function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
   const qc = useQueryClient();
   const { isLee } = useOutreachRole();
   const { data: assignedCampuses = [], isLoading: loadingAssigned } = useAssignedCampuses();
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [summary, setSummary] = useState<{ imported: number; duplicates: number; schoolsCreated: number } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [selectedCampusId, setSelectedCampusId] = useState<string>("");
+
+  // Initialize/refresh selected campus when the default or list arrives.
+  useEffect(() => {
+    if (selectedCampusId) return;
+    if (defaultCampusId && assignedCampuses.some((c) => c.id === defaultCampusId)) {
+      setSelectedCampusId(defaultCampusId);
+    } else if (assignedCampuses.length === 1) {
+      setSelectedCampusId(assignedCampuses[0].id);
+    }
+  }, [defaultCampusId, assignedCampuses, selectedCampusId]);
 
   const campusByName = useMemo(() => {
     const m = new Map<string, string>();
@@ -1926,8 +1935,16 @@ function ImportPanel() {
         const first_name = String(r.first_name ?? r.firstname ?? "").trim();
         const last_name = String(r.last_name ?? r.lastname ?? "").trim();
         const school_name = String(r.school_name ?? r.school ?? r.university ?? "").trim();
+        const is_phd = parsePhdValue(r.phd_or_no ?? r.phd ?? r.is_phd ?? r.doctor ?? r.prefix);
         const auto = school_name ? campusByName.get(school_name.toLowerCase()) ?? null : null;
-        return { email, first_name, last_name, school_name, campus_id: auto };
+        return {
+          email,
+          first_name,
+          last_name,
+          school_name,
+          is_phd,
+          campus_id: auto ?? selectedCampusId ?? null,
+        };
       })
       .filter((r) => r.email);
     setRows(cleaned);
@@ -2019,6 +2036,7 @@ function ImportPanel() {
           email: r.email,
           first_name: r.first_name || null,
           last_name: r.last_name || null,
+          is_phd: r.is_phd,
           school_id: schoolId,
           campus_id: r.campus_id,
         });
@@ -2042,7 +2060,12 @@ function ImportPanel() {
   };
 
   const unassignedCount = rows.filter((r) => !r.campus_id).length;
-  const noAssignments = !isLee && !loadingAssigned && assignedCampuses.length === 0;
+  const noCampuses = !loadingAssigned && assignedCampuses.length === 0;
+
+  const applySelectedCampusToAll = () => {
+    if (!selectedCampusId) return;
+    setRows((prev) => prev.map((r) => ({ ...r, campus_id: r.campus_id ?? selectedCampusId })));
+  };
 
   return (
     <Card className="p-6">
@@ -2050,29 +2073,52 @@ function ImportPanel() {
         <div>
           <h2 className="text-sm font-semibold">Import leads</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Required column: <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>school_name</code>.
+            Required: <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>school_name</code>, <code>phd_or_no</code> (yes/no).
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Button size="sm" variant="outline" onClick={() => downloadImportTemplate(assignedCampuses.map((c) => c.name))}>
-            <Upload className="h-3.5 w-3.5 rotate-180" /> Download Excel Template
-          </Button>
-          <p className="text-xs italic text-muted-foreground">(Includes assigned campuses)</p>
+          <a href={IMPORT_TEMPLATE_SHEET_URL} target="_blank" rel="noreferrer">
+            <Button size="sm" variant="outline" type="button">
+              <ExternalLink className="h-3.5 w-3.5" /> Open Google Sheet Template
+            </Button>
+          </a>
+          <p className="text-xs italic text-muted-foreground">In Sheets: File → Download → .csv, then upload below.</p>
         </div>
       </div>
 
-      {noAssignments && (
+      {noCampuses && (
         <div className="mt-4 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700">
-          You don't have any campuses assigned yet. Ask Lee to assign campuses to you from the Campuses tab.
+          No approved campuses yet. Approve a campus from the Campuses tab first.
         </div>
       )}
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-[260px_1fr] sm:items-end">
+        <div className="grid gap-1.5">
+          <Label className="text-xs">Campus (applied to new rows)</Label>
+          <Select value={selectedCampusId} onValueChange={setSelectedCampusId}>
+            <SelectTrigger className="h-9">
+              <SelectValue placeholder="Select approved campus…" />
+            </SelectTrigger>
+            <SelectContent>
+              {assignedCampuses.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {rows.length > 0 && unassignedCount > 0 && selectedCampusId && (
+          <Button size="sm" variant="outline" type="button" onClick={applySelectedCampusToAll} className="justify-self-start">
+            Apply to {unassignedCount} unassigned row{unassignedCount === 1 ? "" : "s"}
+          </Button>
+        )}
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input
           type="file"
           accept=".csv,.xlsx,.xls,text/csv"
           onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
-          disabled={noAssignments}
+          disabled={noCampuses}
         />
         <Button
           onClick={runImport}
@@ -2098,6 +2144,7 @@ function ImportPanel() {
               <tr>
                 <th className="px-2 py-2 text-left">Email</th>
                 <th className="px-2 py-2 text-left">Name</th>
+                <th className="px-2 py-2 text-left">PhD</th>
                 <th className="px-2 py-2 text-left">Campus (from file)</th>
                 <th className="px-2 py-2 text-left w-[260px]">Campus *</th>
               </tr>
@@ -2107,6 +2154,11 @@ function ImportPanel() {
                 <tr key={i} className={!r.campus_id ? "bg-amber-500/5" : ""}>
                   <td className="px-2 py-1.5 font-mono">{r.email}</td>
                   <td className="px-2 py-1.5">{[r.first_name, r.last_name].filter(Boolean).join(" ") || <span className="text-muted-foreground">—</span>}</td>
+                  <td className="px-2 py-1.5">
+                    {r.is_phd
+                      ? <Badge variant="outline" className="border-emerald-500/40 text-emerald-700">Dr.</Badge>
+                      : <span className="text-muted-foreground">—</span>}
+                  </td>
                   <td className="px-2 py-1.5 text-muted-foreground">{r.school_name || <span className="italic">none</span>}</td>
                   <td className="px-2 py-1.5">
                     <Select value={r.campus_id ?? ""} onValueChange={(v) => updateCampus(i, v)}>
