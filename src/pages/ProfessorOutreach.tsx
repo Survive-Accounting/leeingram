@@ -2390,3 +2390,32 @@ function TemplateFormDialog({ open, kind, template, onClose }: { open: boolean; 
   );
 }
 
+
+// ============================================================
+// ADMIN SETTINGS PANEL
+// ============================================================
+function AdminSettingsPanel() {
+  const [assignOpen, setAssignOpen] = useState(false);
+  const { data: schools = [] } = useSchools();
+  return (
+    <div className="space-y-8">
+      <Card className="p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold">VA Campus Assignments</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Assign campuses to VAs so they only see their own list when sending outreach.
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setAssignOpen(true)}>
+            Assign to VAs
+          </Button>
+        </div>
+      </Card>
+
+      <ScheduleWeekGrid />
+
+      <VaCampusAssignmentsDialog open={assignOpen} onClose={() => setAssignOpen(false)} schools={schools} />
+    </div>
+  );
+}
