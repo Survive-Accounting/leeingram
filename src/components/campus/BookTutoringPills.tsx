@@ -20,6 +20,7 @@ interface Props {
   courseCodes: string[];
   onNotSeeingCourse: () => void;
   schoolName?: string | null;
+  useFamilyLabels?: boolean;
 }
 
 export default function BookTutoringPills({
@@ -27,15 +28,20 @@ export default function BookTutoringPills({
   courseCodes,
   onNotSeeingCourse,
   schoolName,
+  useFamilyLabels = false,
 }: Props) {
   const innerRef = useRef<HTMLDivElement>(null);
   const [maxHeight, setMaxHeight] = useState(0);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
   // Always show 4 pills. Fill from campus codes; fall back to defaults.
-  const displayCodes: string[] = Array.from({ length: 4 }, (_, i) =>
-    courseCodes[i] && courseCodes[i].trim().length > 0 ? courseCodes[i] : DEFAULT_CODES[i]
-  );
+  // When useFamilyLabels is true (template/no campus codes), show full family names instead.
+  const displayCodes: string[] = useFamilyLabels
+    ? FAMILY_LABELS.slice(0, 4)
+    : Array.from({ length: 4 }, (_, i) =>
+        courseCodes[i] && courseCodes[i].trim().length > 0 ? courseCodes[i] : DEFAULT_CODES[i]
+      );
+
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
