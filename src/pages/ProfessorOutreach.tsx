@@ -19,8 +19,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Lock, Plus, Check,
-  Inbox, LayoutGrid, BarChart3, Coffee, Sparkles,
+  Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users,
 } from "lucide-react";
+import { useIsLee } from "@/components/AccessRestrictedGuard";
 import { toast } from "sonner";
 import Papa from "papaparse";
 import { AccessRestrictedGuard } from "@/components/AccessRestrictedGuard";
@@ -71,6 +72,13 @@ interface School {
   review_notes: string | null;
   ready_for_outreach: boolean;
   is_sec: boolean;
+  archived_at: string | null;
+  tam_total_base: number | null;
+  tam_intro1_base: number | null;
+  tam_intro2_base: number | null;
+  tam_intermediate1_base: number | null;
+  tam_intermediate2_base: number | null;
+  tam_confidence_label: string | null;
 }
 
 interface Lead {
@@ -185,16 +193,28 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec")
+        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
       const allowedApproval: ApprovalStatus[] = ["not_reviewed","needs_review","approved","needs_fix"];
       const allowedTextbook: TextbookStatus[] = ["same_textbook_confirmed","different_textbook","textbook_not_viewable","not_checked"];
+
+      const ids = (data ?? []).map((c: any) => c.id);
+      const tamById = new Map<string, any>();
+      if (ids.length) {
+        const { data: tams } = await (supabase as any)
+          .from("campus_tam_estimates")
+          .select("campus_id,tam_total_base,tam_intro1_base,tam_intro2_base,tam_intermediate1_base,tam_intermediate2_base,confidence_label")
+          .in("campus_id", ids);
+        (tams ?? []).forEach((t: any) => tamById.set(t.campus_id, t));
+      }
+
       return (data ?? []).map((c: any): School => {
         const codes = extractCourseCodes(c.course_codes_json);
         const colors = [c.color_primary, c.color_secondary, c.color_tertiary].filter(Boolean) as string[];
         const status = allowed.includes(c.landing_page_status) ? (c.landing_page_status as SchoolStatus) : "needs_review";
+        const tam = tamById.get(c.id);
         return {
           id: c.id,
           school_name: c.name ?? "",
@@ -222,6 +242,13 @@ function useSchools() {
           review_notes: c.review_notes ?? null,
           ready_for_outreach: !!c.ready_for_outreach,
           is_sec: !!c.is_sec,
+          archived_at: c.archived_at ?? null,
+          tam_total_base: tam?.tam_total_base ?? null,
+          tam_intro1_base: tam?.tam_intro1_base ?? null,
+          tam_intro2_base: tam?.tam_intro2_base ?? null,
+          tam_intermediate1_base: tam?.tam_intermediate1_base ?? null,
+          tam_intermediate2_base: tam?.tam_intermediate2_base ?? null,
+          tam_confidence_label: tam?.confidence_label ?? null,
         };
       });
     },
@@ -976,6 +1003,7 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 
 function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenImport?: boolean; onAutoOpenImportConsumed?: () => void } = {}) {
   const { canAssignCampuses, canImportLeads } = useOutreachRole();
+  const isLee = useIsLee();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<School | null>(null);
@@ -987,6 +1015,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [importOpen, setImportOpen] = useState(false);
   const [assignedOnly, setAssignedOnly] = useState(false);
   const [secOnly, setSecOnly] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [estimating, setEstimating] = useState(false);
+  const [estimatingId, setEstimatingId] = useState<string | null>(null);
 
   const { data: assignedSchoolIds = new Set<string>() } = useQuery({
     queryKey: ["outreach-assigned-school-ids"],
@@ -1077,6 +1108,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return schools.filter((s) => {
+      const isArchived = !!s.archived_at;
+      if (!showArchived && isArchived) return false;
+      if (showArchived && !isArchived) return false;
       if (statusFilter !== "all" && s.approval_status !== statusFilter) return false;
       if (assignedOnly && !assignedSchoolIds.has(s.id)) return false;
       if (secOnly && !s.is_sec) return false;
@@ -1087,7 +1121,75 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q))
       );
     });
-  }, [schools, search, statusFilter, assignedOnly, secOnly, assignedSchoolIds]);
+  }, [schools, search, statusFilter, assignedOnly, secOnly, showArchived, assignedSchoolIds]);
+
+  const archivedCount = useMemo(() => schools.filter((s) => !!s.archived_at).length, [schools]);
+
+  const handleArchive = async (s: School) => {
+    if (!confirm(`Archive ${s.school_name}? It will be hidden from the outreach list.`)) return;
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ archived_at: new Date().toISOString() })
+      .eq("id", s.id);
+    if (error) { toast.error(`Archive failed: ${error.message}`); return; }
+    toast.success(`Archived ${s.school_name}`);
+    refetch();
+  };
+
+  const handleUnarchive = async (s: School) => {
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ archived_at: null })
+      .eq("id", s.id);
+    if (error) { toast.error(`Unarchive failed: ${error.message}`); return; }
+    toast.success(`Restored ${s.school_name}`);
+    refetch();
+  };
+
+  const handleEstimateStudents = async (ids: string[], force: boolean) => {
+    if (!ids.length) { toast.info("Nothing to estimate."); return; }
+    const toastId = toast.loading(`Estimating students for ${ids.length} campus${ids.length === 1 ? "" : "es"}…`);
+    let done = 0, est = 0, skipped = 0, failed = 0;
+    const chunkSize = 10;
+    try {
+      for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize);
+        const { data, error } = await supabase.functions.invoke("campus-tam-estimate", {
+          body: { campus_ids: chunk, force },
+        });
+        if (error) throw error;
+        const summary = (data as any)?.summary ?? {};
+        est += summary.estimated ?? 0;
+        skipped += summary.skipped ?? 0;
+        failed += summary.failed ?? 0;
+        done += chunk.length;
+        toast.loading(`Estimating students… ${done}/${ids.length} (✓ ${est}, skip ${skipped}, fail ${failed})`, { id: toastId });
+      }
+      toast.success(`Done. Estimated ${est}, skipped ${skipped}, failed ${failed}.`, { id: toastId, duration: 8000 });
+      await refetch();
+    } catch (e: any) {
+      toast.error(`Failed: ${e?.message ?? "unknown"}`, { id: toastId });
+    }
+  };
+
+  const handleBatchEstimate = async () => {
+    const ids = filtered.filter((s) => !s.archived_at && s.tam_total_base == null).map((s) => s.id);
+    if (!ids.length) {
+      if (!confirm(`All ${filtered.length} visible campuses already have estimates. Re-estimate them all (force)?`)) return;
+      const allIds = filtered.filter((s) => !s.archived_at).map((s) => s.id);
+      setEstimating(true);
+      try { await handleEstimateStudents(allIds, true); } finally { setEstimating(false); }
+      return;
+    }
+    if (!confirm(`Estimate students for ${ids.length} campuses without estimates? This calls AI in the background.`)) return;
+    setEstimating(true);
+    try { await handleEstimateStudents(ids, false); } finally { setEstimating(false); }
+  };
+
+  const handleRowReestimate = async (s: School) => {
+    setEstimatingId(s.id);
+    try { await handleEstimateStudents([s.id], true); } finally { setEstimatingId(null); }
+  };
 
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
@@ -1129,6 +1231,27 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             />
             🏈 SEC only
           </label>
+          {isLee && (
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none" title={`${archivedCount} archived`}>
+              <Checkbox
+                checked={showArchived}
+                onCheckedChange={(v) => setShowArchived(!!v)}
+              />
+              <Archive className="h-3 w-3" /> Archived ({archivedCount})
+            </label>
+          )}
+          {isLee && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleBatchEstimate}
+              disabled={estimating}
+              title="AI estimate of students per year for visible campuses"
+            >
+              {estimating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
+              Estimate students
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
@@ -1159,27 +1282,59 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                 <tr className="text-left">
                   <th className="px-3 py-2">Campus</th>
                   <th className="px-3 py-2">Course Codes</th>
+                  <th className="px-3 py-2 text-right">Students / yr</th>
                   <th className="px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((s) => {
                   const isApproved = s.approval_status === "approved";
+                  const isArchived = !!s.archived_at;
+                  const tam = s.tam_total_base;
+                  const tamTitle = tam != null
+                    ? `Intro 1: ${s.tam_intro1_base ?? 0} · Intro 2: ${s.tam_intro2_base ?? 0} · Int I: ${s.tam_intermediate1_base ?? 0} · Int II: ${s.tam_intermediate2_base ?? 0} · confidence: ${s.tam_confidence_label ?? "?"}`
+                    : "Not estimated yet";
                   return (
-                    <tr key={s.id} className="hover:bg-muted/30">
+                    <tr key={s.id} className={`hover:bg-muted/30 ${isArchived ? "opacity-50" : ""}`}>
                       <td className="px-3 py-2 font-medium">
                         <span className="inline-flex items-center gap-1.5">
                           {s.school_name}
                           {s.is_sec && (
                             <span title="SEC Conference" className="text-base leading-none" aria-label="SEC">🏈</span>
                           )}
+                          {isArchived && (
+                            <Badge variant="outline" className="text-[10px] h-4 px-1">archived</Badge>
+                          )}
                         </span>
                       </td>
                       <td className="px-3 py-2 text-xs">
                         <InlineCourseCodesEditor school={s} onSaved={refetch} />
                       </td>
+                      <td className="px-3 py-2 text-right text-xs tabular-nums" title={tamTitle}>
+                        {tam != null && tam > 0 ? (
+                          <span>
+                            {tam.toLocaleString()}
+                            {s.tam_confidence_label && (
+                              <span className="ml-1 text-[10px] text-muted-foreground">({s.tam_confidence_label})</span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2">
                         <div className="flex justify-end items-center gap-1.5">
+                          {isLee && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="Re-estimate students (AI)"
+                              onClick={() => handleRowReestimate(s)}
+                              disabled={estimatingId === s.id}
+                            >
+                              {estimatingId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
+                            </Button>
+                          )}
                           {isApproved ? (
                             <>
                               <Button
@@ -1199,6 +1354,17 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                             <Button size="sm" onClick={() => setReviewing(s)}>
                               <Check className="h-3.5 w-3.5" /> Review
                             </Button>
+                          )}
+                          {isLee && (
+                            isArchived ? (
+                              <Button size="sm" variant="ghost" title="Unarchive" onClick={() => handleUnarchive(s)}>
+                                <ArchiveRestore className="h-3.5 w-3.5" />
+                              </Button>
+                            ) : (
+                              <Button size="sm" variant="ghost" title="Archive (remove from outreach)" onClick={() => handleArchive(s)}>
+                                <Archive className="h-3.5 w-3.5" />
+                              </Button>
+                            )
                           )}
                         </div>
                       </td>

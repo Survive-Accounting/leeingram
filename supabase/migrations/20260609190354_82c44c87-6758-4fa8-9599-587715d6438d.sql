@@ -1,0 +1,2 @@
+ALTER TABLE public.campuses ADD COLUMN IF NOT EXISTS archived_at timestamptz, ADD COLUMN IF NOT EXISTS archived_by text;
+CREATE INDEX IF NOT EXISTS idx_campuses_archived_at ON public.campuses(archived_at) WHERE archived_at IS NOT NULL;
