@@ -1538,7 +1538,30 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                         </span>
                       </td>
                       <td className="px-3 py-3.5 text-xs align-top">
-                        <InlineCourseCodesEditor school={s} onSaved={refetch} />
+                        <div className="flex flex-col gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const url = `${window.location.origin}/outreach/school/${s.slug}`;
+                              navigator.clipboard.writeText(url).then(() => toast.success("Landing page URL copied"));
+                            }}
+                            className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground w-fit"
+                            title="Copy landing page URL"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                            <span className="text-[11px]">Copy link</span>
+                          </button>
+                          <div className="inline-flex items-center gap-3 text-muted-foreground">
+                            <span className="inline-flex items-center gap-1" title="Visitors (coming soon)">
+                              <Eye className="h-3.5 w-3.5" />
+                              <span className="tabular-nums text-[11px]">0</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1" title="Clicks (coming soon)">
+                              <MousePointerClick className="h-3.5 w-3.5" />
+                              <span className="tabular-nums text-[11px]">0</span>
+                            </span>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-3 py-3.5 text-right text-xs tabular-nums align-top" title={tamTitle}>
                         {tam != null && tam > 0 ? (
