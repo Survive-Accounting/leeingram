@@ -1,51 +1,50 @@
-# Capture student leads + add Leads tab with lead-type dropdown
+## SEC Conference Tagging for Outreach Campuses
 
-## 1. New table: `outreach_student_leads`
-A dedicated table keeps student leads cleanly separated from the professor outreach pipeline (which has its own status/sequence columns).
+### Audit: SEC schools (16 members)
 
-**Migration creates `public.outreach_student_leads`:**
-- `id uuid pk`
-- `email text not null` (lowercased)
-- `campus_id uuid` references `campuses(id)` (nullable — template/no-campus case)
-- `campus_slug text` (denormalized for fast display when campus is null)
-- `school_name text` (denormalized)
-- `course_code text` (the pill they picked, e.g. `ACCY 201`)
-- `source text default 'campus_landing_pill'`
-- `user_agent text`, `referrer text` (light diagnostic)
-- `created_at`, `updated_at`
-- Unique index on `(email, campus_slug, course_code)` so a refresh doesn't dupe
+Currently in DB (6):
+- University of Alabama
+- University of Florida
+- University of Georgia
+- Louisiana State University (LSU)
+- University of Mississippi (Ole Miss)
+- Texas A&M University
 
-**Grants + RLS:**
-- `GRANT SELECT, INSERT ON ... TO anon` (insert is public; landing page is unauthenticated)
-- `GRANT SELECT, INSERT, UPDATE, DELETE ON ... TO authenticated`
-- `GRANT ALL TO service_role`
-- RLS: anon can INSERT only; authenticated can SELECT (Lee/VAs already gated by `AccessRestrictedGuard` at the page level — no additional role check needed in policy for v1).
+Missing — will be inserted (10):
+- University of Arkansas (AR)
+- Auburn University (AL)
+- University of Kentucky (KY)
+- Mississippi State University (MS)
+- University of Missouri (MO)
+- University of Oklahoma (OK) — joined 2024
+- University of South Carolina (SC) — main Columbia campus
+- University of Tennessee, Knoxville (TN)
+- University of Texas at Austin (TX) — joined 2024
+- Vanderbilt University (TN)
 
-## 2. Write student lead on email submit
-**`src/components/campus/BookTutoringPills.tsx`** — in the existing `handleSubmit`, after email validation and before `window.location.href = url`:
-- Fire-and-forget `supabase.from('outreach_student_leads').insert({...})` with email, campus_slug, school_name, course_code, user_agent, referrer.
-- Use `.then()` without awaiting so the redirect isn't blocked. Swallow errors silently (no UX impact).
-- Pass `campusSlug` as a new prop from `CampusTemplatePage.tsx` (`page.slug`). `campus_id` lookup is skipped client-side — the slug is sufficient; we can join later if needed.
+### Schema change
 
-## 3. Rename "Follow-ups" → "Leads" with category dropdown
-**`src/pages/ProfessorOutreach.tsx`:**
-- Rename the `follow-ups` tab trigger to **"Leads"** (keep the internal value `follow-ups` to avoid breaking deep links, or switch to `leads` — choose `leads`).
-- Inside `TabsContent value="leads"`, add a `<Select>` above the panel with these options:
-  - **Professors** (default) → renders existing `<AllLeadsPanel />`
-  - **Students** → renders new `<StudentLeadsPanel />`
-  - **BAP Advisors** *(coming soon)* — disabled, italic label
-  - **Accounting Departments** *(coming soon)* — disabled, italic
-  - **CPA Alumni** *(coming soon)* — disabled, italic
-- shadcn `Select` supports `disabled` per `SelectItem`; italicize via className.
+Add a boolean column `is_sec` to `public.campuses` (default `false`). Simple, indexable, and easy to extend later if we add other conferences (Big Ten, ACC, etc.) the same way.
 
-## 4. New `StudentLeadsPanel` component
-**`src/components/outreach/StudentLeadsPanel.tsx`** (new file):
-- `useQuery` pulls from `outreach_student_leads` ordered by `created_at desc`, limit 500.
-- Simple table with three columns: **Email**, **Campus** (school_name + slug fallback), **Course Code**.
-- Empty state: "No student leads yet."
-- Match the existing `AllLeadsPanel` styling (Card + table look).
+### Data updates
 
-## Out of scope
-- No CSV export, no status/follow-up workflow, no dedupe-merge UI — v1 is read-only display.
-- No backfill of historical data.
-- No campus_id resolution job; we rely on the slug for now.
+1. Set `is_sec = true` on the 6 existing SEC campuses.
+2. Insert the 10 missing SEC campuses with minimum required fields (`name`, `slug`, `state`, `country`, `is_sec = true`). They will appear in the Campuses table immediately with no course codes — King can then research them inline using the editor you already added.
+
+### UI changes — `src/pages/ProfessorOutreach.tsx` Campuses tab
+
+1. Extend the `School` type and the `useSchools` query to include `is_sec`.
+2. Add a 🏈 badge next to the campus name in the Campuses table for any row where `is_sec` is true (small inline emoji + `SEC` text tooltip, keeps the column compact).
+3. Add a new filter control in the toolbar row (next to "Assigned only"):
+   - Checkbox labeled **"SEC only"**.
+   - When checked, filter list to `is_sec === true`.
+4. Update the counter so "X of Y" reflects the SEC-only filter when active.
+
+### Out of scope
+
+- No changes to the approval modal, course codes flow, or any other tab.
+- Not adding other conferences yet — easy follow-up by adding more boolean flags or a `conferences text[]` column later.
+
+### Final state
+
+King will see a 🏈 badge next to all 16 SEC schools, can toggle "SEC only" to focus on them, and will have 10 newly-added rows ready to research course codes inline.

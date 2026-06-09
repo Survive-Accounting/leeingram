@@ -1948,6 +1948,7 @@ export type Database = {
           institution_type: string | null
           international: boolean
           is_active: boolean
+          is_sec: boolean
           landing_page_approved_at: string | null
           landing_page_approved_by: string | null
           landing_page_notes: string | null
@@ -2043,6 +2044,7 @@ export type Database = {
           institution_type?: string | null
           international?: boolean
           is_active?: boolean
+          is_sec?: boolean
           landing_page_approved_at?: string | null
           landing_page_approved_by?: string | null
           landing_page_notes?: string | null
@@ -2138,6 +2140,7 @@ export type Database = {
           institution_type?: string | null
           international?: boolean
           is_active?: boolean
+          is_sec?: boolean
           landing_page_approved_at?: string | null
           landing_page_approved_by?: string | null
           landing_page_notes?: string | null
