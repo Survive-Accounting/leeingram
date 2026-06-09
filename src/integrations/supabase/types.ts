@@ -1939,6 +1939,7 @@ export type Database = {
           course_codes_reviewed: boolean
           course_family_codes_json: Json
           course_family_status_json: Json
+          course_family_titles_json: Json
           created_at: string
           domains: string[]
           email_domain: string | null
@@ -2051,6 +2052,7 @@ export type Database = {
           course_codes_reviewed?: boolean
           course_family_codes_json?: Json
           course_family_status_json?: Json
+          course_family_titles_json?: Json
           created_at?: string
           domains?: string[]
           email_domain?: string | null
@@ -2163,6 +2165,7 @@ export type Database = {
           course_codes_reviewed?: boolean
           course_family_codes_json?: Json
           course_family_status_json?: Json
+          course_family_titles_json?: Json
           created_at?: string
           domains?: string[]
           email_domain?: string | null
