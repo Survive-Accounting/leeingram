@@ -326,7 +326,7 @@ export default function ApproveCampusModal({
               </div>
             </DialogTitle>
             <DialogDescription>
-              Course Codes → Textbook Match → Preview → Approve. Changes save automatically.
+              Course Codes → Textbook Match → Approve. Changes save automatically.
             </DialogDescription>
           </DialogHeader>
 
