@@ -29,6 +29,7 @@ import MetricsPanel from "@/components/outreach/MetricsPanel";
 import OutreachActivityFeed from "@/components/outreach/OutreachActivityFeed";
 import OutreachBanner from "@/components/outreach/OutreachBanner";
 import ScheduleWeekGrid from "@/components/outreach/ScheduleWeekGrid";
+import StudentLeadsPanel from "@/components/outreach/StudentLeadsPanel";
 
 import { useOutreachRole } from "@/hooks/useOutreachRole";
 import { useVaAccount } from "@/hooks/useVaAccount";
@@ -274,7 +275,7 @@ export default function ProfessorOutreachPage() {
           <TabsList className={`grid w-full ${isLee ? "grid-cols-5" : "grid-cols-4"} h-12 gap-2 bg-muted/40 p-1.5`}>
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
             <TabsTrigger value="send" className="text-sm font-medium">Send Emails</TabsTrigger>
-            <TabsTrigger value="follow-ups" className="text-sm font-medium">Follow-ups</TabsTrigger>
+            <TabsTrigger value="follow-ups" className="text-sm font-medium">Leads</TabsTrigger>
             <TabsTrigger value="schools" className="text-sm font-medium">Schools</TabsTrigger>
             {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Schedule</TabsTrigger>}
           </TabsList>
@@ -287,7 +288,7 @@ export default function ProfessorOutreachPage() {
             {canEditTemplates && <TemplatesPanel />}
           </TabsContent>
           <TabsContent value="follow-ups" className="mt-8 space-y-8">
-            <AllLeadsPanel />
+            <LeadsTabContent />
           </TabsContent>
           <TabsContent value="schools" className="mt-8 space-y-8">
             <SchoolsPanel />
