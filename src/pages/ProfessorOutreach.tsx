@@ -944,10 +944,17 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
   const qc = useQueryClient();
   const { data: templates = [] } = useTemplates();
   const { data: schools = [] } = useSchools();
-  const active = templates.find((t) => t.is_active);
   const school = lead?.school_id ? schools.find((s) => s.id === lead.school_id) : null;
   const [includeLanding, setIncludeLanding] = useState(true);
   const canIncludeLanding = school?.landing_page_status === "approved";
+
+  // Pick best active variant for this lead/school
+  const initialActives = templates.filter((t) => t.kind === "initial" && t.is_active);
+  const availableVariants = new Set<TemplateVariant>(initialActives.map((t) => t.variant));
+  const chosenVariant = pickVariantForLead(lead as any, school as any, availableVariants);
+  const active = initialActives.find((t) => t.variant === chosenVariant)
+    ?? initialActives.find((t) => t.variant === "default")
+    ?? initialActives[0];
 
   const firstName = (lead?.first_name ?? "").trim() || "there";
   const canIncludeSurviveLink = !!(school && school.landing_page_status === "approved");
@@ -956,15 +963,13 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
     : "https://surviveaccounting.com";
   const merged = useMemo(() => {
     if (!active) return { subject: "", body: "" };
-    let body = active.body
-      .replace(/\[First Name\]/g, firstName)
-      .replace(/\[Booking Link\]/g, "https://surviveaccounting.com/book")
-      .replace(/\[SurviveAccounting\.com\]/g, `SurviveAccounting.com → ${surviveLinkUrl}`);
+    let body = applyMergeTags(active.body, { firstName, surviveLink: `SurviveAccounting.com → ${surviveLinkUrl}` });
     if (includeLanding && canIncludeLanding && school) {
       body += `\n\nA quick landing page made for your students:\n${window.location.origin}/outreach/school/${school.slug}`;
     }
-    return { subject: active.subject.replace(/\[First Name\]/g, firstName), body };
+    return { subject: applyMergeTags(active.subject, { firstName, surviveLink: "SurviveAccounting.com" }), body };
   }, [active, firstName, includeLanding, canIncludeLanding, school, surviveLinkUrl]);
+
 
   const send = useMutation({
     mutationFn: async () => {
