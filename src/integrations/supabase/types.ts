@@ -1916,6 +1916,8 @@ export type Database = {
           approval_status: string
           approved_at: string | null
           approved_by: string | null
+          archived_at: string | null
+          archived_by: string | null
           auto_name: string | null
           best_contact_type: string | null
           business_school_name: string | null
@@ -2012,6 +2014,8 @@ export type Database = {
           approval_status?: string
           approved_at?: string | null
           approved_by?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           auto_name?: string | null
           best_contact_type?: string | null
           business_school_name?: string | null
@@ -2108,6 +2112,8 @@ export type Database = {
           approval_status?: string
           approved_at?: string | null
           approved_by?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           auto_name?: string | null
           best_contact_type?: string | null
           business_school_name?: string | null

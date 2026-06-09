@@ -1,50 +1,42 @@
-## SEC Conference Tagging for Outreach Campuses
+# Plan: Archive Campuses + Batch AI Student Estimates
 
-### Audit: SEC schools (16 members)
+## 1. Archive a campus (super admin only)
 
-Currently in DB (6):
-- University of Alabama
-- University of Florida
-- University of Georgia
-- Louisiana State University (LSU)
-- University of Mississippi (Ole Miss)
-- Texas A&M University
+**DB migration**
+- Add `archived_at timestamptz` and `archived_by text` columns to `public.campuses`.
+- Add index on `archived_at` for fast filtering.
 
-Missing — will be inserted (10):
-- University of Arkansas (AR)
-- Auburn University (AL)
-- University of Kentucky (KY)
-- Mississippi State University (MS)
-- University of Missouri (MO)
-- University of Oklahoma (OK) — joined 2024
-- University of South Carolina (SC) — main Columbia campus
-- University of Tennessee, Knoxville (TN)
-- University of Texas at Austin (TX) — joined 2024
-- Vanderbilt University (TN)
+**UI in `src/pages/ProfessorOutreach.tsx`**
+- Extend `School` type + `useSchools` query to include `archived_at`.
+- By default, hide archived campuses from the table.
+- Add a "Show archived" toggle next to the SEC filter (Lee-only via `useIsLee()`).
+- Per-row action (Lee-only): an Archive button (trash/box icon) in the row actions menu → confirms, sets `archived_at = now()`, refetches.
+- Archived rows (when shown) get a muted style + an "Unarchive" button.
+- Update the campus counter to reflect filtering.
 
-### Schema change
+Note: VAs (e.g. King) never see archived campuses and cannot archive — gated by `useOutreachRole().isLee`.
 
-Add a boolean column `is_sec` to `public.campuses` (default `false`). Simple, indexable, and easy to extend later if we add other conferences (Big Ten, ACC, etc.) the same way.
+## 2. AI student-count estimation (batch)
 
-### Data updates
+We already have `supabase/functions/campus-tam-estimate/` which estimates per-course TAM (Intro 1/2, Intermediate 1/2) plus `undergraduate_enrollment` and `accounting_major_estimate`, stored in `campus_tam_estimates`. This already answers "how many students" at a finer grain than a single number.
 
-1. Set `is_sec = true` on the 6 existing SEC campuses.
-2. Insert the 10 missing SEC campuses with minimum required fields (`name`, `slug`, `state`, `country`, `is_sec = true`). They will appear in the Campuses table immediately with no course codes — King can then research them inline using the editor you already added.
+**Reuse, don't duplicate.** Plan:
 
-### UI changes — `src/pages/ProfessorOutreach.tsx` Campuses tab
+- **Surface existing estimate in the outreach table**: add a compact "Students / yr" column that shows `tam_total_base` (or `undergraduate_enrollment` if base is 0) with a tooltip breaking out Intro 1/2 + Intermediate 1/2 and confidence label. Pulled via a join on `campus_tam_estimates`.
+- **Batch run button (Lee-only)** in the outreach toolbar: "Estimate students for all visible campuses". Sends the currently-filtered, non-archived campus IDs in chunks of 10 to the existing `campus-tam-estimate` edge function with `force: false` (skips ones already estimated). Shows progress (X / Y done, Z skipped, W failed) via a small inline status.
+- **Per-row re-estimate** (Lee-only) in row menu: "Re-estimate students" → calls the same function with `force: true` for that one campus.
 
-1. Extend the `School` type and the `useSchools` query to include `is_sec`.
-2. Add a 🏈 badge next to the campus name in the Campuses table for any row where `is_sec` is true (small inline emoji + `SEC` text tooltip, keeps the column compact).
-3. Add a new filter control in the toolbar row (next to "Assigned only"):
-   - Checkbox labeled **"SEC only"**.
-   - When checked, filter list to `is_sec === true`.
-4. Update the counter so "X of Y" reflects the SEC-only filter when active.
+No new edge function needed.
 
-### Out of scope
+## Technical notes
 
-- No changes to the approval modal, course codes flow, or any other tab.
-- Not adding other conferences yet — easy follow-up by adding more boolean flags or a `conferences text[]` column later.
+- Edge function already exists at `supabase/functions/campus-tam-estimate/index.ts` and accepts `{ campus_ids: string[], force?: boolean }`. We call it from the client via `supabase.functions.invoke`.
+- Batching client-side in groups of 10 to stay under function timeout; sequential awaits with a tiny delay.
+- Tooltip uses existing `tam_intro1_base`, `tam_intro2_base`, `tam_intermediate1_base`, `tam_intermediate2_base`, `confidence_label` columns.
+- Permissions: archive + batch estimate buttons gated by `useIsLee()`. The `archived_at` column update is a normal `campuses` update; RLS already allows Lee.
 
-### Final state
+## Out of scope
 
-King will see a 🏈 badge next to all 16 SEC schools, can toggle "SEC only" to focus on them, and will have 10 newly-added rows ready to research course codes inline.
+- No new conferences beyond SEC.
+- No changes to the existing TAM scoring logic.
+- No bulk un-archive UI beyond per-row.
