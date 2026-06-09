@@ -372,6 +372,7 @@ export function CampusTemplateView({ page }: { page: CampusPageRow }) {
               onNotSeeingCourse={scrollToContactAndPrefill}
               primaryColor={page.primary_color}
               secondaryColor={page.secondary_color}
+              campusSlug={page.id === "template-preview" ? null : page.slug}
             />,
             pillsMount
           )}

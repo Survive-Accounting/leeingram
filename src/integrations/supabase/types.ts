@@ -6327,6 +6327,56 @@ export type Database = {
           },
         ]
       }
+      outreach_student_leads: {
+        Row: {
+          campus_id: string | null
+          campus_slug: string | null
+          course_code: string | null
+          created_at: string
+          email: string
+          id: string
+          referrer: string | null
+          school_name: string | null
+          source: string
+          updated_at: string
+          user_agent: string | null
+        }
+        Insert: {
+          campus_id?: string | null
+          campus_slug?: string | null
+          course_code?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          referrer?: string | null
+          school_name?: string | null
+          source?: string
+          updated_at?: string
+          user_agent?: string | null
+        }
+        Update: {
+          campus_id?: string | null
+          campus_slug?: string | null
+          course_code?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          referrer?: string | null
+          school_name?: string | null
+          source?: string
+          updated_at?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_student_leads_campus_id_fkey"
+            columns: ["campus_id"]
+            isOneToOne: false
+            referencedRelation: "campuses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       outreach_va_campus_assignments: {
         Row: {
           assigned_by_email: string | null
