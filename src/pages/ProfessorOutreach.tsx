@@ -1602,7 +1602,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                       Tuition / yr {sortKey === "tuition" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
                     </button>
                   </th>
+                  <th className="px-3 py-2">Assignment</th>
                   <th className="px-3 py-2 text-right">Actions</th>
+
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
