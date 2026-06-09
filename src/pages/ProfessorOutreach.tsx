@@ -18,8 +18,11 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Lock, Plus, Check,
-  Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown,
+  Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown, ChevronDown,
 } from "lucide-react";
 import { useIsLee } from "@/components/AccessRestrictedGuard";
 import { toast } from "sonner";
@@ -343,8 +346,8 @@ export default function ProfessorOutreachPage() {
           <TabsList className={`grid w-full ${isLee ? "grid-cols-4" : "grid-cols-3"} h-12 gap-2 bg-muted/40 p-1.5`}>
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
             <TabsTrigger value="schools" className="text-sm font-medium">Campuses</TabsTrigger>
-            <TabsTrigger value="templates" className="text-sm font-medium">Templates</TabsTrigger>
-            {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Schedule</TabsTrigger>}
+            <TabsTrigger value="templates" className="text-sm font-medium">Email Queue</TabsTrigger>
+            {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Admin Settings</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="home" className="mt-8 space-y-8">
@@ -361,7 +364,7 @@ export default function ProfessorOutreachPage() {
           </TabsContent>
           {isLee && (
             <TabsContent value="schedule" className="mt-8 space-y-8">
-              <ScheduleWeekGrid />
+              <AdminSettingsPanel />
             </TabsContent>
           )}
         </Tabs>
@@ -1046,6 +1049,8 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [assignedOnly, setAssignedOnly] = useState(false);
   const [secOnly, setSecOnly] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkArchiving, setBulkArchiving] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [estimatingId, setEstimatingId] = useState<string | null>(null);
   const [estimatingTuition, setEstimatingTuition] = useState(false);
@@ -1178,6 +1183,23 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
 
 
   const archivedCount = useMemo(() => schools.filter((s) => !!s.archived_at).length, [schools]);
+
+  const handleBulkArchive = async (archive: boolean) => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    const verb = archive ? "Archive" : "Unarchive";
+    if (!confirm(`${verb} ${ids.length} campus${ids.length === 1 ? "" : "es"}?`)) return;
+    setBulkArchiving(true);
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ archived_at: archive ? new Date().toISOString() : null })
+      .in("id", ids);
+    setBulkArchiving(false);
+    if (error) { toast.error(`${verb} failed: ${error.message}`); return; }
+    toast.success(`${verb}d ${ids.length} campus${ids.length === 1 ? "" : "es"}`);
+    setSelectedIds(new Set());
+    refetch();
+  };
 
   const handleArchive = async (s: School) => {
     if (!confirm(`Archive ${s.school_name}? It will be hidden from the outreach list.`)) return;
@@ -1340,28 +1362,30 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             </label>
           )}
           {isLee && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleBatchEstimate}
-              disabled={estimating}
-              title="AI estimate of students per year for visible campuses"
-            >
-              {estimating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
-              Estimate students
-            </Button>
-          )}
-          {isLee && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleBatchScorecardSync}
-              disabled={estimatingTuition}
-              title="Pull official enrollment + tuition from US Dept of Ed College Scorecard (IPEDS data)"
-            >
-              {estimatingTuition ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
-              Sync from Scorecard
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={estimating || estimatingTuition}
+                  title="Sync student and tuition data"
+                >
+                  {(estimating || estimatingTuition)
+                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    : <RefreshCw className="h-3.5 w-3.5" />}
+                  Sync
+                  <ChevronDown className="h-3 w-3 ml-0.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={handleBatchScorecardSync}>
+                  <DollarSign className="h-3.5 w-3.5" /> Sync enrollment from Government Data
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleBatchEstimate}>
+                  <Users className="h-3.5 w-3.5" /> Estimate students with AI
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
@@ -1371,13 +1395,25 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               <Upload className="h-3.5 w-3.5 rotate-180" /> Import
             </Button>
           )}
-
-          {canAssignCampuses && (
-            <Button size="sm" variant="outline" onClick={() => setAssignOpen(true)}>
-              Assign to VAs
-            </Button>
-          )}
         </div>
+
+        {selectedIds.size > 0 && isLee && (
+          <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-3 py-2 text-xs">
+            <span className="font-medium">{selectedIds.size} selected</span>
+            {showArchived ? (
+              <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(false)}>
+                <ArchiveRestore className="h-3.5 w-3.5" /> Unarchive
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(true)}>
+                <Archive className="h-3.5 w-3.5" /> Archive
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>Clear</Button>
+          </div>
+        )}
+
+
 
 
         {isLoading ? (
@@ -1391,6 +1427,17 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                 <tr className="text-left">
+                  {isLee && (
+                    <th className="px-3 py-2 w-8">
+                      <Checkbox
+                        checked={filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id))}
+                        onCheckedChange={(v) => {
+                          if (v) setSelectedIds(new Set(filtered.map((s) => s.id)));
+                          else setSelectedIds(new Set());
+                        }}
+                      />
+                    </th>
+                  )}
                   <th className="px-3 py-2">
                     <button type="button" onClick={() => toggleSort("name")} className="inline-flex items-center gap-1 hover:text-foreground">
                       Campus {sortKey === "name" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
@@ -1438,6 +1485,20 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   const tuitionIsOfficial = s.tuition_source === "college_scorecard";
                   return (
                     <tr key={s.id} className={`hover:bg-muted/30 ${isArchived ? "opacity-50" : ""}`}>
+                      {isLee && (
+                        <td className="px-3 py-2">
+                          <Checkbox
+                            checked={selectedIds.has(s.id)}
+                            onCheckedChange={(v) => {
+                              setSelectedIds((prev) => {
+                                const next = new Set(prev);
+                                if (v) next.add(s.id); else next.delete(s.id);
+                                return next;
+                              });
+                            }}
+                          />
+                        </td>
+                      )}
                       <td className="px-3 py-2 font-medium">
                         <span className="inline-flex items-center gap-1.5">
                           {s.school_name}
@@ -1503,17 +1564,6 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                             <Button size="sm" onClick={() => setReviewing(s)}>
                               <Check className="h-3.5 w-3.5" /> Review
                             </Button>
-                          )}
-                          {isLee && (
-                            isArchived ? (
-                              <Button size="sm" variant="ghost" title="Unarchive" onClick={() => handleUnarchive(s)}>
-                                <ArchiveRestore className="h-3.5 w-3.5" />
-                              </Button>
-                            ) : (
-                              <Button size="sm" variant="ghost" title="Archive (remove from outreach)" onClick={() => handleArchive(s)}>
-                                <Archive className="h-3.5 w-3.5" />
-                              </Button>
-                            )
                           )}
                         </div>
                       </td>
@@ -2340,3 +2390,32 @@ function TemplateFormDialog({ open, kind, template, onClose }: { open: boolean; 
   );
 }
 
+
+// ============================================================
+// ADMIN SETTINGS PANEL
+// ============================================================
+function AdminSettingsPanel() {
+  const [assignOpen, setAssignOpen] = useState(false);
+  const { data: schools = [] } = useSchools();
+  return (
+    <div className="space-y-8">
+      <Card className="p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold">VA Campus Assignments</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Assign campuses to VAs so they only see their own list when sending outreach.
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setAssignOpen(true)}>
+            Assign to VAs
+          </Button>
+        </div>
+      </Card>
+
+      <ScheduleWeekGrid />
+
+      <VaCampusAssignmentsDialog open={assignOpen} onClose={() => setAssignOpen(false)} schools={schools} />
+    </div>
+  );
+}
