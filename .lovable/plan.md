@@ -1,43 +1,72 @@
-## Diagnosis
+## Goal
 
-- 348 campuses are stuck with `ai_enrichment_status = 'processing'` but no `course_codes_json`. The nightly run dispatched all of them in one `campus-ai-enrichment` call; `EdgeRuntime.waitUntil` was killed long before finishing the sequential Anthropic loop.
-- Another 38 campuses are still `NULL`/`needs_review` with empty codes — never dispatched.
-- The enqueuer (`enqueue-missing-course-codes`) excludes `processing`, so stuck rows will never be retried until reset.
+Three follow-ups at +7 / +14 / +21 days after the initial send. Stop the sequence the moment a reply (or bounce/complaint) is recorded. Each follow-up gets its own editable template, surfaced in the Send Emails tab next to the existing initial template.
 
-## Fix — three steps
+## Cadence
 
-### 1. Reset stuck rows
-One-shot SQL update (run via insert tool, not a migration — it's data, not schema):
-```sql
-UPDATE campuses
-   SET ai_enrichment_status = NULL
- WHERE ai_enrichment_status = 'processing'
-   AND (course_codes_json IS NULL
-        OR course_codes_json::text IN ('null','[]','{}'));
+| Step | When | Stop conditions |
+|---|---|---|
+| Initial | Manual send from Send Emails tab | — |
+| Follow-up 1 | initial `sent_at + 7d` | replied / bounced / complained / unsubscribed |
+| Follow-up 2 | follow-up 1 `sent_at + 7d` (i.e. +14d from initial) | same |
+| Follow-up 3 (final) | follow-up 2 `sent_at + 7d` (+21d) | same |
+
+After follow-up 3, the lead is "exhausted" — no more sends. We surface this as a `sequence_status` label in the UI (`active` / `replied` / `exhausted` / `stopped`).
+
+## Schema changes (one migration)
+
+1. `outreach_email_templates`
+   - Add `kind text not null default 'initial'` with check constraint `kind in ('initial','follow_up_1','follow_up_2','follow_up_3')`.
+   - Replace the partial unique index `outreach_one_active_template` with a per-kind variant: `unique (kind) where is_active = true`.
+   - Seed three follow-up rows (active=true, locked=false) with sensible default subject/body that reference `[First Name]`, `[School]`, `[Course]` placeholders identical to the initial template.
+
+2. `outreach_leads`
+   - Add `follow_up_3_sent_at timestamptz`.
+   - Add `sequence_stopped_at timestamptz` (set when reply/bounce/complaint arrives, used as the master stop flag).
+
+3. Trigger: when `replied_at`, `bounced_at`, or `complained_at` transitions from NULL → not null, set `sequence_stopped_at = now()`.
+
+## Edge functions
+
+1. **`outreach-send-email`** — accept `follow_up: 0 | 1 | 2 | 3` and select the template by `kind` (`initial`, `follow_up_1/2/3`) instead of "the one active template". Write to `follow_up_3_sent_at` when step is 3. No behavior change for manual sends.
+
+2. **New: `outreach-process-followups`** — scheduled (pg_cron, daily 14:00 UTC ≈ 9am Central). For each step 1→2→3, query leads where:
+   - `sequence_stopped_at IS NULL`
+   - previous-step `sent_at` is older than 7 days
+   - current-step `sent_at IS NULL`
+   - lead `status` not in (`replied`,`bounced`,`complained`)
+   
+   Batch-invoke `outreach-send-email` in chunks of 25 with a small delay so the runtime budget holds (same pattern we just used for course-codes). Cap per run (e.g. 200) to avoid Resend rate spikes.
+
+## UI (Send Emails tab in `ProfessorOutreach.tsx`)
+
+Replace the single Template card with a 2×2 grid:
+
+```text
+┌─ Initial ────────┐ ┌─ Follow-up 1 (+7d)─┐
+│ subject / body   │ │ subject / body     │
+│ edit · activate  │ │ edit · activate    │
+└──────────────────┘ └────────────────────┘
+┌─ Follow-up 2 (+14d)┐ ┌─ Follow-up 3 final┐
+│ subject / body   │ │ subject / body     │
+│ edit · activate  │ │ edit · activate    │
+└──────────────────┘ └────────────────────┘
 ```
-This frees ~348 rows so they re-enter the candidate pool.
 
-### 2. Make the enrichment dispatcher chunk-safe
-Edit `supabase/functions/campus-ai-enrichment/index.ts`:
-- Cap each invocation at **MAX_PER_INVOCATION = 25** campus IDs. Process the first 25 in `waitUntil`; if more were supplied, re-POST the remainder back to itself (fire-and-forget) so each Edge instance only owns a 25-row batch and finishes well within the runtime budget.
-- Keeps existing single-id and sync (`wait`) paths unchanged.
+Same edit dialog as today, just scoped to one `kind` at a time. Preview pane reuses the existing renderer.
 
-### 3. Make the enqueuer fan out in chunks
-Edit `supabase/functions/enqueue-missing-course-codes/index.ts`:
-- After computing the `missing` list (still capped at 200/night), split into chunks of 25 and POST each chunk as a separate `campus-ai-enrichment` call with a small `await new Promise(r => setTimeout(r, 250))` between dispatches.
-- Return `{ queued, batches }` for visibility.
+In the leaderboard / lead row, show a small sequence pill: `Initial sent` → `+7d sent` → `+14d sent` → `+21d sent` → `Replied`/`Exhausted`.
 
-### 4. Resume now
-Manually invoke `enqueue-missing-course-codes` with `{"limit": 500}` to drain everything currently missing (~386 rows). Each batch of 25 runs in its own Edge invocation, so none should be killed mid-flight. Poll `campuses` to confirm `processing` count drops to ~0 over ~10–15 min.
+## Notes / decisions to confirm
+
+- 7/14/21 days from the **previous step's send**, not from the initial — this preserves spacing if a step runs late. Confirm OK.
+- Reply detection currently comes from `outreach-resend-webhook` setting `replied_at`. Make sure that path is exercised; if not, we'll need an inbound parser later (out of scope for this plan).
+- Defaults for the three new templates: simple "bumping this" / "last note from me" copy in the same voice as the initial — Lee will edit before activating.
 
 ## Files touched
 
-- `supabase/functions/campus-ai-enrichment/index.ts` — add chunk-and-relay logic at the top of the request handler.
-- `supabase/functions/enqueue-missing-course-codes/index.ts` — chunked dispatch loop.
-- DB data fix via insert tool (no migration).
-- Manual function call to kick off the resume.
-
-## Notes
-
-- The nightly cron at 07:00 UTC is unchanged and will keep itself topped up using the new chunked flow.
-- No schema changes. No new secrets.
+- New migration (templates kind column, lead columns, trigger, seed rows).
+- `supabase/functions/outreach-send-email/index.ts` — template lookup by `kind`, support step 3.
+- `supabase/functions/outreach-process-followups/index.ts` — new scheduler.
+- `pg_cron` job (added via insert tool with the Cloud function URL + anon key).
+- `src/pages/ProfessorOutreach.tsx` (+ existing template editor component) — 4-card layout, kind-aware editor.

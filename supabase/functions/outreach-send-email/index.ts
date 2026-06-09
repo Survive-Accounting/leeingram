@@ -23,8 +23,10 @@ const DAILY_CAP = 50;
 type Body = {
   lead_id: string;
   include_landing_page?: boolean;
-  follow_up?: 0 | 1 | 2;
+  follow_up?: 0 | 1 | 2 | 3;
+  sender_email?: string; // only honored when service-role auth is used (scheduler)
 };
+
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -50,18 +52,34 @@ Deno.serve(async (req) => {
 
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: { user }, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !user?.email) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const bearer = authHeader.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : "";
+
+    // Service-role caller (scheduler) bypasses user auth + daily cap.
+    const isServiceRole = !!bearer && bearer === SERVICE_ROLE;
+
+    let senderEmail: string;
+    let isLee: boolean;
+
+    if (isServiceRole) {
+      const body0 = await req.clone().json().catch(() => ({} as any));
+      senderEmail = (body0?.sender_email ?? "lee@surviveaccounting.com").toLowerCase();
+      isLee = true;
+    } else {
+      const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+        global: { headers: { Authorization: authHeader } },
       });
+      const { data: { user }, error: userErr } = await userClient.auth.getUser();
+      if (userErr || !user?.email) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      senderEmail = user.email.toLowerCase();
+      isLee = LEE_EMAILS.includes(senderEmail);
     }
 
-    const senderEmail = user.email.toLowerCase();
-    const isLee = LEE_EMAILS.includes(senderEmail);
 
     const body = (await req.json()) as Body;
     if (!body?.lead_id) {
@@ -124,17 +142,21 @@ Deno.serve(async (req) => {
     const refQs = `ref=${encodeURIComponent(lead.id)}&utm_source=cold_email&utm_medium=email&utm_campaign=professor_outreach`;
     const surviveLinkUrl = baseSurviveUrl + (baseSurviveUrl.includes("?") ? "&" : "?") + refQs;
 
-    // Active template
+    // Resolve template by follow-up step (kind)
+    const step = Math.max(0, Math.min(3, Number(body.follow_up ?? 0))) as 0 | 1 | 2 | 3;
+    const kind = step === 0 ? "initial" : `follow_up_${step}`;
     const { data: template, error: tplErr } = await admin
       .from("outreach_email_templates")
       .select("subject, body")
       .eq("is_active", true)
+      .eq("kind", kind)
       .maybeSingle();
     if (tplErr || !template) {
-      return new Response(JSON.stringify({ error: "No active template" }), {
+      return new Response(JSON.stringify({ error: `No active template for ${kind}` }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
 
     const firstName = (lead.first_name ?? "").trim() || "there";
     let mergedBody = template.body
@@ -186,9 +208,11 @@ Deno.serve(async (req) => {
       last_message_id: messageId,
       status: "sent",
     };
-    if (body.follow_up === 1) patch.follow_up_1_sent_at = now;
-    else if (body.follow_up === 2) patch.follow_up_2_sent_at = now;
+    if (step === 1) patch.follow_up_1_sent_at = now;
+    else if (step === 2) patch.follow_up_2_sent_at = now;
+    else if (step === 3) patch.follow_up_3_sent_at = now;
     else patch.sent_at = now;
+
 
     await admin.from("outreach_leads").update(patch).eq("id", lead.id);
     await admin.from("outreach_send_log").insert({ sender_email: senderEmail, lead_id: lead.id });
