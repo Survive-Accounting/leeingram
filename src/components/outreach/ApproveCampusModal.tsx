@@ -497,55 +497,8 @@ export default function ApproveCampusModal({
               )}
             </TabsContent>
 
-            {/* STEP 3 — Landing Page Preview */}
+            {/* STEP 3 — Approval Summary */}
             <TabsContent value="3" className="space-y-3 pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex gap-1.5">
-                  <Button
-                    size="sm"
-                    variant={useSchoolColors ? "default" : "outline"}
-                    onClick={() => setColorChoice(true)}
-                  >
-                    Keep School Colors
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={!useSchoolColors ? "default" : "outline"}
-                    onClick={() => setColorChoice(false)}
-                  >
-                    Use Default Colors
-                  </Button>
-                </div>
-                <a href={previewUrl} target="_blank" rel="noreferrer">
-                  <Button size="sm" variant="outline" className="gap-1">
-                    <ExternalLink className="h-3.5 w-3.5" /> Open full page
-                  </Button>
-                </a>
-              </div>
-              <div className="overflow-hidden rounded-lg border bg-muted">
-                <iframe
-                  key={iframeKey}
-                  src={previewUrl}
-                  title="Landing preview"
-                  className="h-[520px] w-full bg-white"
-                />
-              </div>
-              <div className="flex items-start gap-2 rounded-md border bg-muted/40 p-2">
-                <input
-                  type="checkbox"
-                  id="lp-reviewed"
-                  checked={landingReviewed}
-                  onChange={(e) => toggleLandingReviewed(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <Label htmlFor="lp-reviewed" className="font-normal leading-tight cursor-pointer">
-                  I reviewed the landing page and it looks ready.
-                </Label>
-              </div>
-            </TabsContent>
-
-            {/* STEP 4 — Approval Summary */}
-            <TabsContent value="4" className="space-y-3 pt-4">
               <p className="text-xs text-muted-foreground">Review your decisions, then approve.</p>
               <div className="rounded-lg border divide-y">
                 {FAMILIES.map((f) => {
