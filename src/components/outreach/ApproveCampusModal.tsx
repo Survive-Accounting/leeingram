@@ -230,8 +230,7 @@ export default function ApproveCampusModal({
   const steps = [
     { id: "1", label: "Course Codes", done: step1Done },
     { id: "2", label: "Textbook Research", done: step2Done },
-    { id: "3", label: "Landing Page", done: step3Done },
-    { id: "4", label: "Approval", done: canApprove },
+    { id: "3", label: "Approval", done: canApprove },
   ];
 
   return (
