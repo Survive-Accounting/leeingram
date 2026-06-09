@@ -392,14 +392,15 @@ export default function ApproveCampusModal({
           <Tabs value={step} onValueChange={setStep} className="mt-2">
 
 
-            {/* STEP 1 — Course Codes */}
+            {/* STEP 1 — Course Details */}
             <TabsContent value="1" className="space-y-4 pt-4">
               <div className="overflow-hidden rounded-md border">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50">
                     <tr>
-                      <th className="text-left font-medium px-3 py-2 w-[60%]">Course Family</th>
-                      <th className="text-left font-medium px-3 py-2">Course Code</th>
+                      <th className="text-left font-medium px-3 py-2 w-[34%]">Course Family</th>
+                      <th className="text-left font-medium px-3 py-2 w-[22%]">Course Code</th>
+                      <th className="text-left font-medium px-3 py-2">Course Title</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -411,6 +412,14 @@ export default function ApproveCampusModal({
                             value={familyCodes[f.key] ?? ""}
                             onChange={(e) => updateFamilyCode(f.key, e.target.value)}
                             placeholder="e.g. ACCY 201"
+                            className="h-8"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <Input
+                            value={familyTitles[f.key] ?? ""}
+                            onChange={(e) => updateFamilyTitle(f.key, e.target.value)}
+                            placeholder="e.g. Principles of Financial Accounting"
                             className="h-8"
                           />
                         </td>
