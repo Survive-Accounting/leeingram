@@ -273,15 +273,15 @@ export default function ProfessorOutreachPage() {
           <h1 className="text-2xl font-bold tracking-tight">Professor Outreach Dashboard</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isLee
-              ? "Manage leads, schools, templates, and outreach campaigns."
-              : "Review schools, send outreach, and update lead status."}
+              ? "Manage leads, campuses, templates, and outreach campaigns."
+              : "Review campuses, send outreach, and update lead status."}
           </p>
         </header>
 
         <Tabs value={tab} onValueChange={setTab} className="space-y-8">
           <TabsList className={`grid w-full ${isLee ? "grid-cols-4" : "grid-cols-3"} h-12 gap-2 bg-muted/40 p-1.5`}>
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
-            <TabsTrigger value="schools" className="text-sm font-medium">Schools</TabsTrigger>
+            <TabsTrigger value="schools" className="text-sm font-medium">Campuses</TabsTrigger>
             <TabsTrigger value="follow-ups" className="text-sm font-medium">Leads</TabsTrigger>
             {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Schedule</TabsTrigger>}
           </TabsList>
@@ -512,7 +512,7 @@ function ReadyToSendPanel() {
                 <tr className="text-left">
                   <th className="px-3 py-2.5">Professor</th>
                   <th className="px-3 py-2.5">Email</th>
-                  <th className="px-3 py-2.5">School</th>
+                  <th className="px-3 py-2.5">Campus</th>
                   <th className="px-3 py-2.5">Title / Affiliation</th>
                   <th className="px-3 py-2.5">Landing Page</th>
                   <th className="px-3 py-2.5">Last Note</th>
@@ -660,9 +660,9 @@ function AllLeadsPanel() {
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
           <Input placeholder="Search…" className="h-9 max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
           <Select value={schoolFilter} onValueChange={setSchoolFilter}>
-            <SelectTrigger className="h-9 w-52"><SelectValue placeholder="By school" /></SelectTrigger>
+            <SelectTrigger className="h-9 w-52"><SelectValue placeholder="By campus" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All schools</SelectItem>
+              <SelectItem value="all">All campuses</SelectItem>
               {visibleSchools.map((s) => (
                 <SelectItem key={s.id} value={s.id}>{s.school_name}</SelectItem>
               ))}
@@ -685,7 +685,7 @@ function AllLeadsPanel() {
             <table className="w-full text-xs">
               <thead className="bg-muted/40 text-muted-foreground">
                 <tr className="text-left">
-                  <Th>School</Th>
+                  <Th>Campus</Th>
                   <Th>Name</Th>
                   <Th>Email</Th>
                   <Th>Title</Th>
@@ -1022,7 +1022,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
       return;
     }
     toast.success(
-      `Queued ${ids.length} school${ids.length === 1 ? "" : "s"}. They'll fill in over the next few minutes.`,
+      `Queued ${ids.length} campus${ids.length === 1 ? "" : "es"}. They'll fill in over the next few minutes.`,
       { id: toastId, duration: 6000 },
     );
 
@@ -1048,10 +1048,10 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const handleBulkGenerate = async () => {
     const ids = schools.filter((s) => (s.course_codes ?? []).length === 0).map((s) => s.id);
     if (!ids.length) {
-      toast.info("All schools already have course codes.");
+      toast.info("All campuses already have course codes.");
       return;
     }
-    if (!confirm(`Queue course-code generation for ${ids.length} schools? They'll process in the background.`)) return;
+    if (!confirm(`Queue course-code generation for ${ids.length} campuses? They'll process in the background.`)) return;
     setGenerating("all");
     try {
       await generateForIds(ids, "course codes");
@@ -1089,10 +1089,10 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     <>
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-          <h2 className="text-sm font-semibold">Schools</h2>
+          <h2 className="text-sm font-semibold">Campuses</h2>
           <span className="text-xs text-muted-foreground">{filtered.length} of {schools.length}</span>
           <Input
-            placeholder="Search schools, course codes…"
+            placeholder="Search campuses, course codes…"
             className="h-9 max-w-xs"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -1138,13 +1138,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-6 text-center text-sm text-muted-foreground">No schools match.</div>
+          <div className="p-6 text-center text-sm text-muted-foreground">No campuses match.</div>
         ) : (
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                 <tr className="text-left">
-                  <th className="px-3 py-2">School</th>
+                  <th className="px-3 py-2">Campus</th>
                   <th className="px-3 py-2">Course Codes</th>
                   <th className="px-3 py-2 text-right">Actions</th>
                 </tr>
@@ -1307,7 +1307,7 @@ function SchoolFormDialog({ open, school, onClose }: { open: boolean; school?: S
         ? (form.school_colors as any).split(",").map((s: string) => s.trim()).filter(Boolean)
         : (form.school_colors ?? []);
       const name = form.school_name?.trim();
-      if (!name) throw new Error("School name required");
+      if (!name) throw new Error("Campus name required");
 
       const fullPayload: any = {
         name,
@@ -1339,11 +1339,11 @@ function SchoolFormDialog({ open, school, onClose }: { open: boolean; school?: S
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{school ? "Edit school" : "Add school"}</DialogTitle>
+          <DialogTitle>{school ? "Edit campus" : "Add campus"}</DialogTitle>
           {locked && <DialogDescription>Only the landing page status is editable by VAs.</DialogDescription>}
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="School name" className="col-span-2">
+          <Field label="Campus name" className="col-span-2">
             <Input value={form.school_name ?? ""} disabled={locked}
               onChange={(e) => setForm({ ...form, school_name: e.target.value, slug: form.slug || slugify(e.target.value) })} />
           </Field>
@@ -1362,7 +1362,7 @@ function SchoolFormDialog({ open, school, onClose }: { open: boolean; school?: S
               onChange={(e) => setForm({ ...form, course_codes: e.target.value as any })}
             />
           </Field>
-          <Field label="School colors (hex, comma sep.)" className="col-span-2">
+          <Field label="Campus colors (hex, comma sep.)" className="col-span-2">
             <Input
               disabled={locked}
               placeholder="#14213D, #CE1126"
@@ -1560,7 +1560,7 @@ function ImportPanel() {
               .from("outreach_schools")
               .insert({ school_name: campusName, slug: candidate })
               .select("id, slug").single();
-            if (nsErr) { toast.error(`School create failed: ${nsErr.message}`); continue; }
+            if (nsErr) { toast.error(`Campus create failed: ${nsErr.message}`); continue; }
             s = { id: ns.id, slug: ns.slug };
             schoolByName.set(key, s);
             schoolsCreated++;
@@ -1610,13 +1610,13 @@ function ImportPanel() {
           <Button size="sm" variant="outline" onClick={() => downloadImportTemplate(assignedCampuses.map((c) => c.name))}>
             <Upload className="h-3.5 w-3.5 rotate-180" /> Download Excel Template
           </Button>
-          <p className="text-xs italic text-muted-foreground">(Includes assigned schools)</p>
+          <p className="text-xs italic text-muted-foreground">(Includes assigned campuses)</p>
         </div>
       </div>
 
       {noAssignments && (
         <div className="mt-4 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700">
-          You don't have any campuses assigned yet. Ask Lee to assign campuses to you from the Schools tab.
+          You don't have any campuses assigned yet. Ask Lee to assign campuses to you from the Campuses tab.
         </div>
       )}
 
@@ -1651,7 +1651,7 @@ function ImportPanel() {
               <tr>
                 <th className="px-2 py-2 text-left">Email</th>
                 <th className="px-2 py-2 text-left">Name</th>
-                <th className="px-2 py-2 text-left">School (from file)</th>
+                <th className="px-2 py-2 text-left">Campus (from file)</th>
                 <th className="px-2 py-2 text-left w-[260px]">Campus *</th>
               </tr>
             </thead>
@@ -1681,7 +1681,7 @@ function ImportPanel() {
       )}
       {summary && (
         <div className="mt-4 rounded border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
-          Imported <strong>{summary.imported}</strong> · Duplicates skipped <strong>{summary.duplicates}</strong> · Schools created <strong>{summary.schoolsCreated}</strong>
+          Imported <strong>{summary.imported}</strong> · Duplicates skipped <strong>{summary.duplicates}</strong> · Campuses created <strong>{summary.schoolsCreated}</strong>
         </div>
       )}
     </Card>

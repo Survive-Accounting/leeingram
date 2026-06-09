@@ -122,7 +122,7 @@ export default function CampusPagesPanel() {
         <div>
           <h2 className="text-lg font-semibold">Campus Pages</h2>
           <p className="text-sm text-muted-foreground">
-            Generate, preview, and approve school landing pages. Template lives at{" "}
+            Generate, preview, and approve campus landing pages. Template lives at{" "}
             <a href="/template" target="_blank" rel="noopener noreferrer" className="underline">
               /template
             </a>
@@ -148,7 +148,7 @@ export default function CampusPagesPanel() {
           <table className="w-full text-sm">
             <thead className="bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th className="text-left px-3 py-2">School Name</th>
+                <th className="text-left px-3 py-2">Campus Name</th>
                 <th className="text-left px-3 py-2">Slug</th>
                 <th className="text-left px-3 py-2">Status</th>
                 <th className="text-left px-3 py-2">Course Codes</th>
@@ -298,7 +298,7 @@ function GeneratePageModal({
 
   const submit = async () => {
     if (!schoolName.trim()) {
-      toast.error("School name is required");
+      toast.error("Campus name is required");
       return;
     }
     if (!effectiveSlug) {
@@ -342,7 +342,7 @@ function GeneratePageModal({
 
         <div className="space-y-3">
           <div>
-            <Label>School Name</Label>
+            <Label>Campus Name</Label>
             <Input
               value={schoolName}
               onChange={(e) => setSchoolName(e.target.value)}
@@ -465,7 +465,7 @@ function EditPageModal({
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>School Name</Label>
+            <Label>Campus Name</Label>
             <Input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} />
           </div>
           <div>
@@ -571,7 +571,7 @@ function ReviewColorsModal({
         <DialogHeader>
           <DialogTitle>Review Colors — {page.school_name}</DialogTitle>
           <DialogDescription>
-            School colors are accents only. Defaults are used when contrast fails or fallback is on.
+            Campus colors are accents only. Defaults are used when contrast fails or fallback is on.
           </DialogDescription>
         </DialogHeader>
 
@@ -610,15 +610,15 @@ function ReviewColorsModal({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <PreviewCard label="With School Colors" palette={schoolPalette} codes={page.course_codes} />
+            <PreviewCard label="With Campus Colors" palette={schoolPalette} codes={page.course_codes} />
             <PreviewCard label="With Default Colors" palette={DEFAULT_PALETTE} codes={page.course_codes} />
           </div>
 
           <div className="flex items-center justify-between rounded-md border p-3">
             <div>
-              <div className="text-sm font-medium">Use School Colors</div>
+              <div className="text-sm font-medium">Use Campus Colors</div>
               <div className="text-xs text-muted-foreground">
-                Apply approved school colors as accents on the public page.
+                Apply approved campus colors as accents on the public page.
               </div>
             </div>
             <Switch checked={useColors} onCheckedChange={setUseColors} />
@@ -640,7 +640,7 @@ function ReviewColorsModal({
               variant="outline"
               onClick={() => window.open(`/school/${page.slug}?colors=force`, "_blank")}
             >
-              Preview with School Colors
+              Preview with Campus Colors
             </Button>
             <Button
               size="sm"
