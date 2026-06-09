@@ -1716,7 +1716,33 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
+                      <td className="px-3 py-3.5 align-top">
+                        <div
+                          className="flex flex-col gap-0.5 text-xs"
+                          title={[
+                            s.assigned_to ? `Assigned to: ${s.assigned_to}` : null,
+                            s.assignment_batch ? `Batch: ${s.assignment_batch}` : null,
+                            s.due_date ? `Due: ${s.due_date}` : null,
+                            s.assignment_notes ? `Notes: ${s.assignment_notes}` : null,
+                          ].filter(Boolean).join("\n") || "Not assigned"}
+                        >
+                          <span
+                            className={`inline-flex w-fit items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${ASSIGNMENT_STATUS_BADGE[s.assignment_status]}`}
+                          >
+                            {ASSIGNMENT_STATUS_LABEL[s.assignment_status]}
+                          </span>
+                          {s.assigned_to && (
+                            <span className="text-[10px] text-muted-foreground capitalize">
+                              {s.assigned_to}{s.assignment_batch ? ` · ${s.assignment_batch}` : ""}
+                            </span>
+                          )}
+                          {s.due_date && (
+                            <span className="text-[10px] text-muted-foreground">Due {s.due_date}</span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-3 py-3.5 align-top min-w-[180px]">
+
                         <div className="flex flex-col items-stretch gap-1.5 ml-auto w-[170px]">
                           <div className="flex items-center gap-1">
                             {isApproved ? (
