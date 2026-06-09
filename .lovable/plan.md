@@ -1,33 +1,25 @@
-# Outreach UX cleanup
+# Promote "Research Tools" to a hero button
 
-Four small changes in `src/pages/ProfessorOutreach.tsx` (plus a tab rename involving `ScheduleWeekGrid`).
+Single file: `src/components/outreach/ApproveCampusModal.tsx`.
 
-## 1. Multi-select archive on Campuses tab
-- Add a checkbox column (header + per-row) to the campuses table.
-- Track `selectedIds: Set<string>` in `CampusesTab`.
-- When ≥1 row is selected, show a thin action bar above the table: "N selected · Archive · Unarchive · Clear" (Unarchive only shown when viewing archived list).
-- Bulk action runs one Supabase update with `.in('id', [...selectedIds])` setting `archived_at` to `now()` or `null`, then invalidates the query.
-- Remove the per-row Archive/Unarchive icon buttons (no more button per row).
-- Keep the existing "Archived (N)" toggle for filtering.
+## Move
+- Remove the `<Sheet>...Research Tools...</Sheet>` block from the header `DialogTitle` row (lines ~275–354). Keep the `Auto-saved` indicator where it is.
+- Re-mount the same `<Sheet>` immediately **after** the stepper (the `Course Details → Textbook Research → Approval` strip), wrapped in a centered container with generous top spacing (`mt-8`/`pt-2`, `flex justify-center`, `mb-2`).
 
-## 2. Combine "Estimate students" + "Sync from Scorecard" into one Sync button
-- Replace both toolbar buttons with a single **Sync** button (with caret) using shadcn `DropdownMenu`.
-- Menu items:
-  - "Sync enrollment from Government Data" → existing scorecard-sync flow
-  - "Estimate students with AI" → existing AI estimate flow
-- Preserve current confirm dialogs, batch sizing, and toasts; only the entry-point UI changes.
+## Restyle the trigger button
+Replace the small outline button with a "powerful, fiery, glowing" CTA — still a `<Button>` so click/Sheet semantics are unchanged:
 
-## 3. Rename "Schedule" tab → "Admin Settings"; move "Assign to VAs" inside it
-- Change `TabsTrigger value="schedule"` label to "Admin Settings" (keep `value="schedule"` to avoid breaking URL/state, or rename to `admin`).
-- In that tab's content, render a stacked layout:
-  - Section: **VA Campus Assignments** — renders `VaCampusAssignmentsDialog` content inline, OR keeps a single "Open VA assignments" button that opens the existing dialog. Recommend: keep the dialog, surface its trigger here.
-  - Section: **Weekly Schedule** — existing `<ScheduleWeekGrid />`.
-- Remove the "Assign to VAs" button from the Campuses toolbar.
+- Size: large (`h-11 px-7 text-sm font-semibold`), pill (`rounded-full`).
+- Fill: warm fiery gradient — `bg-gradient-to-r from-orange-500 via-red-500 to-rose-600`, white text.
+- Glow: layered shadow + ring — `shadow-[0_0_24px_-4px_rgba(244,63,94,0.65),0_0_48px_-12px_rgba(249,115,22,0.55)]`, hover boosts intensity.
+- Animated ember halo: absolutely-positioned blurred sibling div with the same gradient, `blur-xl opacity-60 animate-pulse`, behind the button (wrapper `relative inline-block`).
+- Icon: `Sparkles` (or keep `Search`) at `h-4 w-4`, with a subtle `drop-shadow`.
+- Hover: `hover:brightness-110 hover:scale-[1.02] transition`.
+- Keep `<SheetTrigger asChild>` so it remains the trigger.
 
-## 4. Rename "Templates" tab → "Email Queue"
-- Change `TabsTrigger` label only. Keep `value="templates"` and the existing `<TemplatesPanel />` component unchanged (label-only change per request).
+No other behavior, content, props, or sheet content changes. Applies to both Step 1 (Course Details) and Step 2 (Textbook Research) because the header is shared.
 
 ## Out of scope
-- No DB/schema changes.
-- No edge function changes (Scorecard + AI estimate functions stay as-is).
-- No changes to `TemplatesPanel` internals — label only.
+- Sheet contents.
+- Stepper, table, footer buttons.
+- New deps — pure Tailwind + existing lucide icons.
