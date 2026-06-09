@@ -368,14 +368,21 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const { campus_id, campus_ids, wait } = body as { campus_id?: string; campus_ids?: string[]; wait?: boolean };
-    const ids = campus_ids?.length ? campus_ids : (campus_id ? [campus_id] : []);
-    if (!ids.length) {
+    const allIds = campus_ids?.length ? campus_ids : (campus_id ? [campus_id] : []);
+    if (!allIds.length) {
       return new Response(JSON.stringify({ error: "campus_id or campus_ids required" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Mark all as processing immediately so the UI / polling can react
+    // Cap each invocation so EdgeRuntime.waitUntil can finish before the runtime
+    // is recycled. Anything beyond MAX_PER_INVOCATION is relayed to a fresh
+    // invocation so each Edge instance only owns a small batch.
+    const MAX_PER_INVOCATION = 25;
+    const ids = allIds.slice(0, MAX_PER_INVOCATION);
+    const overflow = allIds.slice(MAX_PER_INVOCATION);
+
+    // Mark this batch as processing immediately so the UI / polling can react
     await supabase
       .from("campuses")
       .update({ ai_enrichment_status: "processing" })
@@ -398,21 +405,40 @@ Deno.serve(async (req) => {
       }
     };
 
+    const relayOverflow = async () => {
+      if (!overflow.length) return;
+      try {
+        await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/campus-ai-enrichment`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+            "apikey": Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+          },
+          body: JSON.stringify({ campus_ids: overflow }),
+        });
+      } catch (e) {
+        console.error("campus-ai-enrichment overflow relay failed", (e as Error).message);
+      }
+    };
+
     // Synchronous mode for tests/cron debugging; default is background.
     if (wait) {
       await runAll();
-      return new Response(JSON.stringify({ status: "completed", count: ids.length }), {
+      await relayOverflow();
+      return new Response(JSON.stringify({ status: "completed", count: ids.length, relayed: overflow.length }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     // @ts-ignore EdgeRuntime is provided by Supabase edge runtime
-    EdgeRuntime.waitUntil(runAll());
+    EdgeRuntime.waitUntil((async () => { await runAll(); await relayOverflow(); })());
 
-    return new Response(JSON.stringify({ status: "queued", count: ids.length, campus_ids: ids }), {
+    return new Response(JSON.stringify({ status: "queued", count: ids.length, relayed: overflow.length, campus_ids: ids }), {
       status: 202,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+
   } catch (e) {
     return new Response(JSON.stringify({ error: (e as Error).message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },

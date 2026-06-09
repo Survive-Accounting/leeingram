@@ -48,26 +48,38 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Dispatch to campus-ai-enrichment (fire-and-forget; it returns 202).
+    // Dispatch in small chunks so each campus-ai-enrichment invocation
+    // finishes within Edge runtime limits (it caps internally at 25).
+    const CHUNK = 25;
     const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/campus-ai-enrichment`;
-    const r = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
-        "apikey": Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      },
-      body: JSON.stringify({ campus_ids: missing }),
-    });
-    const dispatchBody = await r.text();
+    const dispatches: Array<{ status: number; count: number }> = [];
+    for (let i = 0; i < missing.length; i += CHUNK) {
+      const slice = missing.slice(i, i + CHUNK);
+      try {
+        const r = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+            "apikey": Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+          },
+          body: JSON.stringify({ campus_ids: slice }),
+        });
+        dispatches.push({ status: r.status, count: slice.length });
+      } catch (e) {
+        dispatches.push({ status: 0, count: slice.length });
+        console.error("enqueue dispatch failed", (e as Error).message);
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
 
     return new Response(JSON.stringify({
       queued: missing.length,
-      dispatch_status: r.status,
-      dispatch_body: dispatchBody.slice(0, 500),
+      batches: dispatches,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+
   } catch (e) {
     return new Response(JSON.stringify({ error: (e as Error).message }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
