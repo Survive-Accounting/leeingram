@@ -423,7 +423,7 @@ function QuickActionsRow({
         subtitle="For assigned campuses only"
         metric={`${totalEmailed} emailed`}
         onClick={onImportProfessors}
-      />},
+      />
       <QuickAction
         icon={Send}
         step="Step #3"
