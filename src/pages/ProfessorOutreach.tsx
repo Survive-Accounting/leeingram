@@ -1637,9 +1637,12 @@ function ImportPanel() {
             Required column: <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>school_name</code>.
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={downloadImportTemplate}>
-          <Upload className="h-3.5 w-3.5 rotate-180" /> Download Excel Template
-        </Button>
+        <div className="flex flex-col items-end gap-1">
+          <Button size="sm" variant="outline" onClick={() => downloadImportTemplate(assignedCampuses.map((c) => c.name))}>
+            <Upload className="h-3.5 w-3.5 rotate-180" /> Download Excel Template
+          </Button>
+          <p className="text-xs italic text-muted-foreground">(Includes assigned schools)</p>
+        </div>
       </div>
 
       {noAssignments && (
