@@ -26,6 +26,7 @@ import { AccessRestrictedGuard } from "@/components/AccessRestrictedGuard";
 import CampusPagesPanel from "@/components/outreach/CampusPagesPanel";
 import ApproveCampusModal from "@/components/outreach/ApproveCampusModal";
 import MetricsPanel from "@/components/outreach/MetricsPanel";
+import OutreachActivityFeed from "@/components/outreach/OutreachActivityFeed";
 import OutreachBanner from "@/components/outreach/OutreachBanner";
 import { useOutreachRole } from "@/hooks/useOutreachRole";
 import { useVaAccount } from "@/hooks/useVaAccount";
