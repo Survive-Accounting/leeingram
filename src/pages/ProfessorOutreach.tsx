@@ -1772,88 +1772,109 @@ function VaCampusAssignmentsDialog({ open, onClose, schools }: { open: boolean; 
 
 
 // ============================================================
-// TEMPLATES PANEL (Lee only)
+// TEMPLATES PANEL — one card per kind (initial + 3 follow-ups)
 // ============================================================
 function TemplatesPanel() {
   const qc = useQueryClient();
   const { data: templates = [], isLoading } = useTemplates();
-  const [editing, setEditing] = useState<Template | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<{ kind: TemplateKind; template?: Template } | null>(null);
 
-  const setActive = useMutation({
-    mutationFn: async (id: string) => {
-      await (supabase as any).from("outreach_email_templates").update({ is_active: false }).neq("id", id);
-      const { error } = await (supabase as any).from("outreach_email_templates").update({ is_active: true }).eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["outreach-templates"] }); toast.success("Activated"); },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
-  });
+  const byKind = useMemo(() => {
+    const m = new Map<TemplateKind, Template>();
+    for (const t of templates) {
+      // Prefer the currently active row for each kind; otherwise the most recent.
+      const existing = m.get(t.kind);
+      if (!existing || (t.is_active && !existing.is_active)) m.set(t.kind, t);
+    }
+    return m;
+  }, [templates]);
 
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center gap-2 border-b border-border p-3">
         <h2 className="text-sm font-semibold">Email Templates</h2>
-        <Button size="sm" className="ml-auto" onClick={() => setAdding(true)}>
-          <Plus className="h-3.5 w-3.5" /> New template
-        </Button>
+        <span className="text-xs text-muted-foreground">Initial + 3 follow-ups (auto at +7 / +14 / +21 days)</span>
       </div>
       {isLoading ? (
         <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
       ) : (
-        <div className="divide-y divide-border">
-          {templates.map((t) => (
-            <div key={t.id} className="flex items-start gap-3 p-3">
-              <div className="flex-1">
+        <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2">
+          {TEMPLATE_KIND_ORDER.map((kind) => {
+            const t = byKind.get(kind);
+            const meta = TEMPLATE_KIND_META[kind];
+            return (
+              <div key={kind} className="rounded border border-border p-3">
                 <div className="flex items-center gap-2">
-                  <div className="font-medium">{t.name}</div>
-                  {t.is_active && <Badge className="text-[10px]">Active</Badge>}
-                  {t.is_locked && <Badge variant="outline" className="text-[10px]"><Lock className="mr-1 h-3 w-3" />Locked</Badge>}
+                  <div className="font-medium">{meta.label}</div>
+                  {t?.is_active ? (
+                    <Badge className="text-[10px]">Active</Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-[10px]">Inactive</Badge>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="ml-auto"
+                    onClick={() => setEditing({ kind, template: t })}
+                  >
+                    <Pencil className="h-3 w-3" /> Edit
+                  </Button>
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">{t.subject}</div>
-                <pre className="mt-2 max-h-32 overflow-auto rounded bg-muted/40 p-2 text-[11px] font-mono whitespace-pre-wrap">{t.body}</pre>
-              </div>
-              <div className="flex flex-col gap-1">
-                {!t.is_active && (
-                  <Button size="sm" variant="outline" onClick={() => setActive.mutate(t.id)}>Activate</Button>
+                <div className="mt-1 text-[11px] text-muted-foreground">{meta.helper}</div>
+                {t ? (
+                  <>
+                    <div className="mt-2 text-xs font-medium">{t.subject}</div>
+                    <pre className="mt-1 max-h-32 overflow-auto rounded bg-muted/40 p-2 text-[11px] font-mono whitespace-pre-wrap">{t.body}</pre>
+                  </>
+                ) : (
+                  <div className="mt-2 text-xs text-muted-foreground italic">No template yet — click Edit to create one.</div>
                 )}
-                <Button size="sm" variant="ghost" onClick={() => setEditing(t)}><Pencil className="h-3 w-3" /> Edit</Button>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
       <TemplateFormDialog
-        open={adding || !!editing}
-        template={editing ?? undefined}
-        onClose={() => { setAdding(false); setEditing(null); }}
+        open={!!editing}
+        kind={editing?.kind ?? "initial"}
+        template={editing?.template}
+        onClose={() => setEditing(null)}
       />
     </Card>
   );
 }
 
-function TemplateFormDialog({ open, template, onClose }: { open: boolean; template?: Template; onClose: () => void }) {
+function TemplateFormDialog({ open, kind, template, onClose }: { open: boolean; kind: TemplateKind; template?: Template; onClose: () => void }) {
   const qc = useQueryClient();
+  const meta = TEMPLATE_KIND_META[kind];
   const [form, setForm] = useState<Partial<Template>>(template ?? {
-    name: "", subject: "", body: "", is_locked: true, is_active: false,
+    name: meta.label, subject: "", body: "", is_locked: true, is_active: true, kind,
   });
-  useMemo(() => { if (open) setForm(template ?? {
-    name: "", subject: "", body: "", is_locked: true, is_active: false,
-  }); }, [open, template?.id]);
+  useMemo(() => {
+    if (open) setForm(template ?? {
+      name: meta.label, subject: "", body: "", is_locked: true, is_active: true, kind,
+    });
+  }, [open, template?.id, kind]);
 
   const save = useMutation({
     mutationFn: async () => {
       const payload = {
-        name: form.name?.trim(),
-        subject: form.subject?.trim(),
+        name: (form.name ?? meta.label).trim(),
+        subject: (form.subject ?? "").trim(),
         body: form.body ?? "",
         is_locked: !!form.is_locked,
+        is_active: !!form.is_active,
+        kind,
       };
-      if (!payload.name || !payload.subject) throw new Error("Name + subject required");
+      if (!payload.subject) throw new Error("Subject required");
       if (template) {
         const { error } = await (supabase as any).from("outreach_email_templates").update(payload).eq("id", template.id);
         if (error) throw error;
       } else {
+        // Deactivate any other rows for this kind so the unique index holds
+        if (payload.is_active) {
+          await (supabase as any).from("outreach_email_templates").update({ is_active: false }).eq("kind", kind);
+        }
         const { error } = await (supabase as any).from("outreach_email_templates").insert(payload);
         if (error) throw error;
       }
@@ -1866,16 +1887,23 @@ function TemplateFormDialog({ open, template, onClose }: { open: boolean; templa
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{template ? "Edit template" : "New template"}</DialogTitle>
-          <DialogDescription>Use <code>[First Name]</code>, <code>[Booking Link]</code>, and <code>[SurviveAccounting.com]</code> as merge tags. <code>[SurviveAccounting.com]</code> renders as a hyperlink to the professor's campus landing page (or surviveaccounting.com if none).</DialogDescription>
+          <DialogTitle>Edit — {meta.label}</DialogTitle>
+          <DialogDescription>
+            {meta.helper} Use <code>[First Name]</code>, <code>[Booking Link]</code>, and <code>[SurviveAccounting.com]</code> as merge tags. <code>[SurviveAccounting.com]</code> renders as a hyperlink to the professor's campus landing page (or surviveaccounting.com if none).
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <Field label="Name"><Input value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <Field label="Subject"><Input value={form.subject ?? ""} onChange={(e) => setForm({ ...form, subject: e.target.value })} /></Field>
           <Field label="Body"><Textarea rows={12} className="font-mono text-xs" value={form.body ?? ""} onChange={(e) => setForm({ ...form, body: e.target.value })} /></Field>
-          <div className="flex items-center gap-2">
-            <Switch checked={!!form.is_locked} onCheckedChange={(v) => setForm({ ...form, is_locked: v })} id="lock" />
-            <Label htmlFor="lock" className="text-xs">Locked (VAs cannot edit body when sending)</Label>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <Switch checked={!!form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} id="active" />
+              <Label htmlFor="active" className="text-xs">Active (used when this step fires)</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch checked={!!form.is_locked} onCheckedChange={(v) => setForm({ ...form, is_locked: v })} id="lock" />
+              <Label htmlFor="lock" className="text-xs">Locked (VAs cannot edit body when sending)</Label>
+            </div>
           </div>
         </div>
         <DialogFooter>
@@ -1886,3 +1914,4 @@ function TemplateFormDialog({ open, template, onClose }: { open: boolean; templa
     </Dialog>
   );
 }
+
