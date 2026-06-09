@@ -6177,6 +6177,7 @@ export type Database = {
           name: string
           subject: string
           updated_at: string
+          variant: string
         }
         Insert: {
           body: string
@@ -6188,6 +6189,7 @@ export type Database = {
           name: string
           subject: string
           updated_at?: string
+          variant?: string
         }
         Update: {
           body?: string
@@ -6199,6 +6201,7 @@ export type Database = {
           name?: string
           subject?: string
           updated_at?: string
+          variant?: string
         }
         Relationships: []
       }
