@@ -190,9 +190,11 @@ Deno.serve(async (req) => {
       last_message_id: messageId,
       status: "sent",
     };
-    if (body.follow_up === 1) patch.follow_up_1_sent_at = now;
-    else if (body.follow_up === 2) patch.follow_up_2_sent_at = now;
+    if (step === 1) patch.follow_up_1_sent_at = now;
+    else if (step === 2) patch.follow_up_2_sent_at = now;
+    else if (step === 3) patch.follow_up_3_sent_at = now;
     else patch.sent_at = now;
+
 
     await admin.from("outreach_leads").update(patch).eq("id", lead.id);
     await admin.from("outreach_send_log").insert({ sender_email: senderEmail, lead_id: lead.id });
