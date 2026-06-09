@@ -370,7 +370,8 @@ export function CampusTemplateView({ page }: { page: CampusPageRow }) {
             <BookTutoringPills
               open={pillsOpen}
               courseCodes={page.course_codes}
-              schoolName={page.school_name}
+              schoolName={page.id === "template-preview" ? null : page.school_name}
+              useFamilyLabels={page.id === "template-preview"}
               onNotSeeingCourse={scrollToContactAndPrefill}
             />,
             pillsMount

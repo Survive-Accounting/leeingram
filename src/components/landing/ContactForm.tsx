@@ -146,6 +146,12 @@ export default function ContactForm() {
         >
           Need Help? Get in touch.
         </h2>
+        <p
+          className="text-center text-white/70 text-[14px] sm:text-[15px]"
+          style={{ fontFamily: "Inter, sans-serif" }}
+        >
+          I personally read and reply to all messages.
+        </p>
         <div className="mb-10" />
 
         <div
@@ -183,8 +189,14 @@ export default function ContactForm() {
                   style={{ objectPosition: "center 15%" }}
                 />
               </div>
-              <p className="text-[12px] text-white/75 mt-3 leading-relaxed" style={{ fontFamily: "Inter, sans-serif" }}>
-                I personally read and reply to all messages.
+              <p className="text-white mt-3 text-[13px] leading-tight" style={{ fontFamily: "Inter, sans-serif", fontWeight: 600 }}>
+                Lee Ingram
+              </p>
+              <p className="text-white/70 text-[11px] mt-1 leading-snug" style={{ fontFamily: "Inter, sans-serif" }}>
+                Founder, SurviveAccounting.com
+              </p>
+              <p className="text-white/60 text-[11px] leading-snug" style={{ fontFamily: "Inter, sans-serif" }}>
+                Helping students since 2015
               </p>
             </div>
 
