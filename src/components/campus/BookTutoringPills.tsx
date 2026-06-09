@@ -204,7 +204,7 @@ export default function BookTutoringPills({
             <div style={{ marginBottom: 14 }} />
             <button
               type="button"
-              onClick={() => handleBook(displayCodes[selectedIdx])}
+              onClick={() => handleBook(useFamilyLabels ? DEFAULT_CODES[selectedIdx] : displayCodes[selectedIdx])}
               style={{
                 display: "inline-block",
                 padding: "11px 22px",
