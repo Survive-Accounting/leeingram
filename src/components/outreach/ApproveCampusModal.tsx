@@ -213,6 +213,7 @@ export default function ApproveCampusModal({
       const textbookStatus = aggregateTextbookStatus(familyStatus);
       const payload: any = {
         course_family_codes_json: familyCodes,
+        course_family_titles_json: familyTitles,
         course_codes_json: codesArray,
         course_codes_reviewed: true,
         course_family_status_json: familyStatus,
