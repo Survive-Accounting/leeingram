@@ -26,6 +26,7 @@ import { AccessRestrictedGuard } from "@/components/AccessRestrictedGuard";
 import CampusPagesPanel from "@/components/outreach/CampusPagesPanel";
 import ApproveCampusModal from "@/components/outreach/ApproveCampusModal";
 import MetricsPanel from "@/components/outreach/MetricsPanel";
+import OutreachBanner from "@/components/outreach/OutreachBanner";
 import { useOutreachRole } from "@/hooks/useOutreachRole";
 import { useVaAccount } from "@/hooks/useVaAccount";
 import { useAuth } from "@/contexts/AuthContext";
@@ -245,6 +246,7 @@ export default function ProfessorOutreachPage() {
   return (
     <AccessRestrictedGuard>
       <div className="mx-auto max-w-7xl px-6 py-6">
+        <OutreachBanner />
         <header className="mb-5">
           <h1 className="text-2xl font-bold tracking-tight">Professor Outreach Dashboard</h1>
           <p className="text-sm text-muted-foreground">
