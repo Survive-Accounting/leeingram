@@ -1334,6 +1334,18 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               Estimate students
             </Button>
           )}
+          {isLee && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleBatchEstimateTuition}
+              disabled={estimatingTuition}
+              title="AI research of annual tuition for visible campuses"
+            >
+              {estimatingTuition ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
+              Estimate tuition
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
