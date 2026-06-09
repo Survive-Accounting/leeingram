@@ -117,8 +117,7 @@ export default function ApproveCampusModal({
   const hasAtLeastOneMatch = FAMILIES.some((f) => (familyStatus[f.key] ?? "not_checked") === "matches");
   const step1Done = codesArray.length > 0;
   const step2Done = FAMILIES.every((f) => (familyStatus[f.key] ?? "not_checked") !== "not_checked") && hasAtLeastOneMatch;
-  const step3Done = landingReviewed;
-  const canApprove = step1Done && step2Done && step3Done;
+  const canApprove = step1Done && step2Done;
 
   const aggregateTextbookStatus = (status: Record<string, FamilyStatus>): TextbookStatus => {
     const vals = FAMILIES.map((f) => status[f.key] ?? "not_checked");
@@ -231,8 +230,7 @@ export default function ApproveCampusModal({
   const steps = [
     { id: "1", label: "Course Codes", done: step1Done },
     { id: "2", label: "Textbook Research", done: step2Done },
-    { id: "3", label: "Landing Page", done: step3Done },
-    { id: "4", label: "Approval", done: canApprove },
+    { id: "3", label: "Approval", done: canApprove },
   ];
 
   return (
@@ -328,7 +326,7 @@ export default function ApproveCampusModal({
               </div>
             </DialogTitle>
             <DialogDescription>
-              Course Codes → Textbook Match → Preview → Approve. Changes save automatically.
+              Course Codes → Textbook Match → Approve. Changes save automatically.
             </DialogDescription>
           </DialogHeader>
 
@@ -499,55 +497,8 @@ export default function ApproveCampusModal({
               )}
             </TabsContent>
 
-            {/* STEP 3 — Landing Page Preview */}
+            {/* STEP 3 — Approval Summary */}
             <TabsContent value="3" className="space-y-3 pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex gap-1.5">
-                  <Button
-                    size="sm"
-                    variant={useSchoolColors ? "default" : "outline"}
-                    onClick={() => setColorChoice(true)}
-                  >
-                    Keep School Colors
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={!useSchoolColors ? "default" : "outline"}
-                    onClick={() => setColorChoice(false)}
-                  >
-                    Use Default Colors
-                  </Button>
-                </div>
-                <a href={previewUrl} target="_blank" rel="noreferrer">
-                  <Button size="sm" variant="outline" className="gap-1">
-                    <ExternalLink className="h-3.5 w-3.5" /> Open full page
-                  </Button>
-                </a>
-              </div>
-              <div className="overflow-hidden rounded-lg border bg-muted">
-                <iframe
-                  key={iframeKey}
-                  src={previewUrl}
-                  title="Landing preview"
-                  className="h-[520px] w-full bg-white"
-                />
-              </div>
-              <div className="flex items-start gap-2 rounded-md border bg-muted/40 p-2">
-                <input
-                  type="checkbox"
-                  id="lp-reviewed"
-                  checked={landingReviewed}
-                  onChange={(e) => toggleLandingReviewed(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <Label htmlFor="lp-reviewed" className="font-normal leading-tight cursor-pointer">
-                  I reviewed the landing page and it looks ready.
-                </Label>
-              </div>
-            </TabsContent>
-
-            {/* STEP 4 — Approval Summary */}
-            <TabsContent value="4" className="space-y-3 pt-4">
               <p className="text-xs text-muted-foreground">Review your decisions, then approve.</p>
               <div className="rounded-lg border divide-y">
                 {FAMILIES.map((f) => {
@@ -569,21 +520,12 @@ export default function ApproveCampusModal({
                     </div>
                   );
                 })}
-                <div className="flex items-center justify-between gap-3 p-2.5">
-                  <span className="text-sm font-medium">Landing Page Reviewed</span>
-                  {landingReviewed ? (
-                    <Badge className="bg-emerald-600 text-white text-[11px]">Yes ({useSchoolColors ? "school colors" : "default colors"})</Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-[11px]">Not yet</Badge>
-                  )}
-                </div>
               </div>
               {!canApprove && (
                 <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-800">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    Complete all steps before approving: at least one course code, all families researched
-                    (with at least one match), and landing page reviewed.
+                    Complete all steps before approving: at least one course code and all families researched (with at least one match).
                   </span>
                 </div>
               )}
