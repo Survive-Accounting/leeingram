@@ -453,7 +453,7 @@ export default function ApproveCampusModal({
                           <Input
                             value={familyCodes[f.key] ?? ""}
                             onChange={(e) => updateFamilyCode(f.key, e.target.value)}
-                            placeholder="e.g. ACCY 201"
+                            placeholder={`e.g. ${f.sampleCode}`}
                             className="h-8"
                           />
                         </td>
@@ -461,7 +461,7 @@ export default function ApproveCampusModal({
                           <Input
                             value={familyTitles[f.key] ?? ""}
                             onChange={(e) => updateFamilyTitle(f.key, e.target.value)}
-                            placeholder="e.g. Principles of Financial Accounting"
+                            placeholder={`e.g. ${f.sampleTitle}`}
                             className="h-8"
                           />
                         </td>
