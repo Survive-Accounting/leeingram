@@ -1622,7 +1622,11 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         <VaCampusAssignmentsDialog open={assignOpen} onClose={() => setAssignOpen(false)} schools={schools} />
       )}
       {canImportLeads && (
-        <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} />
+        <ImportLeadsDialog
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          defaultCampusId={lastFocusedCampusId}
+        />
       )}
     </>
   );
