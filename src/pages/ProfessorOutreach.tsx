@@ -92,6 +92,7 @@ interface Lead {
   follow_up_2_sent_at: string | null;
 }
 
+type TemplateKind = "initial" | "follow_up_1" | "follow_up_2" | "follow_up_3";
 interface Template {
   id: string;
   name: string;
@@ -99,7 +100,17 @@ interface Template {
   body: string;
   is_locked: boolean;
   is_active: boolean;
+  kind: TemplateKind;
 }
+
+const TEMPLATE_KIND_META: Record<TemplateKind, { label: string; helper: string }> = {
+  initial: { label: "Initial Email", helper: "First touch — sent manually from this tab." },
+  follow_up_1: { label: "Follow-up 1", helper: "Sent automatically 7 days after the initial." },
+  follow_up_2: { label: "Follow-up 2", helper: "Sent automatically 14 days after the initial." },
+  follow_up_3: { label: "Follow-up 3 (final)", helper: "Sent automatically 21 days after the initial. No more sends after this." },
+};
+const TEMPLATE_KIND_ORDER: TemplateKind[] = ["initial", "follow_up_1", "follow_up_2", "follow_up_3"];
+
 
 const STATUS_LABEL: Record<LeadStatus, string> = {
   not_sent: "Not Sent",
