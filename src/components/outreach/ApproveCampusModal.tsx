@@ -74,9 +74,25 @@ function googleUrl(q: string) {
 }
 
 function openExternal(url: string) {
-  // Force a brand new top-level tab; bypass any iframe / modal embedding.
-  const win = window.open(url, "_blank", "noopener,noreferrer");
-  if (win) win.opener = null;
+  // Use a synthesized anchor click so the new tab is opened by the top-level
+  // browsing context (escapes the preview iframe's COOP/COEP headers that
+  // otherwise cause ERR_BLOCKED_BY_RESPONSE on the first navigation).
+  try {
+    const top = window.top ?? window;
+    const doc = top.document;
+    const a = doc.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.style.display = "none";
+    doc.body.appendChild(a);
+    a.click();
+    doc.body.removeChild(a);
+  } catch {
+    // Cross-origin top access blocked — fall back to window.open.
+    const win = window.open(url, "_blank", "noopener,noreferrer");
+    if (win) win.opener = null;
+  }
 }
 
 export default function ApproveCampusModal({
