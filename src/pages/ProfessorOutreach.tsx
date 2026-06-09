@@ -1231,6 +1231,27 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             />
             🏈 SEC only
           </label>
+          {isLee && (
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none" title={`${archivedCount} archived`}>
+              <Checkbox
+                checked={showArchived}
+                onCheckedChange={(v) => setShowArchived(!!v)}
+              />
+              <Archive className="h-3 w-3" /> Archived ({archivedCount})
+            </label>
+          )}
+          {isLee && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleBatchEstimate}
+              disabled={estimating}
+              title="AI estimate of students per year for visible campuses"
+            >
+              {estimating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
+              Estimate students
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
