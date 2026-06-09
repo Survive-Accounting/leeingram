@@ -1132,7 +1132,73 @@ function SchoolsPanel() {
       {canAssignCampuses && (
         <VaCampusAssignmentsDialog open={assignOpen} onClose={() => setAssignOpen(false)} schools={schools} />
       )}
+      {canImportLeads && (
+        <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} />
+      )}
     </>
+  );
+}
+
+function exportSchoolsCsv(schools: School[]) {
+  const headers = ["school_name","slug","course_codes","approval_status","textbook_status","mascot","color_primary","color_secondary","color_tertiary"];
+  const escape = (v: any) => {
+    const s = v == null ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = schools.map((s) => [
+    s.school_name, s.slug, (s.course_codes ?? []).join("; "),
+    s.approval_status, s.textbook_status,
+    s.mascot ?? "", s.color_primary ?? "", s.color_secondary ?? "", s.color_tertiary ?? "",
+  ].map(escape).join(","));
+  const csv = [headers.join(","), ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `schools-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+type LeadType = "professors" | "bap_advisors" | "accounting_depts" | "cpa_alumni";
+
+function ImportLeadsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [leadType, setLeadType] = useState<LeadType>("professors");
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>Import Leads</DialogTitle>
+          <DialogDescription>
+            Pick a lead type, then upload its CSV. Each lead type uses its own column layout, so import one type at a time.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <Label className="text-xs">Lead type</Label>
+            <Select value={leadType} onValueChange={(v) => setLeadType(v as LeadType)}>
+              <SelectTrigger className="h-9 w-[260px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="professors">Professors</SelectItem>
+                <SelectItem value="bap_advisors" disabled>BAP Advisors (coming soon)</SelectItem>
+                <SelectItem value="accounting_depts" disabled>Accounting Departments (coming soon)</SelectItem>
+                <SelectItem value="cpa_alumni" disabled>CPA Alumni (coming soon)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {leadType === "professors" ? (
+            <ImportPanel />
+          ) : (
+            <div className="rounded border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              This lead type isn't available yet. We're focusing on Professors first.
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
