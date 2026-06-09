@@ -1512,7 +1512,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   return (
                     <tr key={s.id} className={`hover:bg-muted/30 ${isArchived ? "opacity-50" : ""}`}>
                       {isLee && (
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-3.5 align-top">
                           <Checkbox
                             checked={selectedIds.has(s.id)}
                             onCheckedChange={(v) => {
@@ -1525,7 +1525,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                           />
                         </td>
                       )}
-                      <td className="px-3 py-2 font-medium">
+                      <td className="px-3 py-3.5 font-medium align-top">
                         <span className="inline-flex items-center gap-1.5">
                           {s.school_name}
                           {s.is_sec && (
@@ -1536,10 +1536,10 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                           )}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-xs">
+                      <td className="px-3 py-3.5 text-xs align-top">
                         <InlineCourseCodesEditor school={s} onSaved={refetch} />
                       </td>
-                      <td className="px-3 py-2 text-right text-xs tabular-nums" title={tamTitle}>
+                      <td className="px-3 py-3.5 text-right text-xs tabular-nums align-top" title={tamTitle}>
                         {tam != null && tam > 0 ? (
                           <span>
                             {tam.toLocaleString()}
@@ -1555,7 +1555,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-right text-xs tabular-nums" title={tuitionTitle}>
+                      <td className="px-3 py-3.5 text-right text-xs tabular-nums align-top" title={tuitionTitle}>
                         {tuitionDisplay != null && tuitionDisplay > 0 ? (
                           <span className="inline-flex items-center gap-1">
                             ${Math.round(tuitionDisplay).toLocaleString()}
@@ -1569,28 +1569,59 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-3 py-2">
-                        <div className="flex justify-end items-center gap-1.5">
-                          {isApproved ? (
-                            <>
+                      <td className="px-3 py-3.5 align-top min-w-[180px]">
+                        <div className="flex flex-col items-stretch gap-1.5 ml-auto w-[170px]">
+                          <div className="flex items-center gap-1">
+                            {isApproved ? (
                               <Button
                                 size="sm"
                                 onClick={() => focusCampusForReview(s)}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 justify-center"
                               >
                                 <Check className="h-3.5 w-3.5" /> Approved
                               </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                onClick={() => focusCampusForReview(s)}
+                                className="flex-1 justify-center"
+                              >
+                                <Check className="h-3.5 w-3.5" /> Review
+                              </Button>
+                            )}
+                            {isApproved && (
                               <a href={`/outreach/school/${s.slug}`} target="_blank" rel="noreferrer">
-                                <Button size="sm" variant="ghost" title="Open landing page">
+                                <Button size="sm" variant="ghost" title="Open landing page" className="px-2">
                                   <ExternalLink className="h-3.5 w-3.5" />
                                 </Button>
                               </a>
-                            </>
-                          ) : (
-                            <Button size="sm" onClick={() => focusCampusForReview(s)}>
-                              <Check className="h-3.5 w-3.5" /> Review
+                            )}
+                          </div>
+                          {canImportLeads && (
+                            <Button
+                              size="sm"
+                              disabled={!isApproved}
+                              onClick={() => focusCampusForImport(s)}
+                              className={
+                                isApproved
+                                  ? "bg-[#CE1126] hover:bg-[#CE1126]/90 text-white justify-center"
+                                  : "justify-center"
+                              }
+                              variant={isApproved ? "default" : "outline"}
+                              title={isApproved ? "Import professor leads for this campus" : "Approve the campus first"}
+                            >
+                              <Download className="h-3.5 w-3.5" /> Import Leads
                             </Button>
                           )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled
+                            className="justify-center"
+                            title="Coming soon"
+                          >
+                            <BarChart3 className="h-3.5 w-3.5" /> View Metrics
+                          </Button>
                         </div>
                       </td>
                     </tr>
