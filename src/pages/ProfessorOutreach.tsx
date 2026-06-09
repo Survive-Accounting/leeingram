@@ -1374,9 +1374,22 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                 <tr className="text-left">
-                  <th className="px-3 py-2">Campus</th>
+                  <th className="px-3 py-2">
+                    <button type="button" onClick={() => toggleSort("name")} className="inline-flex items-center gap-1 hover:text-foreground">
+                      Campus {sortKey === "name" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+                    </button>
+                  </th>
                   <th className="px-3 py-2">Course Codes</th>
-                  <th className="px-3 py-2 text-right">Students / yr</th>
+                  <th className="px-3 py-2 text-right">
+                    <button type="button" onClick={() => toggleSort("students")} className="inline-flex items-center gap-1 hover:text-foreground">
+                      Students / yr {sortKey === "students" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+                    </button>
+                  </th>
+                  <th className="px-3 py-2 text-right">
+                    <button type="button" onClick={() => toggleSort("tuition")} className="inline-flex items-center gap-1 hover:text-foreground">
+                      Tuition / yr {sortKey === "tuition" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+                    </button>
+                  </th>
                   <th className="px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
