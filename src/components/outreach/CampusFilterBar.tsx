@@ -56,11 +56,10 @@ export const DEFAULT_CAMPUS_FILTERS: CampusFilters = {
 
 const CAMPUS_STATUS_OPTIONS: { value: CampusStatusFilter; label: string }[] = [
   { value: "all", label: "All" },
-  { value: "not_reviewed", label: "Not Reviewed" },
-  { value: "needs_review", label: "Needs Review" },
+  { value: "pending", label: "Pending" },
   { value: "approved", label: "Approved" },
   { value: "ready_for_outreach", label: "Ready for Outreach" },
-  { value: "assigned", label: "Assigned" },
+  { value: "emails_sent", label: "Emails Sent" },
 ];
 
 const ASSIGNMENT_OPTIONS: { value: AssignmentFilter; label: string }[] = [
