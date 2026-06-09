@@ -66,7 +66,23 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
       if (!kingId) throw new Error("King's VA account not found");
       if (!date) throw new Error("Pick a date first");
       const iso = fmtDateOnly(date);
-      const rows = campuses.map((c) => ({
+
+      // Find existing assignments for this VA + date to skip duplicates.
+      const { data: existing, error: existErr } = await (supabase as any)
+        .from("outreach_va_campus_assignments")
+        .select("campus_id")
+        .eq("va_account_id", kingId)
+        .eq("assigned_for_date", iso)
+        .in("campus_id", campuses.map((c) => c.id));
+      if (existErr) throw existErr;
+      const taken = new Set<string>((existing ?? []).map((r: any) => r.campus_id));
+      const toInsert = campuses.filter((c) => !taken.has(c.id));
+
+      if (toInsert.length === 0) {
+        return { insertedIds: [] as string[], iso };
+      }
+
+      const rows = toInsert.map((c) => ({
         va_account_id: kingId,
         campus_id: c.id,
         assigned_for_date: iso,
@@ -74,10 +90,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
       }));
       const { data, error } = await (supabase as any)
         .from("outreach_va_campus_assignments")
-        .upsert(rows, {
-          onConflict: "va_account_id,campus_id,assigned_for_date",
-          ignoreDuplicates: true,
-        })
+        .insert(rows)
         .select("id");
       if (error) throw error;
       return { insertedIds: (data ?? []).map((r: any) => r.id), iso };
