@@ -240,62 +240,47 @@ function useTodaySends(senderEmail: string | null) {
 // MAIN
 // ============================================================
 export default function ProfessorOutreachPage() {
-  const { isLee, canImportLeads, canEditTemplates } = useOutreachRole();
-  const [tab, setTab] = useState("dashboard");
+  const { isLee, canEditTemplates } = useOutreachRole();
+  const [tab, setTab] = useState("home");
 
   return (
     <AccessRestrictedGuard>
-      <div className="mx-auto max-w-7xl px-6 py-6">
+      <div className="mx-auto max-w-7xl px-6 py-8">
         <OutreachBanner />
-        <header className="mb-5">
+        <header className="mb-8 mt-2">
           <h1 className="text-2xl font-bold tracking-tight">Professor Outreach Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             {isLee
               ? "Manage leads, schools, templates, and outreach campaigns."
               : "Review schools, send outreach, and update lead status."}
           </p>
         </header>
 
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="flex flex-wrap h-auto">
-            <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-            <TabsTrigger value="ready">Ready to Send</TabsTrigger>
-            <TabsTrigger value="all-leads">All Leads</TabsTrigger>
-            <TabsTrigger value="metrics">Metrics</TabsTrigger>
-            <TabsTrigger value="schools">Schools</TabsTrigger>
-            <TabsTrigger value="campus-pages">Campus Pages</TabsTrigger>
-            {canImportLeads && <TabsTrigger value="import">Import</TabsTrigger>}
-            {canEditTemplates && <TabsTrigger value="templates">Templates</TabsTrigger>}
+        <Tabs value={tab} onValueChange={setTab} className="space-y-8">
+          <TabsList className="grid w-full grid-cols-5 h-12 gap-2 bg-muted/40 p-1.5">
+            <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
+            <TabsTrigger value="send" className="text-sm font-medium">Send Emails</TabsTrigger>
+            <TabsTrigger value="follow-ups" className="text-sm font-medium">Follow-ups</TabsTrigger>
+            <TabsTrigger value="schools" className="text-sm font-medium">Schools</TabsTrigger>
+            <TabsTrigger value="campus-pages" className="text-sm font-medium">Landing Pages</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="dashboard" className="mt-4">
+          <TabsContent value="home" className="mt-8 space-y-8">
             <DashboardPanel setTab={setTab} />
           </TabsContent>
-          <TabsContent value="ready" className="mt-4">
+          <TabsContent value="send" className="mt-8 space-y-8">
             <ReadyToSendPanel />
+            {canEditTemplates && <TemplatesPanel />}
           </TabsContent>
-          <TabsContent value="all-leads" className="mt-4">
+          <TabsContent value="follow-ups" className="mt-8 space-y-8">
             <AllLeadsPanel />
           </TabsContent>
-          <TabsContent value="metrics" className="mt-4">
-            <MetricsPanel />
-          </TabsContent>
-          <TabsContent value="schools" className="mt-4">
+          <TabsContent value="schools" className="mt-8 space-y-8">
             <SchoolsPanel />
           </TabsContent>
-          <TabsContent value="campus-pages" className="mt-4">
+          <TabsContent value="campus-pages" className="mt-8 space-y-8">
             <CampusPagesPanel />
           </TabsContent>
-          {canImportLeads && (
-            <TabsContent value="import" className="mt-4">
-              <ImportPanel />
-            </TabsContent>
-          )}
-          {canEditTemplates && (
-            <TabsContent value="templates" className="mt-4">
-              <TemplatesPanel />
-            </TabsContent>
-          )}
         </Tabs>
       </div>
     </AccessRestrictedGuard>
@@ -915,7 +900,7 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 // ============================================================
 
 function SchoolsPanel() {
-  const { canAssignCampuses } = useOutreachRole();
+  const { canAssignCampuses, canImportLeads } = useOutreachRole();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<School | null>(null);
@@ -924,6 +909,8 @@ function SchoolsPanel() {
   const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
   const [generating, setGenerating] = useState<null | "all" | string>(null);
   const [assignOpen, setAssignOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+
 
 
   const missingCount = useMemo(
@@ -1052,6 +1039,14 @@ function SchoolsPanel() {
             {isRefetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             Refresh
           </Button>
+          <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)}>
+            <Upload className="h-3.5 w-3.5" /> Export CSV
+          </Button>
+          {canImportLeads && (
+            <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+              <Upload className="h-3.5 w-3.5 rotate-180" /> Import
+            </Button>
+          )}
           <Button size="sm" onClick={() => open(undefined)}>
             <Plus className="h-3.5 w-3.5" /> Add School
           </Button>
@@ -1137,7 +1132,73 @@ function SchoolsPanel() {
       {canAssignCampuses && (
         <VaCampusAssignmentsDialog open={assignOpen} onClose={() => setAssignOpen(false)} schools={schools} />
       )}
+      {canImportLeads && (
+        <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} />
+      )}
     </>
+  );
+}
+
+function exportSchoolsCsv(schools: School[]) {
+  const headers = ["school_name","slug","course_codes","approval_status","textbook_status","mascot","color_primary","color_secondary","color_tertiary"];
+  const escape = (v: any) => {
+    const s = v == null ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = schools.map((s) => [
+    s.school_name, s.slug, (s.course_codes ?? []).join("; "),
+    s.approval_status, s.textbook_status,
+    s.mascot ?? "", s.color_primary ?? "", s.color_secondary ?? "", s.color_tertiary ?? "",
+  ].map(escape).join(","));
+  const csv = [headers.join(","), ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `schools-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+type LeadType = "professors" | "bap_advisors" | "accounting_depts" | "cpa_alumni";
+
+function ImportLeadsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [leadType, setLeadType] = useState<LeadType>("professors");
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>Import Leads</DialogTitle>
+          <DialogDescription>
+            Pick a lead type, then upload its CSV. Each lead type uses its own column layout, so import one type at a time.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <Label className="text-xs">Lead type</Label>
+            <Select value={leadType} onValueChange={(v) => setLeadType(v as LeadType)}>
+              <SelectTrigger className="h-9 w-[260px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="professors">Professors</SelectItem>
+                <SelectItem value="bap_advisors" disabled>BAP Advisors (coming soon)</SelectItem>
+                <SelectItem value="accounting_depts" disabled>Accounting Departments (coming soon)</SelectItem>
+                <SelectItem value="cpa_alumni" disabled>CPA Alumni (coming soon)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {leadType === "professors" ? (
+            <ImportPanel />
+          ) : (
+            <div className="rounded border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              This lead type isn't available yet. We're focusing on Professors first.
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
