@@ -1470,7 +1470,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                       Campus {sortKey === "name" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
                     </button>
                   </th>
-                  <th className="px-3 py-2">Course Codes</th>
+                  <th className="px-3 py-2">Landing Page</th>
                   <th className="px-3 py-2 text-right">
                     <button type="button" onClick={() => toggleSort("students")} className="inline-flex items-center gap-1 hover:text-foreground">
                       Students / yr {sortKey === "students" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
