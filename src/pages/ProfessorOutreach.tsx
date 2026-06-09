@@ -257,6 +257,12 @@ function useTodaySends(senderEmail: string | null) {
 export default function ProfessorOutreachPage() {
   const { isLee, canEditTemplates } = useOutreachRole();
   const [tab, setTab] = useState("home");
+  const [autoOpenImport, setAutoOpenImport] = useState(false);
+
+  const goImportProfessors = () => {
+    setAutoOpenImport(true);
+    setTab("schools");
+  };
 
   return (
     <AccessRestrictedGuard>
@@ -272,26 +278,24 @@ export default function ProfessorOutreachPage() {
         </header>
 
         <Tabs value={tab} onValueChange={setTab} className="space-y-8">
-          <TabsList className={`grid w-full ${isLee ? "grid-cols-5" : "grid-cols-4"} h-12 gap-2 bg-muted/40 p-1.5`}>
+          <TabsList className={`grid w-full ${isLee ? "grid-cols-4" : "grid-cols-3"} h-12 gap-2 bg-muted/40 p-1.5`}>
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
-            <TabsTrigger value="send" className="text-sm font-medium">Send Emails</TabsTrigger>
-            <TabsTrigger value="follow-ups" className="text-sm font-medium">Leads</TabsTrigger>
             <TabsTrigger value="schools" className="text-sm font-medium">Schools</TabsTrigger>
+            <TabsTrigger value="follow-ups" className="text-sm font-medium">Leads</TabsTrigger>
             {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Schedule</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="home" className="mt-8 space-y-8">
-            <DashboardPanel setTab={setTab} />
+            <DashboardPanel setTab={setTab} onImportProfessors={goImportProfessors} />
           </TabsContent>
-          <TabsContent value="send" className="mt-8 space-y-8">
-            <ReadyToSendPanel />
-            {canEditTemplates && <TemplatesPanel />}
+          <TabsContent value="schools" className="mt-8 space-y-8">
+            <SchoolsPanel
+              autoOpenImport={autoOpenImport}
+              onAutoOpenImportConsumed={() => setAutoOpenImport(false)}
+            />
           </TabsContent>
           <TabsContent value="follow-ups" className="mt-8 space-y-8">
             <LeadsTabContent />
-          </TabsContent>
-          <TabsContent value="schools" className="mt-8 space-y-8">
-            <SchoolsPanel />
           </TabsContent>
           {isLee && (
             <TabsContent value="schedule" className="mt-8 space-y-8">
@@ -311,7 +315,7 @@ const DAILY_TARGET = 50;
 // ============================================================
 // DASHBOARD
 // ============================================================
-function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
+function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) => void; onImportProfessors: () => void }) {
   const { user } = useAuth();
   const senderEmail = user?.email?.toLowerCase() ?? null;
   const { data: leads = [] } = useLeads();
@@ -417,7 +421,7 @@ function QuickActionsRow({
         title="Approve Campus Pages"
         subtitle="Required before email sends"
         metric={`${approvedCount} approved`}
-        onClick={() => setTab("schools")}
+        onClick={onImportProfessors}
       />
       <QuickAction
         icon={Send}
