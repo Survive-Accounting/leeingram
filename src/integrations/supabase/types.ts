@@ -1913,6 +1913,8 @@ export type Database = {
           adoption_tracks: Json
           ai_enrichment_raw_json: Json | null
           ai_enrichment_status: string | null
+          annual_tuition_in_state_cents: number | null
+          annual_tuition_out_state_cents: number | null
           approval_status: string
           approved_at: string | null
           approved_by: string | null
@@ -1993,6 +1995,10 @@ export type Database = {
           textbook_status: string
           textbook_track: string | null
           timezone: string
+          tuition_currency: string | null
+          tuition_estimated_at: string | null
+          tuition_notes: string | null
+          tuition_source_url: string | null
           updated_at: string
           use_school_colors: boolean | null
           warm_connection_notes: string | null
@@ -2011,6 +2017,8 @@ export type Database = {
           adoption_tracks?: Json
           ai_enrichment_raw_json?: Json | null
           ai_enrichment_status?: string | null
+          annual_tuition_in_state_cents?: number | null
+          annual_tuition_out_state_cents?: number | null
           approval_status?: string
           approved_at?: string | null
           approved_by?: string | null
@@ -2091,6 +2099,10 @@ export type Database = {
           textbook_status?: string
           textbook_track?: string | null
           timezone?: string
+          tuition_currency?: string | null
+          tuition_estimated_at?: string | null
+          tuition_notes?: string | null
+          tuition_source_url?: string | null
           updated_at?: string
           use_school_colors?: boolean | null
           warm_connection_notes?: string | null
@@ -2109,6 +2121,8 @@ export type Database = {
           adoption_tracks?: Json
           ai_enrichment_raw_json?: Json | null
           ai_enrichment_status?: string | null
+          annual_tuition_in_state_cents?: number | null
+          annual_tuition_out_state_cents?: number | null
           approval_status?: string
           approved_at?: string | null
           approved_by?: string | null
@@ -2189,6 +2203,10 @@ export type Database = {
           textbook_status?: string
           textbook_track?: string | null
           timezone?: string
+          tuition_currency?: string | null
+          tuition_estimated_at?: string | null
+          tuition_notes?: string | null
+          tuition_source_url?: string | null
           updated_at?: string
           use_school_colors?: boolean | null
           warm_connection_notes?: string | null
