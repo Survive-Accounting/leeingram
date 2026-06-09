@@ -193,16 +193,28 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec")
+        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
       const allowedApproval: ApprovalStatus[] = ["not_reviewed","needs_review","approved","needs_fix"];
       const allowedTextbook: TextbookStatus[] = ["same_textbook_confirmed","different_textbook","textbook_not_viewable","not_checked"];
+
+      const ids = (data ?? []).map((c: any) => c.id);
+      const tamById = new Map<string, any>();
+      if (ids.length) {
+        const { data: tams } = await (supabase as any)
+          .from("campus_tam_estimates")
+          .select("campus_id,tam_total_base,tam_intro1_base,tam_intro2_base,tam_intermediate1_base,tam_intermediate2_base,confidence_label")
+          .in("campus_id", ids);
+        (tams ?? []).forEach((t: any) => tamById.set(t.campus_id, t));
+      }
+
       return (data ?? []).map((c: any): School => {
         const codes = extractCourseCodes(c.course_codes_json);
         const colors = [c.color_primary, c.color_secondary, c.color_tertiary].filter(Boolean) as string[];
         const status = allowed.includes(c.landing_page_status) ? (c.landing_page_status as SchoolStatus) : "needs_review";
+        const tam = tamById.get(c.id);
         return {
           id: c.id,
           school_name: c.name ?? "",
@@ -230,6 +242,13 @@ function useSchools() {
           review_notes: c.review_notes ?? null,
           ready_for_outreach: !!c.ready_for_outreach,
           is_sec: !!c.is_sec,
+          archived_at: c.archived_at ?? null,
+          tam_total_base: tam?.tam_total_base ?? null,
+          tam_intro1_base: tam?.tam_intro1_base ?? null,
+          tam_intro2_base: tam?.tam_intro2_base ?? null,
+          tam_intermediate1_base: tam?.tam_intermediate1_base ?? null,
+          tam_intermediate2_base: tam?.tam_intermediate2_base ?? null,
+          tam_confidence_label: tam?.confidence_label ?? null,
         };
       });
     },
