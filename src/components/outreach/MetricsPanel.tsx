@@ -86,27 +86,27 @@ export default function MetricsPanel() {
   const overall = useMemo(() => {
     const sent = leads.filter(l => l.sent_at).length;
     const delivered = leads.filter(l => l.delivered_at).length;
-    const opened = leads.filter(l => l.first_opened_at || (l.opens_count || 0) > 0).length;
+    const opens = leads.reduce((acc, l) => acc + (l.opens_count || 0), 0);
     const clicked = leads.filter(l => l.first_clicked_at || (l.clicks_count || 0) > 0).length;
     const replied = leads.filter(l => l.replied_at).length;
     const bounced = leads.filter(l => l.bounced_at).length;
     const complained = leads.filter(l => l.complained_at).length;
-    const waitlist = signups.length;
-    return { sent, delivered, opened, clicked, replied, bounced, complained, waitlist };
+    const conversions = signups.length;
+    return { sent, delivered, opens, clicked, replied, bounced, complained, conversions };
   }, [leads, signups]);
 
   const rows = [
     { label: "Emails Sent", count: overall.sent, percentage: "—" },
     { label: "Delivered", count: overall.delivered, percentage: pct(overall.delivered, overall.sent) },
-    { label: "Opened", count: overall.opened, percentage: pct(overall.opened, overall.delivered) },
+    { label: "Opens", count: overall.opens, percentage: pct(overall.opens, overall.delivered) },
     { label: "Clicked", count: overall.clicked, percentage: pct(overall.clicked, overall.delivered) },
     { label: "Replied", count: overall.replied, percentage: pct(overall.replied, overall.delivered) },
     {
-      label: "Waitlist Signups",
-      count: overall.waitlist,
+      label: "Conversions",
+      count: overall.conversions,
       percentage: overall.clicked > 0
-        ? pct(overall.waitlist, overall.clicked)
-        : pct(overall.waitlist, overall.delivered),
+        ? pct(overall.conversions, overall.clicked)
+        : pct(overall.conversions, overall.delivered),
     },
     { label: "Bounced", count: overall.bounced, percentage: pct(overall.bounced, overall.sent) },
     { label: "Spam Complaints", count: overall.complained, percentage: pct(overall.complained, overall.delivered) },
@@ -138,11 +138,12 @@ export default function MetricsPanel() {
       const ls = leadsBySchool.get(s.id) || [];
       const sent = ls.filter(l => l.sent_at).length;
       const delivered = ls.filter(l => l.delivered_at).length;
-      const opened = ls.filter(l => l.first_opened_at || (l.opens_count || 0) > 0).length;
+      const opens = ls.reduce((acc, l) => acc + (l.opens_count || 0), 0);
+      const uniqueOpens = ls.filter(l => l.first_opened_at || (l.opens_count || 0) > 0).length;
       const clicked = ls.filter(l => l.first_clicked_at || (l.clicks_count || 0) > 0).length;
       const replied = ls.filter(l => l.replied_at).length;
-      const waitlist = signupsBySchool.get(s.id) || s.waitlist_count || 0;
-      return { school: s, leads: ls, sent, delivered, opened, clicked, replied, waitlist };
+      const conversions = signupsBySchool.get(s.id) || s.waitlist_count || 0;
+      return { school: s, leads: ls, sent, delivered, opens, uniqueOpens, clicked, replied, conversions };
     }).filter(r => r.sent > 0 || r.leads.length > 0)
       .sort((a, b) => b.sent - a.sent);
   }, [schools, leadsBySchool, signupsBySchool]);
@@ -244,10 +245,10 @@ export default function MetricsPanel() {
                       <th className="px-3 py-2.5">School</th>
                       <th className="px-3 py-2.5 text-right">Sent</th>
                       <th className="px-3 py-2.5 text-right">Delivered %</th>
-                      <th className="px-3 py-2.5 text-right">Open Rate</th>
+                      <th className="px-3 py-2.5 text-right">Opens</th>
                       <th className="px-3 py-2.5 text-right">Click Rate</th>
                       <th className="px-3 py-2.5 text-right">Reply Rate</th>
-                      <th className="px-3 py-2.5 text-right">Waitlist</th>
+                      <th className="px-3 py-2.5 text-right">Conversions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -266,10 +267,12 @@ export default function MetricsPanel() {
                             <td className="px-3 py-2.5 font-medium">{r.school.school_name}</td>
                             <td className="px-3 py-2.5 text-right tabular-nums">{r.sent}</td>
                             <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.delivered, r.sent)}</td>
-                            <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.opened, r.delivered)}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">
+                              {r.opens}<span className="ml-1 text-xs text-muted-foreground">({pct(r.uniqueOpens, r.delivered)})</span>
+                            </td>
                             <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.clicked, r.delivered)}</td>
                             <td className="px-3 py-2.5 text-right tabular-nums">{pct(r.replied, r.delivered)}</td>
-                            <td className="px-3 py-2.5 text-right tabular-nums">{r.waitlist}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums">{r.conversions}</td>
                           </tr>
                           {isOpen && (
                             <tr key={`${r.school.id}-detail`} className="bg-muted/10">
