@@ -1363,6 +1363,16 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               <SelectItem value="needs_fix">Needs Fix</SelectItem>
             </SelectContent>
           </Select>
+          {canImportLeads && (
+            <Button
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              className="bg-[#CE1126] hover:bg-[#CE1126]/90 text-white"
+              title="Import professor leads"
+            >
+              <Upload className="h-3.5 w-3.5 rotate-180" /> Import Leads
+            </Button>
+          )}
           {canAssignCampuses && (
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
               <Checkbox
