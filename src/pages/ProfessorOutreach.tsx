@@ -112,7 +112,7 @@ interface School {
 }
 
 export type AssignmentStatus = "not_assigned" | "assigned" | "in_progress" | "approved" | "blocked";
-export type CampusStatusFilter = "all" | "not_reviewed" | "needs_review" | "approved" | "ready_for_outreach" | "assigned";
+export type CampusStatusFilter = "all" | "pending" | "approved" | "ready_for_outreach" | "emails_sent";
 export type AssignmentFilter = "all" | "assigned" | "unassigned" | "king";
 
 export const ASSIGNMENT_STATUS_LABEL: Record<AssignmentStatus, string> = {
