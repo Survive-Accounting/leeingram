@@ -309,11 +309,13 @@ export default function StagingLandingPage() {
         <ContactForm />
       </div>
 
+      {/* Homework Helper temporarily hidden
       <div ref={coursesRef} id="demo-section" data-export-id="courses" data-export-label="Study Previewer">
         <LandingStudyPreviewerSection
           onJoinBeta={(slug) => requestAccess({ course: slug })}
         />
       </div>
+      */}
 
 
       <div data-export-id="footer" data-export-label="Footer">
