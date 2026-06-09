@@ -335,11 +335,8 @@ export function CampusTemplateView({ page }: { page: CampusPageRow }) {
       if (text.startsWith("book tutoring")) {
         e.preventDefault();
         e.stopPropagation();
-        setPillsOpen(true);
-        setTimeout(() => {
-          root.querySelector('[data-campus-pills-slot]')
-            ?.scrollIntoView({ behavior: "smooth", block: "center" });
-        }, 60);
+        root.querySelector('[data-campus-pills-slot]')
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
       } else if (text.startsWith("read reviews")) {
         e.preventDefault();
         e.stopPropagation();
@@ -368,11 +365,13 @@ export function CampusTemplateView({ page }: { page: CampusPageRow }) {
         {pillsMount &&
           createPortal(
             <BookTutoringPills
-              open={pillsOpen}
+              open
               courseCodes={page.course_codes}
               schoolName={page.id === "template-preview" ? null : page.school_name}
               useFamilyLabels={page.id === "template-preview"}
               onNotSeeingCourse={scrollToContactAndPrefill}
+              primaryColor={page.primary_color}
+              secondaryColor={page.secondary_color}
             />,
             pillsMount
           )}
