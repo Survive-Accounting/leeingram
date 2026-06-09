@@ -604,7 +604,7 @@ export default function ApproveCampusModal({
               title={!canApprove ? "Complete all 4 steps to approve" : ""}
             >
               {approve.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {aggregateTextbookStatus(familyStatus) === "different_textbook" ? "Save as Needs Fix" : "Approve Campus"}
+              Approve Campus
             </Button>
           </DialogFooter>
         </DialogContent>
