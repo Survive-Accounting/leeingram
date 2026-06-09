@@ -409,20 +409,20 @@ function QuickActionsRow({
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       <QuickAction
-        icon={Upload}
+        icon={LayoutGrid}
         step="Step #1"
+        title="Approve Campus Details"
+        subtitle="Required before importing professors"
+        metric={`${approvedCount} approved`}
+        onClick={() => setTab("schools")}
+      />
+      <QuickAction
+        icon={Upload}
+        step="Step #2"
         title="Import Professors"
         subtitle="For assigned campuses only"
         metric={`${totalEmailed} emailed`}
         onClick={onImportProfessors}
-      />
-      <QuickAction
-        icon={LayoutGrid}
-        step="Step #2"
-        title="Approve Campus Pages"
-        subtitle="Required before email sends"
-        metric={`${approvedCount} approved`}
-        onClick={() => setTab("schools")}
       />
       <QuickAction
         icon={Send}
@@ -1442,13 +1442,13 @@ type ImportRow = {
   campus_id: string | null;
 };
 
-function downloadImportTemplate() {
+function downloadImportTemplate(assignedSchools: string[] = []) {
   // Lazy load to avoid pulling xlsx into the main bundle on first paint
   import("xlsx").then((XLSX) => {
-    const ws = XLSX.utils.aoa_to_sheet([
-      ["email", "first_name", "last_name", "school_name"],
-      ["jdoe@example.edu", "Jane", "Doe", "University of Mississippi"],
-    ]);
+    const header = ["email", "first_name", "last_name", "school_name"];
+    const example = ["jdoe@example.edu", "Jane", "Doe", assignedSchools[0] ?? "University of Mississippi"];
+    const extraRows = assignedSchools.slice(1).map((name) => ["", "", "", name]);
+    const ws = XLSX.utils.aoa_to_sheet([header, example, ...extraRows]);
     ws["!cols"] = [{ wch: 32 }, { wch: 14 }, { wch: 14 }, { wch: 32 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Leads");
@@ -1637,9 +1637,12 @@ function ImportPanel() {
             Required column: <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>school_name</code>.
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={downloadImportTemplate}>
-          <Upload className="h-3.5 w-3.5 rotate-180" /> Download Excel Template
-        </Button>
+        <div className="flex flex-col items-end gap-1">
+          <Button size="sm" variant="outline" onClick={() => downloadImportTemplate(assignedCampuses.map((c) => c.name))}>
+            <Upload className="h-3.5 w-3.5 rotate-180" /> Download Excel Template
+          </Button>
+          <p className="text-xs italic text-muted-foreground">(Includes assigned schools)</p>
+        </div>
       </div>
 
       {noAssignments && (
