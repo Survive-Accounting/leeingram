@@ -739,22 +739,28 @@ function StatCard({ label, value, highlight }: { label: string; value: any; high
 }
 
 function QuickAction({
-  icon: Icon, title, subtitle, onClick,
+  icon: Icon, step, title, subtitle, metric, onClick,
 }: {
-  icon: any; title: string; subtitle: string; onClick: () => void;
+  icon: any; step: string; title: string; subtitle: string; metric: string; onClick: () => void;
 }) {
   return (
     <button
       onClick={onClick}
-      className="group flex items-center gap-4 rounded-xl border border-border bg-card p-5 text-left transition-all hover:border-primary/40 hover:shadow-md hover:shadow-primary/10 active:scale-[0.99]"
+      className="group flex flex-col gap-3 rounded-xl border border-border bg-card p-5 text-left transition-all hover:border-primary/40 hover:shadow-md hover:shadow-primary/10 active:scale-[0.99]"
     >
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary/15">
-        <Icon className="h-5 w-5" />
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary/15">
+          <Icon className="h-4 w-4" />
+        </div>
+        <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          {step}
+        </div>
       </div>
-      <div className="min-w-0 flex-1">
-        <div className="font-semibold leading-tight">{title}</div>
-        <div className="mt-0.5 text-xs text-muted-foreground">{subtitle}</div>
+      <div>
+        <div className="text-base font-semibold leading-tight">{title}</div>
+        <div className="mt-1 text-xs text-muted-foreground">{subtitle}</div>
       </div>
+      <div className="mt-auto pt-1 text-xs font-medium text-foreground/80">{metric}</div>
     </button>
   );
 }
