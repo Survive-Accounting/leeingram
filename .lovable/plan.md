@@ -1,41 +1,49 @@
+# Assign-to-King on the Campuses Tab
+
 ## Goal
-Make importing leads faster and richer: surface an Import button next to the Approved filter, replace the Excel template with a shared Google Sheet, capture a "PhD" prefix per professor, and let the importer pre-select a campus (with King unrestricted to today's assignments).
+Give Lee a fast way to bulk-assign campuses to King directly from the Campuses tab, dropping them onto a specific day on King's outreach calendar. Sundays and Mondays are not assignable. The existing Schedule (VA campus assignments) tab is retired in favor of this flow.
 
-## Changes
+## UX
 
-### 1. Schema (`outreach_leads`)
-- Add column `is_phd boolean NOT NULL DEFAULT false`.
+### Campuses tab — new selection toolbar (Lee only)
+- Add a **checkbox column** as the first column of the campuses table. Header checkbox = select all currently filtered rows.
+- When 1+ rows are selected, a sticky action bar appears above the table:
+  - `N selected` · `Clear`
+  - **Assign to King** button (navy, `Calendar` icon)
+- Visible only when `isLee` — VAs see no checkboxes, no button.
 
-### 2. `src/pages/ProfessorOutreach.tsx` — Campuses tab toolbar
-- Add a second **Import** button **under** the Approved status dropdown (left side of the toolbar), styled red:
-  - `variant="default"` + `className="bg-[#CE1126] hover:bg-[#CE1126]/90 text-white"`, icon `Upload` rotated 180.
-  - Reuses the existing `setImportOpen(true)` handler — same modal, same dropdown-like behavior.
-- Keep the existing top-right "Import" outline button as-is (it can stay; both open the same modal). Confirm with Lee in build if he'd rather remove the duplicate.
-- Add `onReview` per-row support: when a user clicks **Review** on a campus row, pass `campusId` into `ImportLeadsDialog` via new state `importDefaultCampusId`. (Note: Review currently opens the approve flow — we'll add a small "Import leads" action to the row's overflow menu too, defaulting to that campus.)
+### "Assign to King" modal
+- Title: *Assign N campus(es) to King*
+- Body:
+  - Compact summary list of selected campus names (scrollable, max ~6 visible).
+  - **shadcn `Calendar`** in single-date mode.
+    - `disabled` prop disables every Sunday and Monday, plus past dates.
+    - Default month: current month. No date pre-selected.
+  - Helper text: *"Sundays and Mondays are off-days. Pick any Tue–Sat."*
+- Footer: `Cancel` · **Assign to [Fri, Jun 13]** (disabled until a valid date is picked).
+- On confirm:
+  - Insert one row per selected campus into `outreach_va_campus_assignments` with `va_account_id = King's id`, `assigned_for_date = picked date`, `assigned_by_email = lee's email`.
+  - Use Postgres conflict handling so re-assigning a campus already on that date is a silent no-op (don't error the whole batch).
+  - Toast: *"Assigned N campuses to King for Fri, Jun 13"* — include a quick "Undo" that deletes the just-inserted rows.
+  - Clear selection, close modal, invalidate relevant queries.
 
-### 3. `ImportLeadsDialog` / `ImportPanel`
-- New prop `defaultCampusId?: string` threaded into `ImportPanel`.
-- Add a **Campus** Select at the top of `ImportPanel` (above the upload input):
-  - Options = all approved campuses (see #4).
-  - Default value = `defaultCampusId` if provided.
-  - When a file is parsed, every row whose `school_name` doesn't auto-match is pre-filled with the selected campus.
-  - Per-row Select stays, so VAs can still override per row.
-- Replace **Download Excel Template** button with **Open Google Sheet Template** button:
-  - Link: `https://docs.google.com/spreadsheets/d/1qKxojll0uBmAum9ePnColg3OlZNCJJEbJkunIR51VEg/edit?usp=sharing`
-  - Opens in new tab; helper text: "Make a copy, fill it in, then File → Download → CSV and upload below."
-  - Delete `downloadImportTemplate` and the lazy `xlsx` template generation (keep `.xlsx` parsing in `onFile` for back-compat).
-- Add `is_phd` to `ImportRow` and parsing:
-  - Header normalization already lowercases; accept `phd_or_no`, `phd`, `is_phd` → truthy if value in {`yes`, `y`, `true`, `1`}.
-  - Show a "PhD" column in the preview table (Yes/No badge).
-  - Include `is_phd` in the `outreach_leads` insert payload.
+### Retire the Schedule tab
+- Remove the `schedule` `TabsTrigger` + `TabsContent` from `ProfessorOutreach.tsx`.
+- Delete (or stop importing) `ScheduleWeekGrid`.
+- King's view of "what's assigned to me today" continues to work — `useAssignedCampuses` already filters to today's assignments.
 
-### 4. `useAssignedCampuses` (campus dropdown scope)
-- Change the VA branch to fetch all approved campuses instead of today's assignments only:
-  - Query `campuses` where `approval_status = 'approved'`, ordered by name.
-  - Keeps Lee on the same query path; King now sees the full approved list.
-- Drop the "no assignments" warning banner (no longer applicable) — show nothing when the list is non-empty.
+## Technical notes
+
+- **Files touched**
+  - `src/pages/ProfessorOutreach.tsx` — checkbox column, selection state, sticky action bar, modal, tab removal.
+  - `src/components/outreach/AssignToKingModal.tsx` (new) — calendar + confirm logic + insert mutation.
+  - `src/components/outreach/ScheduleWeekGrid.tsx` — remove import and references (file can stay in repo, or be deleted in a follow-up).
+- **King lookup** — find King's `va_accounts.id` once via `role = 'lead_va'` (mirrors existing `ScheduleWeekGrid` logic). Cache with React Query.
+- **Disabled days** — `disabled={(date) => { const d = date.getDay(); return d === 0 || d === 1 || date < startOfToday; }}` on the shadcn `Calendar`.
+- **No schema changes** — reuses `outreach_va_campus_assignments` exactly as today.
+- **Access guard** — gate the checkbox column, action bar, and modal on the existing `isLee` value already in `ProfessorOutreach.tsx`.
 
 ## Out of scope
-- Wiring `is_phd` into email templates (Lee asked to defer).
-- Removing the existing top-right Import button.
-- Any change to the actual "Review" modal flow beyond passing a default campus to the import dialog.
+- Drag-and-drop between days.
+- Editing/removing assignments from the Campuses tab (still possible via row context, future work).
+- Assigning to any VA other than King.
