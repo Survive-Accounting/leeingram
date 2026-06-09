@@ -37,6 +37,7 @@ import OutreachBanner from "@/components/outreach/OutreachBanner";
 import ScheduleWeekGrid from "@/components/outreach/ScheduleWeekGrid";
 import AssignToKingModal from "@/components/outreach/AssignToKingModal";
 import StudentLeadsPanel from "@/components/outreach/StudentLeadsPanel";
+import CampusFilterBar, { DEFAULT_CAMPUS_FILTERS, type CampusFilters } from "@/components/outreach/CampusFilterBar";
 
 import { useOutreachRole } from "@/hooks/useOutreachRole";
 import { useVaAccount } from "@/hooks/useVaAccount";
@@ -1134,13 +1135,11 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   };
   const [editing, setEditing] = useState<School | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "archived">("all");
-  const showArchived = statusFilter === "archived";
+  const [filters, setFilters] = useState<CampusFilters>(DEFAULT_CAMPUS_FILTERS);
+  const showArchived = filters.includeArchived;
   const [generating, setGenerating] = useState<null | "all" | string>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [assignedOnly, setAssignedOnly] = useState(false);
-  const [secOnly, setSecOnly] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [assignKingOpen, setAssignKingOpen] = useState(false);
   const [bulkArchiving, setBulkArchiving] = useState(false);
@@ -1155,6 +1154,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else { setSortKey(k); setSortDir(k === "name" ? "asc" : "desc"); }
   };
+  // Keep search in sync from the filter bar.
+  useEffect(() => { setSearch(filters.search); }, [filters.search]);
+
 
   const { data: assignedSchoolIds = new Set<string>() } = useQuery({
     queryKey: ["outreach-assigned-school-ids"],
