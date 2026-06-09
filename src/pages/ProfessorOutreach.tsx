@@ -1579,7 +1579,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                             <>
                               <Button
                                 size="sm"
-                                onClick={() => setReviewing(s)}
+                                onClick={() => focusCampusForReview(s)}
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white"
                               >
                                 <Check className="h-3.5 w-3.5" /> Approved
@@ -1591,7 +1591,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                               </a>
                             </>
                           ) : (
-                            <Button size="sm" onClick={() => setReviewing(s)}>
+                            <Button size="sm" onClick={() => focusCampusForReview(s)}>
                               <Check className="h-3.5 w-3.5" /> Review
                             </Button>
                           )}
