@@ -409,21 +409,21 @@ function QuickActionsRow({
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       <QuickAction
-        icon={Upload}
+        icon={LayoutGrid}
         step="Step #1"
+        title="Approve Campus Details"
+        subtitle="Required before importing professors"
+        metric={`${approvedCount} approved`}
+        onClick={() => setTab("schools")}
+      />
+      <QuickAction
+        icon={Upload}
+        step="Step #2"
         title="Import Professors"
         subtitle="For assigned campuses only"
         metric={`${totalEmailed} emailed`}
         onClick={onImportProfessors}
-      />
-      <QuickAction
-        icon={LayoutGrid}
-        step="Step #2"
-        title="Approve Campus Pages"
-        subtitle="Required before email sends"
-        metric={`${approvedCount} approved`}
-        onClick={() => setTab("schools")}
-      />
+      />},
       <QuickAction
         icon={Send}
         step="Step #3"
