@@ -1892,33 +1892,17 @@ function downloadImportTemplate(assignedSchools: string[] = []) {
 }
 
 function useAssignedCampuses() {
-  const { isLee } = useOutreachRole();
-  const { vaAccount } = useVaAccount();
   return useQuery({
-    queryKey: ["assigned-campuses", isLee ? "all" : vaAccount?.id ?? "none"],
+    queryKey: ["approved-campuses-for-import"],
     queryFn: async (): Promise<{ id: string; name: string }[]> => {
-      if (isLee) {
-        const { data, error } = await (supabase as any)
-          .from("campuses").select("id,name").order("name");
-        if (error) throw error;
-        return data ?? [];
-      }
-      if (!vaAccount?.id) return [];
-      // VAs only see TODAY's campuses (America/Chicago).
-      const todayChicago = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Chicago",
-        year: "numeric", month: "2-digit", day: "2-digit",
-      }).format(new Date()); // yyyy-mm-dd
       const { data, error } = await (supabase as any)
-        .from("outreach_va_campus_assignments")
-        .select("campus_id, assigned_for_date, campuses(id,name)")
-        .eq("va_account_id", vaAccount.id)
-        .eq("assigned_for_date", todayChicago);
+        .from("campuses")
+        .select("id,name,approval_status,archived_at")
+        .eq("approval_status", "approved")
+        .is("archived_at", null)
+        .order("name");
       if (error) throw error;
-      return (data ?? [])
-        .map((r: any) => r.campuses)
-        .filter(Boolean)
-        .sort((a: any, b: any) => a.name.localeCompare(b.name));
+      return (data ?? []).map((r: any) => ({ id: r.id, name: r.name }));
     },
   });
 }
