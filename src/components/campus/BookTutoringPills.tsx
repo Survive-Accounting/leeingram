@@ -3,6 +3,7 @@ import {
   getSquareLinkForCourseCode,
   SQUARE_FALLBACK_URL,
 } from "@/lib/squareBookingLinks";
+import { supabase } from "@/integrations/supabase/client";
 
 const NAVY = "#14213D";
 const RED = "#CE1126";
@@ -23,7 +24,9 @@ interface Props {
   useFamilyLabels?: boolean;
   primaryColor?: string | null;
   secondaryColor?: string | null;
+  campusSlug?: string | null;
 }
+
 
 // Parse #RRGGBB into [r,g,b]
 function hexToRgb(hex: string): [number, number, number] | null {
@@ -56,6 +59,7 @@ export default function BookTutoringPills({
   useFamilyLabels = false,
   primaryColor,
   secondaryColor,
+  campusSlug,
 }: Props) {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [email, setEmail] = useState("");
@@ -79,16 +83,32 @@ export default function BookTutoringPills({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedIdx === null) return;
-    const trimmed = email.trim();
+    const trimmed = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       setError("Please enter a valid email.");
       return;
     }
     setError(null);
     const code = useFamilyLabels ? DEFAULT_CODES[selectedIdx] : displayCodes[selectedIdx];
+
+    // Fire-and-forget lead capture; do not block redirect.
+    void supabase
+      .from("outreach_student_leads")
+      .insert({
+        email: trimmed,
+        campus_slug: campusSlug ?? null,
+        school_name: schoolName ?? null,
+        course_code: code,
+        source: "campus_landing_pill",
+        user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+        referrer: typeof document !== "undefined" ? document.referrer || null : null,
+      })
+      .then(() => {}, () => {});
+
     const url = getSquareLinkForCourseCode(code) ?? SQUARE_FALLBACK_URL;
     window.location.href = url;
   };
+
 
   return (
     <div
