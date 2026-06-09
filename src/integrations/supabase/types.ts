@@ -6330,23 +6330,29 @@ export type Database = {
       outreach_va_campus_assignments: {
         Row: {
           assigned_by_email: string | null
+          assigned_for_date: string | null
           campus_id: string
           created_at: string
           id: string
+          notes: string | null
           va_account_id: string
         }
         Insert: {
           assigned_by_email?: string | null
+          assigned_for_date?: string | null
           campus_id: string
           created_at?: string
           id?: string
+          notes?: string | null
           va_account_id: string
         }
         Update: {
           assigned_by_email?: string | null
+          assigned_for_date?: string | null
           campus_id?: string
           created_at?: string
           id?: string
+          notes?: string | null
           va_account_id?: string
         }
         Relationships: [
