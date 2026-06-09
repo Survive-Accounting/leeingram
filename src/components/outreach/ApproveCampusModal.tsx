@@ -253,23 +253,17 @@ export default function ApproveCampusModal({
         use_school_colors: useSchoolColors,
         colors_reviewed: true,
         landing_page_reviewed: true,
+        approval_status: "approved",
+        approved_at: new Date().toISOString(),
+        approved_by: user?.email ?? null,
+        ready_for_outreach: true,
       };
-      if (textbookStatus === "different_textbook") {
-        payload.approval_status = "needs_fix";
-        payload.ready_for_outreach = false;
-      } else {
-        payload.approval_status = "approved";
-        payload.approved_at = new Date().toISOString();
-        payload.approved_by = user?.email ?? null;
-        payload.ready_for_outreach = true;
-      }
       const { error } = await (supabase as any).from("campuses").update(payload).eq("id", school.id);
       if (error) throw error;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["outreach-schools"] });
-      const t = aggregateTextbookStatus(familyStatus);
-      toast.success(t === "different_textbook" ? "Saved — flagged Needs Fix" : "Campus approved & ready for outreach");
+      toast.success("Campus approved & ready for outreach");
       onClose();
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
@@ -558,11 +552,10 @@ export default function ApproveCampusModal({
                 })}
               </div>
               {aggregateTextbookStatus(familyStatus) === "different_textbook" && (
-                <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-800">
+                <div className="flex items-start gap-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2 text-xs text-blue-800">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    At least one course uses a different textbook. Approving will flag this campus
-                    <strong> Needs Fix</strong>. Affected courses will show "Join Waitlist" instead of booking.
+                    Courses marked "Different Textbook" will show a "Join Waitlist" email capture instead of a booking link. Campus will still be approved.
                   </span>
                 </div>
               )}
@@ -611,7 +604,7 @@ export default function ApproveCampusModal({
               title={!canApprove ? "Complete all 4 steps to approve" : ""}
             >
               {approve.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {aggregateTextbookStatus(familyStatus) === "different_textbook" ? "Save as Needs Fix" : "Approve Campus"}
+              Approve Campus
             </Button>
           </DialogFooter>
         </DialogContent>

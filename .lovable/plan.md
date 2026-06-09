@@ -1,25 +1,19 @@
-# Promote "Research Tools" to a hero button
+## Goal
+A campus with one or more courses marked "Different Textbook" should still be **approved** — not flagged as Needs Fix. Per-course textbook status simply changes the booking CTA (booking link vs. "Join Waitlist" email field) downstream.
 
-Single file: `src/components/outreach/ApproveCampusModal.tsx`.
+## Changes (single file: `src/components/outreach/ApproveCampusModal.tsx`)
 
-## Move
-- Remove the `<Sheet>...Research Tools...</Sheet>` block from the header `DialogTitle` row (lines ~275–354). Keep the `Auto-saved` indicator where it is.
-- Re-mount the same `<Sheet>` immediately **after** the stepper (the `Course Details → Textbook Research → Approval` strip), wrapped in a centered container with generous top spacing (`mt-8`/`pt-2`, `flex justify-center`, `mb-2`).
+1. **`approve` mutation (lines 242–276)** — remove the `different_textbook` branch. Always set:
+   - `approval_status = "approved"`
+   - `approved_at`, `approved_by`
+   - `ready_for_outreach = true`
+   - Still persist `textbook_status` and `course_family_status_json` so downstream booking logic can decide per course.
+   - Success toast: always "Campus approved & ready for outreach".
 
-## Restyle the trigger button
-Replace the small outline button with a "powerful, fiery, glowing" CTA — still a `<Button>` so click/Sheet semantics are unchanged:
+2. **Footer button (line 614)** — always read "Approve Campus" (drop the "Save as Needs Fix" variant).
 
-- Size: large (`h-11 px-7 text-sm font-semibold`), pill (`rounded-full`).
-- Fill: warm fiery gradient — `bg-gradient-to-r from-orange-500 via-red-500 to-rose-600`, white text.
-- Glow: layered shadow + ring — `shadow-[0_0_24px_-4px_rgba(244,63,94,0.65),0_0_48px_-12px_rgba(249,115,22,0.55)]`, hover boosts intensity.
-- Animated ember halo: absolutely-positioned blurred sibling div with the same gradient, `blur-xl opacity-60 animate-pulse`, behind the button (wrapper `relative inline-block`).
-- Icon: `Sparkles` (or keep `Search`) at `h-4 w-4`, with a subtle `drop-shadow`.
-- Hover: `hover:brightness-110 hover:scale-[1.02] transition`.
-- Keep `<SheetTrigger asChild>` so it remains the trigger.
-
-No other behavior, content, props, or sheet content changes. Applies to both Step 1 (Course Details) and Step 2 (Textbook Research) because the header is shared.
+3. **Warning banner on Step 2 (lines 560–568)** — replace the amber "will flag Needs Fix" message with a neutral info note: "Courses marked 'Different Textbook' will show a 'Join Waitlist' email capture instead of a booking link. Campus will still be approved."
 
 ## Out of scope
-- Sheet contents.
-- Stepper, table, footer buttons.
-- New deps — pure Tailwind + existing lucide icons.
+- Booking link vs. waitlist rendering on the public side (already keyed off per-course `course_family_status_json` / `textbook_status`; no change requested here).
+- Any DB schema / migration changes.
