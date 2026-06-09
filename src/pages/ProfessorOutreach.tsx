@@ -311,7 +311,7 @@ export default function ProfessorOutreachPage() {
   );
 }
 
-const DAILY_TARGET = 50;
+const DAILY_TARGET = 20;
 
 // ============================================================
 // DASHBOARD
