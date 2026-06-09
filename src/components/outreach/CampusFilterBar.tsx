@@ -88,11 +88,13 @@ type Props = {
   totalCount: number;
   filteredCount: number;
   archivedCount: number;
+  studentsTotal?: number;
+  studentsMissingCount?: number;
   rightSlot?: React.ReactNode;
 };
 
 export default function CampusFilterBar({
-  filters, onChange, states, regions, batches, totalCount, filteredCount, archivedCount, rightSlot,
+  filters, onChange, states, regions, batches, totalCount, filteredCount, archivedCount, studentsTotal, studentsMissingCount, rightSlot,
 }: Props) {
   const { user } = useAuth();
   const qc = useQueryClient();
