@@ -21,7 +21,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Lock, Plus, Check,
+  Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Download, Lock, Plus, Check,
   Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown, ChevronDown, Calendar as CalendarIcon,
 } from "lucide-react";
 import { useIsLee } from "@/components/AccessRestrictedGuard";
