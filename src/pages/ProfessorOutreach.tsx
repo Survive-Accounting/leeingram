@@ -784,16 +784,21 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
   const canIncludeLanding = school?.landing_page_status === "approved";
 
   const firstName = (lead?.first_name ?? "").trim() || "there";
+  const canIncludeSurviveLink = !!(school && school.landing_page_status === "approved");
+  const surviveLinkUrl = canIncludeSurviveLink && school
+    ? `${window.location.origin}/outreach/school/${school.slug}`
+    : "https://surviveaccounting.com";
   const merged = useMemo(() => {
     if (!active) return { subject: "", body: "" };
     let body = active.body
       .replace(/\[First Name\]/g, firstName)
-      .replace(/\[Booking Link\]/g, "https://surviveaccounting.com/book");
+      .replace(/\[Booking Link\]/g, "https://surviveaccounting.com/book")
+      .replace(/\[SurviveAccounting\.com\]/g, `SurviveAccounting.com → ${surviveLinkUrl}`);
     if (includeLanding && canIncludeLanding && school) {
       body += `\n\nA quick landing page made for your students:\n${window.location.origin}/outreach/school/${school.slug}`;
     }
     return { subject: active.subject.replace(/\[First Name\]/g, firstName), body };
-  }, [active, firstName, includeLanding, canIncludeLanding, school]);
+  }, [active, firstName, includeLanding, canIncludeLanding, school, surviveLinkUrl]);
 
   const send = useMutation({
     mutationFn: async () => {
@@ -839,6 +844,13 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
                 Body {active.is_locked && <Lock className="h-3 w-3 text-muted-foreground" />}
               </Label>
               <Textarea value={merged.body} readOnly={active.is_locked} rows={12} className="mt-1 font-mono text-xs" />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                <span className="font-mono">SurviveAccounting.com</span> links to{" "}
+                <a href={surviveLinkUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  {surviveLinkUrl}
+                </a>{" "}
+                {canIncludeSurviveLink ? "(campus landing page)" : "(no approved campus page — falls back to marketing site)"}
+              </p>
             </div>
             {canIncludeLanding && (
               <div className="flex items-center gap-2">
@@ -1753,7 +1765,7 @@ function TemplateFormDialog({ open, template, onClose }: { open: boolean; templa
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{template ? "Edit template" : "New template"}</DialogTitle>
-          <DialogDescription>Use <code>[First Name]</code> and <code>[Booking Link]</code> as merge tags.</DialogDescription>
+          <DialogDescription>Use <code>[First Name]</code>, <code>[Booking Link]</code>, and <code>[SurviveAccounting.com]</code> as merge tags. <code>[SurviveAccounting.com]</code> renders as a hyperlink to the professor's campus landing page (or surviveaccounting.com if none).</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <Field label="Name"><Input value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>

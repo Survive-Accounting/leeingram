@@ -30,11 +30,18 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
-function renderHtml(body: string) {
-  // Plain text → simple HTML with paragraphs preserving line breaks
-  const paras = body.split(/\n\n+/).map((p) =>
-    `<p style="margin:0 0 14px;line-height:1.55;color:#1f2937;font-size:15px;">${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`
-  ).join("");
+// SurviveAccounting.com merge-tag token placeholder used during HTML rendering
+const SA_LINK_TOKEN = "@@SA_LINK@@";
+
+function renderHtml(body: string, surviveLinkUrl: string) {
+  // Replace token with an actual anchor; everything else gets HTML-escaped
+  const paras = body.split(/\n\n+/).map((p) => {
+    const parts = p.split(SA_LINK_TOKEN);
+    const escaped = parts.map((piece) => escapeHtml(piece).replace(/\n/g, "<br/>"));
+    const anchor = `<a href="${escapeHtml(surviveLinkUrl)}" style="color:#CE1126;text-decoration:underline;">SurviveAccounting.com</a>`;
+    const joined = escaped.join(anchor);
+    return `<p style="margin:0 0 14px;line-height:1.55;color:#1f2937;font-size:15px;">${joined}</p>`;
+  }).join("");
   return `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:600px;">${paras}</div>`;
 }
 
@@ -97,7 +104,8 @@ Deno.serve(async (req) => {
     }
 
     let landingUrl: string | null = null;
-    if (body.include_landing_page && lead.school_id) {
+    let schoolApproved = false;
+    if (lead.school_id) {
       const { data: school } = await admin
         .from("outreach_schools")
         .select("slug, landing_page_status")
@@ -106,8 +114,12 @@ Deno.serve(async (req) => {
       if (school?.landing_page_status === "approved") {
         const origin = req.headers.get("origin") ?? "https://learn.surviveaccounting.com";
         landingUrl = `${origin}/outreach/school/${school.slug}`;
+        schoolApproved = true;
       }
     }
+
+    // SurviveAccounting.com link: campus landing if approved, else marketing site
+    const surviveLinkUrl = landingUrl ?? "https://surviveaccounting.com";
 
     // Active template
     const { data: template, error: tplErr } = await admin
@@ -124,11 +136,18 @@ Deno.serve(async (req) => {
     const firstName = (lead.first_name ?? "").trim() || "there";
     let mergedBody = template.body
       .replace(/\[First Name\]/g, firstName)
-      .replace(/\[Booking Link\]/g, BOOKING_LINK);
-    if (landingUrl) {
+      .replace(/\[Booking Link\]/g, BOOKING_LINK)
+      .replace(/\[SurviveAccounting\.com\]/g, SA_LINK_TOKEN);
+
+    // Optional: also append a trailing landing-page paragraph when explicitly requested
+    if (body.include_landing_page && schoolApproved && landingUrl) {
       mergedBody += `\n\nA quick landing page made for your students:\n${landingUrl}`;
     }
+
     const subject = template.subject.replace(/\[First Name\]/g, firstName);
+
+    // Plain-text version: replace token with "SurviveAccounting.com (URL)"
+    const textBody = mergedBody.replaceAll(SA_LINK_TOKEN, `SurviveAccounting.com (${surviveLinkUrl})`);
 
     const resendRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -141,8 +160,8 @@ Deno.serve(async (req) => {
         to: [lead.email],
         reply_to: REPLY_TO,
         subject,
-        html: renderHtml(mergedBody),
-        text: mergedBody,
+        html: renderHtml(mergedBody, surviveLinkUrl),
+        text: textBody,
         tags: [
           { name: "lead_id", value: lead.id },
           { name: "campaign", value: "professor_outreach" },
