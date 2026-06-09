@@ -1,0 +1,1 @@
+ALTER TABLE public.outreach_leads ADD COLUMN IF NOT EXISTS is_phd boolean NOT NULL DEFAULT false;
