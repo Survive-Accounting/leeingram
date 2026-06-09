@@ -900,7 +900,7 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 // ============================================================
 
 function SchoolsPanel() {
-  const { canAssignCampuses } = useOutreachRole();
+  const { canAssignCampuses, canImportLeads } = useOutreachRole();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<School | null>(null);
@@ -909,6 +909,8 @@ function SchoolsPanel() {
   const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
   const [generating, setGenerating] = useState<null | "all" | string>(null);
   const [assignOpen, setAssignOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+
 
 
   const missingCount = useMemo(
