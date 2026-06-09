@@ -240,62 +240,47 @@ function useTodaySends(senderEmail: string | null) {
 // MAIN
 // ============================================================
 export default function ProfessorOutreachPage() {
-  const { isLee, canImportLeads, canEditTemplates } = useOutreachRole();
-  const [tab, setTab] = useState("dashboard");
+  const { isLee, canEditTemplates } = useOutreachRole();
+  const [tab, setTab] = useState("home");
 
   return (
     <AccessRestrictedGuard>
-      <div className="mx-auto max-w-7xl px-6 py-6">
+      <div className="mx-auto max-w-7xl px-6 py-8">
         <OutreachBanner />
-        <header className="mb-5">
+        <header className="mb-8 mt-2">
           <h1 className="text-2xl font-bold tracking-tight">Professor Outreach Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             {isLee
               ? "Manage leads, schools, templates, and outreach campaigns."
               : "Review schools, send outreach, and update lead status."}
           </p>
         </header>
 
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="flex flex-wrap h-auto">
-            <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-            <TabsTrigger value="ready">Ready to Send</TabsTrigger>
-            <TabsTrigger value="all-leads">All Leads</TabsTrigger>
-            <TabsTrigger value="metrics">Metrics</TabsTrigger>
-            <TabsTrigger value="schools">Schools</TabsTrigger>
-            <TabsTrigger value="campus-pages">Campus Pages</TabsTrigger>
-            {canImportLeads && <TabsTrigger value="import">Import</TabsTrigger>}
-            {canEditTemplates && <TabsTrigger value="templates">Templates</TabsTrigger>}
+        <Tabs value={tab} onValueChange={setTab} className="space-y-8">
+          <TabsList className="grid w-full grid-cols-5 h-12 gap-2 bg-muted/40 p-1.5">
+            <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
+            <TabsTrigger value="send" className="text-sm font-medium">Send Emails</TabsTrigger>
+            <TabsTrigger value="follow-ups" className="text-sm font-medium">Follow-ups</TabsTrigger>
+            <TabsTrigger value="schools" className="text-sm font-medium">Schools</TabsTrigger>
+            <TabsTrigger value="campus-pages" className="text-sm font-medium">Landing Pages</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="dashboard" className="mt-4">
+          <TabsContent value="home" className="mt-8 space-y-8">
             <DashboardPanel setTab={setTab} />
           </TabsContent>
-          <TabsContent value="ready" className="mt-4">
+          <TabsContent value="send" className="mt-8 space-y-8">
             <ReadyToSendPanel />
+            {canEditTemplates && <TemplatesPanel />}
           </TabsContent>
-          <TabsContent value="all-leads" className="mt-4">
+          <TabsContent value="follow-ups" className="mt-8 space-y-8">
             <AllLeadsPanel />
           </TabsContent>
-          <TabsContent value="metrics" className="mt-4">
-            <MetricsPanel />
-          </TabsContent>
-          <TabsContent value="schools" className="mt-4">
+          <TabsContent value="schools" className="mt-8 space-y-8">
             <SchoolsPanel />
           </TabsContent>
-          <TabsContent value="campus-pages" className="mt-4">
+          <TabsContent value="campus-pages" className="mt-8 space-y-8">
             <CampusPagesPanel />
           </TabsContent>
-          {canImportLeads && (
-            <TabsContent value="import" className="mt-4">
-              <ImportPanel />
-            </TabsContent>
-          )}
-          {canEditTemplates && (
-            <TabsContent value="templates" className="mt-4">
-              <TemplatesPanel />
-            </TabsContent>
-          )}
         </Tabs>
       </div>
     </AccessRestrictedGuard>
