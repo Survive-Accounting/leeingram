@@ -110,25 +110,19 @@ export default function BookTutoringPills({
             color: NAVY,
             letterSpacing: "-0.01em",
             textAlign: "center",
+            marginBottom: 14,
           }}
         >
           Select Your Course
         </div>
-        <div
-          style={{
-            fontFamily: "Inter, sans-serif",
-            fontSize: 13,
-            color: NAVY,
-            opacity: 0.7,
-            marginTop: 4,
-            marginBottom: 16,
-            textAlign: "center",
-          }}
-        >
-          Choose the course you need help with.
-        </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+        <div
+          className={
+            useFamilyLabels
+              ? "flex flex-col items-stretch gap-2 w-full max-w-md mx-auto"
+              : "flex flex-wrap items-center justify-center gap-2 sm:gap-3"
+          }
+        >
           {displayCodes.map((code, i) => {
             const active = selectedIdx === i;
             return (
@@ -136,17 +130,19 @@ export default function BookTutoringPills({
                 key={`${code}-${i}`}
                 onClick={() => setSelectedIdx(active ? null : i)}
                 style={{
-                  padding: "10px 18px",
-                  borderRadius: 999,
+                  padding: useFamilyLabels ? "14px 20px" : "10px 18px",
+                  borderRadius: useFamilyLabels ? 14 : 999,
                   border: `1.5px solid ${active ? RED : NAVY}`,
                   background: active ? RED : "#FFFFFF",
                   color: active ? "#FFFFFF" : NAVY,
                   fontFamily: "Inter, sans-serif",
-                  fontSize: 14,
+                  fontSize: useFamilyLabels ? 15 : 14,
                   fontWeight: 700,
-                  letterSpacing: "0.02em",
+                  letterSpacing: "0.01em",
                   cursor: "pointer",
                   transition: "all 140ms",
+                  textAlign: "center",
+                  width: useFamilyLabels ? "100%" : undefined,
                 }}
                 onMouseEnter={(e) => {
                   if (active) return;
@@ -164,6 +160,7 @@ export default function BookTutoringPills({
             );
           })}
         </div>
+
 
         {/* Booking panel */}
         {selectedIdx !== null && (
