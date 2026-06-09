@@ -99,7 +99,35 @@ interface School {
   enrollment_source_year: string | null;
   enrollment_updated_at: string | null;
   scorecard_school_name: string | null;
+  state: string | null;
+  region: string | null;
+  assigned_to: string | null;
+  assignment_batch: string | null;
+  assignment_status: AssignmentStatus;
+  assigned_at: string | null;
+  due_date: string | null;
+  assignment_notes: string | null;
 }
+
+export type AssignmentStatus = "not_assigned" | "assigned" | "in_progress" | "approved" | "blocked";
+export type CampusStatusFilter = "all" | "not_reviewed" | "needs_review" | "approved" | "ready_for_outreach" | "assigned";
+export type AssignmentFilter = "all" | "assigned" | "unassigned" | "king";
+
+export const ASSIGNMENT_STATUS_LABEL: Record<AssignmentStatus, string> = {
+  not_assigned: "Not Assigned",
+  assigned: "Assigned",
+  in_progress: "In Progress",
+  approved: "Approved",
+  blocked: "Blocked",
+};
+export const ASSIGNMENT_STATUS_BADGE: Record<AssignmentStatus, string> = {
+  not_assigned: "bg-muted text-muted-foreground border-border",
+  assigned: "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900",
+  in_progress: "bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900",
+  approved: "bg-emerald-100 text-emerald-900 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900",
+  blocked: "bg-red-100 text-red-900 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900",
+};
+
 
 interface Lead {
   id: string;
