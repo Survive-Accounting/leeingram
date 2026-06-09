@@ -1120,6 +1120,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               Assigned only
             </label>
           )}
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+            <Checkbox
+              checked={secOnly}
+              onCheckedChange={(v) => setSecOnly(!!v)}
+            />
+            🏈 SEC only
+          </label>
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
