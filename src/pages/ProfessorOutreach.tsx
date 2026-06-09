@@ -1499,6 +1499,8 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
           totalCount={schools.length}
           filteredCount={filtered.length}
           archivedCount={archivedCount}
+          studentsTotal={filtered.reduce((sum, s) => sum + (s.tam_total_base ?? 0), 0)}
+          studentsMissingCount={filtered.filter((s) => s.tam_total_base == null).length}
           rightSlot={
             <>
               {isLee && (
