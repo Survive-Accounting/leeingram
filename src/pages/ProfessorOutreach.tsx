@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Lock, Plus, Check,
-  Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown, ChevronDown,
+  Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown, ChevronDown, Calendar as CalendarIcon,
 } from "lucide-react";
 import { useIsLee } from "@/components/AccessRestrictedGuard";
 import { toast } from "sonner";
@@ -34,6 +34,7 @@ import MetricsPanel from "@/components/outreach/MetricsPanel";
 import OutreachActivityFeed from "@/components/outreach/OutreachActivityFeed";
 import OutreachBanner from "@/components/outreach/OutreachBanner";
 import ScheduleWeekGrid from "@/components/outreach/ScheduleWeekGrid";
+import AssignToKingModal from "@/components/outreach/AssignToKingModal";
 import StudentLeadsPanel from "@/components/outreach/StudentLeadsPanel";
 
 import { useOutreachRole } from "@/hooks/useOutreachRole";
@@ -343,11 +344,10 @@ export default function ProfessorOutreachPage() {
         </header>
 
         <Tabs value={tab} onValueChange={setTab} className="space-y-8">
-          <TabsList className={`grid w-full ${isLee ? "grid-cols-4" : "grid-cols-3"} h-12 gap-2 bg-muted/40 p-1.5`}>
+          <TabsList className="grid w-full grid-cols-3 h-12 gap-2 bg-muted/40 p-1.5">
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
             <TabsTrigger value="schools" className="text-sm font-medium">Campuses</TabsTrigger>
             <TabsTrigger value="templates" className="text-sm font-medium">Email Queue</TabsTrigger>
-            {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Admin Settings</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="home" className="mt-8 space-y-8">
@@ -362,11 +362,6 @@ export default function ProfessorOutreachPage() {
           <TabsContent value="templates" className="mt-8 space-y-8">
             <TemplatesPanel />
           </TabsContent>
-          {isLee && (
-            <TabsContent value="schedule" className="mt-8 space-y-8">
-              <AdminSettingsPanel />
-            </TabsContent>
-          )}
         </Tabs>
 
 
@@ -1055,6 +1050,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [secOnly, setSecOnly] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [assignKingOpen, setAssignKingOpen] = useState(false);
   const [bulkArchiving, setBulkArchiving] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [estimatingId, setEstimatingId] = useState<string | null>(null);
@@ -1440,6 +1436,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         {selectedIds.size > 0 && isLee && (
           <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-3 py-2 text-xs">
             <span className="font-medium">{selectedIds.size} selected</span>
+            <Button
+              size="sm"
+              onClick={() => setAssignKingOpen(true)}
+              className="bg-[#14213D] hover:bg-[#14213D]/90 text-white"
+            >
+              <CalendarIcon className="h-3.5 w-3.5" /> Assign to King
+            </Button>
             {showArchived ? (
               <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(false)}>
                 <ArchiveRestore className="h-3.5 w-3.5" /> Unarchive
@@ -1626,6 +1629,16 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
           open={importOpen}
           onClose={() => setImportOpen(false)}
           defaultCampusId={lastFocusedCampusId}
+        />
+      )}
+      {isLee && (
+        <AssignToKingModal
+          open={assignKingOpen}
+          onClose={() => setAssignKingOpen(false)}
+          campuses={filtered
+            .filter((s) => selectedIds.has(s.id))
+            .map((s) => ({ id: s.id, name: s.school_name }))}
+          onAssigned={() => setSelectedIds(new Set())}
         />
       )}
     </>
