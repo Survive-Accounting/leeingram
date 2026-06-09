@@ -79,6 +79,12 @@ interface School {
   tam_intermediate1_base: number | null;
   tam_intermediate2_base: number | null;
   tam_confidence_label: string | null;
+  annual_tuition_in_state_cents: number | null;
+  annual_tuition_out_state_cents: number | null;
+  tuition_currency: string | null;
+  tuition_source_url: string | null;
+  tuition_notes: string | null;
+  tuition_estimated_at: string | null;
 }
 
 interface Lead {
