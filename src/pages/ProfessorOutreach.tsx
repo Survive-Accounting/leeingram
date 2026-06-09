@@ -1427,6 +1427,17 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-muted/80 text-xs uppercase text-muted-foreground backdrop-blur">
                 <tr className="text-left">
+                  {isLee && (
+                    <th className="px-3 py-2 w-8">
+                      <Checkbox
+                        checked={filtered.length > 0 && filtered.every((s) => selectedIds.has(s.id))}
+                        onCheckedChange={(v) => {
+                          if (v) setSelectedIds(new Set(filtered.map((s) => s.id)));
+                          else setSelectedIds(new Set());
+                        }}
+                      />
+                    </th>
+                  )}
                   <th className="px-3 py-2">
                     <button type="button" onClick={() => toggleSort("name")} className="inline-flex items-center gap-1 hover:text-foreground">
                       Campus {sortKey === "name" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
