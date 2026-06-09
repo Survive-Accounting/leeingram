@@ -2060,7 +2060,12 @@ function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
   };
 
   const unassignedCount = rows.filter((r) => !r.campus_id).length;
-  const noAssignments = !isLee && !loadingAssigned && assignedCampuses.length === 0;
+  const noCampuses = !loadingAssigned && assignedCampuses.length === 0;
+
+  const applySelectedCampusToAll = () => {
+    if (!selectedCampusId) return;
+    setRows((prev) => prev.map((r) => ({ ...r, campus_id: r.campus_id ?? selectedCampusId })));
+  };
 
   return (
     <Card className="p-6">
@@ -2068,29 +2073,52 @@ function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
         <div>
           <h2 className="text-sm font-semibold">Import leads</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Required column: <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>school_name</code>.
+            Required: <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>school_name</code>, <code>phd_or_no</code> (yes/no).
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Button size="sm" variant="outline" onClick={() => downloadImportTemplate(assignedCampuses.map((c) => c.name))}>
-            <Upload className="h-3.5 w-3.5 rotate-180" /> Download Excel Template
-          </Button>
-          <p className="text-xs italic text-muted-foreground">(Includes assigned campuses)</p>
+          <a href={IMPORT_TEMPLATE_SHEET_URL} target="_blank" rel="noreferrer">
+            <Button size="sm" variant="outline" type="button">
+              <ExternalLink className="h-3.5 w-3.5" /> Open Google Sheet Template
+            </Button>
+          </a>
+          <p className="text-xs italic text-muted-foreground">In Sheets: File → Download → .csv, then upload below.</p>
         </div>
       </div>
 
-      {noAssignments && (
+      {noCampuses && (
         <div className="mt-4 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700">
-          You don't have any campuses assigned yet. Ask Lee to assign campuses to you from the Campuses tab.
+          No approved campuses yet. Approve a campus from the Campuses tab first.
         </div>
       )}
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-[260px_1fr] sm:items-end">
+        <div className="grid gap-1.5">
+          <Label className="text-xs">Campus (applied to new rows)</Label>
+          <Select value={selectedCampusId} onValueChange={setSelectedCampusId}>
+            <SelectTrigger className="h-9">
+              <SelectValue placeholder="Select approved campus…" />
+            </SelectTrigger>
+            <SelectContent>
+              {assignedCampuses.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {rows.length > 0 && unassignedCount > 0 && selectedCampusId && (
+          <Button size="sm" variant="outline" type="button" onClick={applySelectedCampusToAll} className="justify-self-start">
+            Apply to {unassignedCount} unassigned row{unassignedCount === 1 ? "" : "s"}
+          </Button>
+        )}
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input
           type="file"
           accept=".csv,.xlsx,.xls,text/csv"
           onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
-          disabled={noAssignments}
+          disabled={noCampuses}
         />
         <Button
           onClick={runImport}
@@ -2116,6 +2144,7 @@ function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
               <tr>
                 <th className="px-2 py-2 text-left">Email</th>
                 <th className="px-2 py-2 text-left">Name</th>
+                <th className="px-2 py-2 text-left">PhD</th>
                 <th className="px-2 py-2 text-left">Campus (from file)</th>
                 <th className="px-2 py-2 text-left w-[260px]">Campus *</th>
               </tr>
@@ -2125,6 +2154,11 @@ function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
                 <tr key={i} className={!r.campus_id ? "bg-amber-500/5" : ""}>
                   <td className="px-2 py-1.5 font-mono">{r.email}</td>
                   <td className="px-2 py-1.5">{[r.first_name, r.last_name].filter(Boolean).join(" ") || <span className="text-muted-foreground">—</span>}</td>
+                  <td className="px-2 py-1.5">
+                    {r.is_phd
+                      ? <Badge variant="outline" className="border-emerald-500/40 text-emerald-700">Dr.</Badge>
+                      : <span className="text-muted-foreground">—</span>}
+                  </td>
                   <td className="px-2 py-1.5 text-muted-foreground">{r.school_name || <span className="italic">none</span>}</td>
                   <td className="px-2 py-1.5">
                     <Select value={r.campus_id ?? ""} onValueChange={(v) => updateCampus(i, v)}>
