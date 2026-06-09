@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -981,6 +981,13 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [generating, setGenerating] = useState<null | "all" | string>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+
+  useEffect(() => {
+    if (autoOpenImport && canImportLeads) {
+      setImportOpen(true);
+      onAutoOpenImportConsumed?.();
+    }
+  }, [autoOpenImport, canImportLeads, onAutoOpenImportConsumed]);
 
 
 
