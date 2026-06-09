@@ -1920,6 +1920,11 @@ export type Database = {
           approved_by: string | null
           archived_at: string | null
           archived_by: string | null
+          assigned_at: string | null
+          assigned_to: string | null
+          assignment_batch: string | null
+          assignment_notes: string | null
+          assignment_status: string
           auto_name: string | null
           best_contact_type: string | null
           business_school_name: string | null
@@ -1942,6 +1947,7 @@ export type Database = {
           course_family_titles_json: Json
           created_at: string
           domains: string[]
+          due_date: string | null
           email_domain: string | null
           enriched_at: string | null
           enrichment_confidence_notes: string | null
@@ -2033,6 +2039,11 @@ export type Database = {
           approved_by?: string | null
           archived_at?: string | null
           archived_by?: string | null
+          assigned_at?: string | null
+          assigned_to?: string | null
+          assignment_batch?: string | null
+          assignment_notes?: string | null
+          assignment_status?: string
           auto_name?: string | null
           best_contact_type?: string | null
           business_school_name?: string | null
@@ -2055,6 +2066,7 @@ export type Database = {
           course_family_titles_json?: Json
           created_at?: string
           domains?: string[]
+          due_date?: string | null
           email_domain?: string | null
           enriched_at?: string | null
           enrichment_confidence_notes?: string | null
@@ -2146,6 +2158,11 @@ export type Database = {
           approved_by?: string | null
           archived_at?: string | null
           archived_by?: string | null
+          assigned_at?: string | null
+          assigned_to?: string | null
+          assignment_batch?: string | null
+          assignment_notes?: string | null
+          assignment_status?: string
           auto_name?: string | null
           best_contact_type?: string | null
           business_school_name?: string | null
@@ -2168,6 +2185,7 @@ export type Database = {
           course_family_titles_json?: Json
           created_at?: string
           domains?: string[]
+          due_date?: string | null
           email_domain?: string | null
           enriched_at?: string | null
           enrichment_confidence_notes?: string | null
@@ -6321,6 +6339,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      outreach_saved_views: {
+        Row: {
+          builtin_key: string | null
+          created_at: string
+          filters: Json
+          id: string
+          is_builtin: boolean
+          is_shared: boolean
+          name: string
+          sort_order: number
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          builtin_key?: string | null
+          created_at?: string
+          filters?: Json
+          id?: string
+          is_builtin?: boolean
+          is_shared?: boolean
+          name: string
+          sort_order?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          builtin_key?: string | null
+          created_at?: string
+          filters?: Json
+          id?: string
+          is_builtin?: boolean
+          is_shared?: boolean
+          name?: string
+          sort_order?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
       }
       outreach_schools: {
         Row: {

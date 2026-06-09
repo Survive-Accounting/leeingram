@@ -37,6 +37,7 @@ import OutreachBanner from "@/components/outreach/OutreachBanner";
 import ScheduleWeekGrid from "@/components/outreach/ScheduleWeekGrid";
 import AssignToKingModal from "@/components/outreach/AssignToKingModal";
 import StudentLeadsPanel from "@/components/outreach/StudentLeadsPanel";
+import CampusFilterBar, { DEFAULT_CAMPUS_FILTERS, type CampusFilters } from "@/components/outreach/CampusFilterBar";
 
 import { useOutreachRole } from "@/hooks/useOutreachRole";
 import { useVaAccount } from "@/hooks/useVaAccount";
@@ -99,7 +100,35 @@ interface School {
   enrollment_source_year: string | null;
   enrollment_updated_at: string | null;
   scorecard_school_name: string | null;
+  state: string | null;
+  region: string | null;
+  assigned_to: string | null;
+  assignment_batch: string | null;
+  assignment_status: AssignmentStatus;
+  assigned_at: string | null;
+  due_date: string | null;
+  assignment_notes: string | null;
 }
+
+export type AssignmentStatus = "not_assigned" | "assigned" | "in_progress" | "approved" | "blocked";
+export type CampusStatusFilter = "all" | "not_reviewed" | "needs_review" | "approved" | "ready_for_outreach" | "assigned";
+export type AssignmentFilter = "all" | "assigned" | "unassigned" | "king";
+
+export const ASSIGNMENT_STATUS_LABEL: Record<AssignmentStatus, string> = {
+  not_assigned: "Not Assigned",
+  assigned: "Assigned",
+  in_progress: "In Progress",
+  approved: "Approved",
+  blocked: "Blocked",
+};
+export const ASSIGNMENT_STATUS_BADGE: Record<AssignmentStatus, string> = {
+  not_assigned: "bg-muted text-muted-foreground border-border",
+  assigned: "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900",
+  in_progress: "bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900",
+  approved: "bg-emerald-100 text-emerald-900 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900",
+  blocked: "bg-red-100 text-red-900 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900",
+};
+
 
 interface Lead {
   id: string;
@@ -259,7 +288,7 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,course_family_codes_json,course_family_titles_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at,annual_tuition_in_state_cents,annual_tuition_out_state_cents,tuition_currency,tuition_source_url,tuition_notes,tuition_estimated_at,tuition_source,ipeds_unitid,total_enrollment,undergrad_enrollment,enrollment_source,enrollment_source_year,enrollment_updated_at,scorecard_school_name")
+        .select("id,name,slug,course_codes_json,course_family_codes_json,course_family_titles_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at,annual_tuition_in_state_cents,annual_tuition_out_state_cents,tuition_currency,tuition_source_url,tuition_notes,tuition_estimated_at,tuition_source,ipeds_unitid,total_enrollment,undergrad_enrollment,enrollment_source,enrollment_source_year,enrollment_updated_at,scorecard_school_name,state,region,assigned_to,assignment_batch,assignment_status,assigned_at,due_date,assignment_notes")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
@@ -330,6 +359,14 @@ function useSchools() {
           enrollment_source_year: c.enrollment_source_year ?? null,
           enrollment_updated_at: c.enrollment_updated_at ?? null,
           scorecard_school_name: c.scorecard_school_name ?? null,
+          state: c.state ?? null,
+          region: c.region ?? null,
+          assigned_to: c.assigned_to ?? null,
+          assignment_batch: c.assignment_batch ?? null,
+          assignment_status: (["not_assigned","assigned","in_progress","approved","blocked"] as AssignmentStatus[]).includes(c.assignment_status) ? c.assignment_status : "not_assigned",
+          assigned_at: c.assigned_at ?? null,
+          due_date: c.due_date ?? null,
+          assignment_notes: c.assignment_notes ?? null,
         };
       });
     },
@@ -1098,13 +1135,11 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   };
   const [editing, setEditing] = useState<School | undefined>(undefined);
   const [editOpen, setEditOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "archived">("all");
-  const showArchived = statusFilter === "archived";
+  const [filters, setFilters] = useState<CampusFilters>(DEFAULT_CAMPUS_FILTERS);
+  const showArchived = filters.includeArchived;
   const [generating, setGenerating] = useState<null | "all" | string>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [assignedOnly, setAssignedOnly] = useState(false);
-  const [secOnly, setSecOnly] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [assignKingOpen, setAssignKingOpen] = useState(false);
   const [bulkArchiving, setBulkArchiving] = useState(false);
@@ -1119,6 +1154,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else { setSortKey(k); setSortDir(k === "name" ? "asc" : "desc"); }
   };
+  // Keep search in sync from the filter bar.
+  useEffect(() => { setSearch(filters.search); }, [filters.search]);
+
 
   const { data: assignedSchoolIds = new Set<string>() } = useQuery({
     queryKey: ["outreach-assigned-school-ids"],
@@ -1207,18 +1245,60 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   };
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = (filters.search ?? "").trim().toLowerCase();
+    const minT = filters.minTuition;
+    const maxT = filters.maxTuition;
+    const minS = filters.minStudents;
+    const maxS = filters.maxStudents;
+    const tuitionOf = (s: School) => {
+      const cents = s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents;
+      return cents != null ? cents / 100 : null;
+    };
+    const studentsOf = (s: School) => s.tam_total_base ?? -1;
+
     const base = schools.filter((s) => {
       const isArchived = !!s.archived_at;
-      if (statusFilter === "archived") {
-        if (!isArchived) return false;
-      } else {
-        if (isArchived) return false;
-        if (statusFilter === "approved" && s.approval_status !== "approved") return false;
-        if (statusFilter === "pending" && s.approval_status === "approved") return false;
+      if (!filters.includeArchived && isArchived) return false;
+
+      // Campus status
+      switch (filters.campusStatus) {
+        case "not_reviewed":
+          if (s.approval_status !== "not_reviewed") return false; break;
+        case "needs_review":
+          if (s.approval_status !== "needs_review") return false; break;
+        case "approved":
+          if (s.approval_status !== "approved") return false; break;
+        case "ready_for_outreach":
+          if (!s.ready_for_outreach) return false; break;
+        case "assigned":
+          if (s.assignment_status === "not_assigned") return false; break;
       }
-      if (assignedOnly && !assignedSchoolIds.has(s.id)) return false;
-      if (secOnly && !s.is_sec) return false;
+
+      // Assignment filter
+      switch (filters.assignment) {
+        case "assigned":
+          if (s.assignment_status === "not_assigned") return false; break;
+        case "unassigned":
+          if (s.assignment_status !== "not_assigned") return false; break;
+        case "king":
+          if ((s.assigned_to ?? "").toLowerCase() !== "king") return false; break;
+      }
+
+      if (filters.assignmentBatch && s.assignment_batch !== filters.assignmentBatch) return false;
+      if (filters.secOnly && !s.is_sec) return false;
+      if (filters.state && (s.state ?? "") !== filters.state) return false;
+      if (filters.region && (s.region ?? "") !== filters.region) return false;
+
+      // Tuition range (use displayed tuition; campuses without data only pass when no range set)
+      const t = tuitionOf(s);
+      if (minT != null && (t == null || t < minT)) return false;
+      if (maxT != null && (t == null || t > maxT)) return false;
+
+      // Student range
+      const st = studentsOf(s);
+      if (minS != null && st < minS) return false;
+      if (maxS != null && st > maxS) return false;
+
       if (!q) return true;
       return (
         s.school_name.toLowerCase().includes(q) ||
@@ -1226,24 +1306,34 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q))
       );
     });
+
     const dir = sortDir === "asc" ? 1 : -1;
-    const studentsOf = (s: School) => s.tam_total_base ?? -1;
-    const tuitionOf = (s: School) => (s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents) ?? -1;
+    const tuitionSortOf = (s: School) => (s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents) ?? -1;
     return [...base].sort((a, b) => {
       if (sortKey === "name") {
         return a.school_name.toLowerCase().localeCompare(b.school_name.toLowerCase()) * dir;
       }
       const primary = sortKey === "students"
         ? studentsOf(a) - studentsOf(b)
-        : tuitionOf(a) - tuitionOf(b);
+        : tuitionSortOf(a) - tuitionSortOf(b);
       if (primary !== 0) return primary * dir;
-      const secondary = sortKey === "students"
-        ? tuitionOf(a) - tuitionOf(b)
-        : studentsOf(a) - studentsOf(b);
-      if (secondary !== 0) return secondary * dir;
       return a.school_name.toLowerCase().localeCompare(b.school_name.toLowerCase());
     });
-  }, [schools, search, statusFilter, assignedOnly, secOnly, showArchived, assignedSchoolIds, sortKey, sortDir]);
+  }, [schools, filters, sortKey, sortDir]);
+
+  const uniqueStates = useMemo(
+    () => Array.from(new Set(schools.map((s) => s.state).filter(Boolean) as string[])).sort(),
+    [schools]
+  );
+  const uniqueRegions = useMemo(
+    () => Array.from(new Set(schools.map((s) => s.region).filter(Boolean) as string[])).sort(),
+    [schools]
+  );
+  const uniqueBatches = useMemo(
+    () => Array.from(new Set(schools.map((s) => s.assignment_batch).filter(Boolean) as string[])).sort(),
+    [schools]
+  );
+
 
 
   const archivedCount = useMemo(() => schools.filter((s) => !!s.archived_at).length, [schools]);
@@ -1400,73 +1490,53 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   return (
     <>
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-          <h2 className="text-sm font-semibold">Campuses</h2>
-          <span className="text-xs text-muted-foreground">{filtered.length}</span>
-          <Input
-            placeholder="Search campuses, course codes…"
-            className="h-9 max-w-xs"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
-            <SelectTrigger className="h-9 w-[170px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="approved">Approved</SelectItem>
-              <SelectItem value="archived">Archived ({archivedCount})</SelectItem>
-            </SelectContent>
-          </Select>
-          {canAssignCampuses && (
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
-              <Checkbox
-                checked={assignedOnly}
-                onCheckedChange={(v) => setAssignedOnly(!!v)}
-              />
-              Assigned only
-            </label>
-          )}
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
-            <Checkbox
-              checked={secOnly}
-              onCheckedChange={(v) => setSecOnly(!!v)}
-            />
-            🏈 SEC only
-          </label>
-          {isLee && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={estimating || estimatingTuition}
-                  title="Sync student and tuition data"
-                >
-                  {(estimating || estimatingTuition)
-                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    : <RefreshCw className="h-3.5 w-3.5" />}
-                  Sync
-                  <ChevronDown className="h-3 w-3 ml-0.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={handleBatchScorecardSync}>
-                  <DollarSign className="h-3.5 w-3.5" /> Sync enrollment from Government Data
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleBatchEstimate}>
-                  <Users className="h-3.5 w-3.5" /> Estimate students with AI
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleArchiveMissingTuition} disabled={bulkArchiving}>
-                  <Archive className="h-3.5 w-3.5" /> Archive campuses missing tuition
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
-            <Upload className="h-3.5 w-3.5" /> Export CSV
-          </Button>
-        </div>
+        <CampusFilterBar
+          filters={filters}
+          onChange={setFilters}
+          states={uniqueStates}
+          regions={uniqueRegions}
+          batches={uniqueBatches}
+          totalCount={schools.length}
+          filteredCount={filtered.length}
+          archivedCount={archivedCount}
+          rightSlot={
+            <>
+              {isLee && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={estimating || estimatingTuition}
+                      title="Sync student and tuition data"
+                    >
+                      {(estimating || estimatingTuition)
+                        ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        : <RefreshCw className="h-3.5 w-3.5" />}
+                      Sync
+                      <ChevronDown className="h-3 w-3 ml-0.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={handleBatchScorecardSync}>
+                      <DollarSign className="h-3.5 w-3.5" /> Sync enrollment from Government Data
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleBatchEstimate}>
+                      <Users className="h-3.5 w-3.5" /> Estimate students with AI
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleArchiveMissingTuition} disabled={bulkArchiving}>
+                      <Archive className="h-3.5 w-3.5" /> Archive campuses missing tuition
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)}>
+                <Upload className="h-3.5 w-3.5" /> Export CSV
+              </Button>
+            </>
+          }
+        />
+
 
         {selectedIds.size > 0 && isLee && (
           <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-3 py-2 text-xs">
@@ -1476,8 +1546,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               onClick={() => setAssignKingOpen(true)}
               className="bg-[#14213D] hover:bg-[#14213D]/90 text-white"
             >
-              <CalendarIcon className="h-3.5 w-3.5" /> Assign to King
+              <CalendarIcon className="h-3.5 w-3.5" /> Assign {selectedIds.size} to King
             </Button>
+
             {showArchived ? (
               <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(false)}>
                 <ArchiveRestore className="h-3.5 w-3.5" /> Unarchive
@@ -1532,7 +1603,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                       Tuition / yr {sortKey === "tuition" && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
                     </button>
                   </th>
+                  <th className="px-3 py-2">Assignment</th>
                   <th className="px-3 py-2 text-right">Actions</th>
+
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -1644,7 +1717,33 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
+                      <td className="px-3 py-3.5 align-top">
+                        <div
+                          className="flex flex-col gap-0.5 text-xs"
+                          title={[
+                            s.assigned_to ? `Assigned to: ${s.assigned_to}` : null,
+                            s.assignment_batch ? `Batch: ${s.assignment_batch}` : null,
+                            s.due_date ? `Due: ${s.due_date}` : null,
+                            s.assignment_notes ? `Notes: ${s.assignment_notes}` : null,
+                          ].filter(Boolean).join("\n") || "Not assigned"}
+                        >
+                          <span
+                            className={`inline-flex w-fit items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${ASSIGNMENT_STATUS_BADGE[s.assignment_status]}`}
+                          >
+                            {ASSIGNMENT_STATUS_LABEL[s.assignment_status]}
+                          </span>
+                          {s.assigned_to && (
+                            <span className="text-[10px] text-muted-foreground capitalize">
+                              {s.assigned_to}{s.assignment_batch ? ` · ${s.assignment_batch}` : ""}
+                            </span>
+                          )}
+                          {s.due_date && (
+                            <span className="text-[10px] text-muted-foreground">Due {s.due_date}</span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-3 py-3.5 align-top min-w-[180px]">
+
                         <div className="flex flex-col items-stretch gap-1.5 ml-auto w-[170px]">
                           <div className="flex items-center gap-1">
                             {isApproved ? (
