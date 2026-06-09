@@ -1166,18 +1166,21 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
       );
     });
     const dir = sortDir === "asc" ? 1 : -1;
-    const getKey = (s: School): number | string => {
-      if (sortKey === "students") return s.tam_total_base ?? -1;
-      if (sortKey === "tuition") {
-        const t = s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents;
-        return t ?? -1;
-      }
-      return s.school_name.toLowerCase();
-    };
+    const studentsOf = (s: School) => s.tam_total_base ?? -1;
+    const tuitionOf = (s: School) => (s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents) ?? -1;
     return [...base].sort((a, b) => {
-      const ak = getKey(a), bk = getKey(b);
-      if (typeof ak === "number" && typeof bk === "number") return (ak - bk) * dir;
-      return String(ak).localeCompare(String(bk)) * dir;
+      if (sortKey === "name") {
+        return a.school_name.toLowerCase().localeCompare(b.school_name.toLowerCase()) * dir;
+      }
+      const primary = sortKey === "students"
+        ? studentsOf(a) - studentsOf(b)
+        : tuitionOf(a) - tuitionOf(b);
+      if (primary !== 0) return primary * dir;
+      const secondary = sortKey === "students"
+        ? tuitionOf(a) - tuitionOf(b)
+        : studentsOf(a) - studentsOf(b);
+      if (secondary !== 0) return secondary * dir;
+      return a.school_name.toLowerCase().localeCompare(b.school_name.toLowerCase());
     });
   }, [schools, search, statusFilter, assignedOnly, secOnly, showArchived, assignedSchoolIds, sortKey, sortDir]);
 
