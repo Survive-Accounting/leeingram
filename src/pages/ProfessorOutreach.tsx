@@ -358,6 +358,9 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
       {/* Quick Actions */}
       <QuickActionsRow leads={leads} schools={schools} readyCount={readyCount} todaySent={todaySent} setTab={setTab} />
 
+      {/* Live activity feed */}
+      <OutreachActivityFeed />
+
       {/* Overall Campaign Metrics */}
       <MetricsPanel />
     </div>
@@ -383,20 +386,26 @@ function QuickActionsRow({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       <QuickAction
         icon={Upload}
+        step="Step #1"
         title="Import Professors"
-        subtitle={`${totalEmailed} emailed`}
-        onClick={() => setTab("import")}
+        subtitle="For assigned campuses only"
+        metric={`${totalEmailed} emailed`}
+        onClick={() => setTab("schools")}
       />
       <QuickAction
         icon={LayoutGrid}
+        step="Step #2"
         title="Approve Campus Pages"
-        subtitle={`${approvedCount} approved`}
+        subtitle="Required before email sends"
+        metric={`${approvedCount} approved`}
         onClick={() => setTab("campus-pages")}
       />
       <QuickAction
         icon={Send}
+        step="Step #3"
         title="Send Cold Emails"
-        subtitle={`${readyCount} ready · ${todaySent} sent today`}
+        subtitle="Fingers crossed 🤞"
+        metric={`${readyCount} ready · ${todaySent} sent today`}
         onClick={() => setTab("ready")}
       />
     </div>
