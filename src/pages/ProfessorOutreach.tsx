@@ -302,7 +302,7 @@ export default function ProfessorOutreachPage() {
   );
 }
 
-const DAILY_TARGET = 30;
+const DAILY_TARGET = 50;
 
 // ============================================================
 // DASHBOARD
@@ -324,8 +324,9 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
   }).length, [leads, schoolMap]);
 
   const dow = new Date().getDay();
-  const isFriday = dow === 5;
+  const isMonday = dow === 1;
   const isWeekend = dow === 0 || dow === 6;
+  const isReviewDay = isMonday || isWeekend;
   const remaining = Math.max(0, DAILY_TARGET - todaySent);
   const targetReached = todaySent >= DAILY_TARGET;
   const progressPct = Math.min(100, (todaySent / DAILY_TARGET) * 100);
@@ -340,22 +341,22 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
               Today's Work
             </div>
             <h2 className="mt-1 text-xl font-bold tracking-tight">
-              {isFriday || isWeekend ? (
+              {isReviewDay ? (
                 <span className="flex items-center gap-2"><Coffee className="h-5 w-5 text-primary" /> Review Day</span>
               ) : targetReached ? (
                 "Daily target reached. Great work."
               ) : (
-                "Send 30 professor emails today."
+                `Send ${DAILY_TARGET} professor emails today.`
               )}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {isFriday
-                ? "Friday is for reviewing replies, metrics, and landing pages. No sending required."
+              {isMonday
+                ? "Monday is for reviewing replies, metrics, and landing pages. No sending required."
                 : isWeekend
-                ? "Weekends off. Outreach runs Monday–Thursday."
+                ? "Weekends off. Outreach runs Tuesday–Friday."
                 : targetReached
                 ? "Take a breather, or get a jump on tomorrow."
-                : "Work schedule: Monday–Thursday. Friday is review day."}
+                : "Work schedule: Tuesday–Friday. Monday is review day."}
             </p>
           </div>
           <div className="text-right shrink-0">
@@ -371,6 +372,9 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
 
       {/* Quick Actions */}
       <QuickActionsRow leads={leads} schools={schools} readyCount={readyCount} todaySent={todaySent} setTab={setTab} />
+
+      {/* Overall Campaign Metrics */}
+      <MetricsPanel />
     </div>
   );
 }
