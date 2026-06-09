@@ -533,8 +533,15 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
         <Progress value={progressPct} className="mt-4 h-2" />
       </Card>
 
-      {/* Quick Actions */}
-      <QuickActionsRow leads={leads} schools={schools} readyCount={readyCount} todaySent={todaySent} setTab={setTab} onImportProfessors={onImportProfessors} />
+      {/* Due Today checklist */}
+      <DueTodayChecklist
+        leads={leads}
+        schools={schools}
+        readyCount={readyCount}
+        todaySent={todaySent}
+        setTab={setTab}
+        onImportProfessors={onImportProfessors}
+      />
 
       {/* Live activity feed */}
       <OutreachActivityFeed />
@@ -545,47 +552,202 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
   );
 }
 
-function QuickActionsRow({
+function todayDateOnly(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function useTodaysKingCampusIds() {
+  return useQuery({
+    queryKey: ["todays-king-campuses", todayDateOnly()],
+    queryFn: async (): Promise<string[]> => {
+      const { data: king, error: kErr } = await (supabase as any)
+        .from("va_accounts")
+        .select("id")
+        .eq("role", "lead_va")
+        .order("full_name")
+        .limit(1);
+      if (kErr) throw kErr;
+      const kingId = king?.[0]?.id;
+      if (!kingId) return [];
+      const { data, error } = await (supabase as any)
+        .from("outreach_va_campus_assignments")
+        .select("campus_id")
+        .eq("va_account_id", kingId)
+        .eq("assigned_for_date", todayDateOnly());
+      if (error) throw error;
+      return Array.from(new Set(((data ?? []) as any[]).map((r) => r.campus_id).filter(Boolean)));
+    },
+    staleTime: 60_000,
+  });
+}
+
+function DueTodayChecklist({
   leads, schools, readyCount, todaySent, setTab, onImportProfessors,
 }: {
   leads: Lead[]; schools: School[]; readyCount: number; todaySent: number;
   setTab: (v: string) => void; onImportProfessors: () => void;
 }) {
-  const totalEmailed = useMemo(
-    () => leads.filter((l) => !!(l as any).sent_at || l.status !== "not_sent").length,
-    [leads]
-  );
-  const approvedCount = useMemo(
-    () => schools.filter((s) => s.approval_status === "approved").length,
-    [schools]
+  const { data: todayIds = [], isLoading } = useTodaysKingCampusIds();
+
+  const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
+  const todaysCampuses = useMemo(
+    () => todayIds.map((id) => schoolMap.get(id)).filter(Boolean) as School[],
+    [todayIds, schoolMap]
   );
 
+  // Match by school_id (existing) or by school_name fuzzy fallback isn't necessary
+  // since leads.school_id is the canonical link.
+  const leadsByCampus = useMemo(() => {
+    const m = new Map<string, Lead[]>();
+    for (const l of leads) {
+      if (!l.school_id) continue;
+      if (!m.has(l.school_id)) m.set(l.school_id, []);
+      m.get(l.school_id)!.push(l);
+    }
+    return m;
+  }, [leads]);
+
+  const approvedCount = todaysCampuses.filter((c) => c.approval_status === "approved").length;
+  const campusesWithProfs = todaysCampuses.filter((c) => (leadsByCampus.get(c.id)?.length ?? 0) > 0).length;
+
+  // Batch stats (skip nulls)
+  const tuitionValues = todaysCampuses
+    .map((c) => c.annual_tuition_out_state_cents ?? c.annual_tuition_in_state_cents)
+    .filter((v): v is number => v != null);
+  const avgTuition = tuitionValues.length
+    ? Math.round(tuitionValues.reduce((a, b) => a + b, 0) / tuitionValues.length / 100)
+    : null;
+  const studentsTotal = todaysCampuses.reduce(
+    (sum, c) => sum + (c.tam_total_base ?? 0),
+    0
+  );
+
+  const n = todaysCampuses.length;
+  const stepTitle = n === 0
+    ? "No campuses due today"
+    : `Approve ${n} campus${n === 1 ? "" : "es"} for outreach today`;
+
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-      <QuickAction
-        icon={LayoutGrid}
-        step="Step #1"
-        title="Approve Campus Details"
-        subtitle="Required before importing professors"
-        metric={`${approvedCount} approved`}
-        onClick={() => setTab("schools")}
-      />
-      <QuickAction
-        icon={Upload}
-        step="Step #2"
-        title="Import Professors"
-        subtitle="Required before cold emails"
-        metric={`${totalEmailed} emailed`}
-        onClick={onImportProfessors}
-      />
-      <QuickAction
-        icon={Send}
-        step="Step #3"
-        title="Send Cold Emails"
-        subtitle="Fingers crossed 🤞"
-        metric={`${readyCount} ready · ${todaySent} sent today`}
-        onClick={() => setTab("ready")}
-      />
+    <Card className="p-6 space-y-6">
+      {/* STEP 1 */}
+      <div>
+        <div className="flex items-start gap-3">
+          <StepBadge n={1} />
+          <div className="flex-1 min-w-0">
+            <h3 className="text-base font-semibold leading-tight">{stepTitle}</h3>
+            {n > 0 && (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {approvedCount} of {n} approved
+              </p>
+            )}
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="ml-11 mt-3 text-xs text-muted-foreground">Loading…</div>
+        ) : n === 0 ? (
+          <div className="ml-11 mt-3 text-xs text-muted-foreground">
+            Assign campuses to King with a due date from the Campuses tab.
+          </div>
+        ) : (
+          <>
+            <ul className="ml-11 mt-3 space-y-1">
+              {todaysCampuses.map((c) => {
+                const approved = c.approval_status === "approved";
+                return (
+                  <li key={c.id} className="flex items-center gap-2 text-sm">
+                    {approved ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    ) : (
+                      <Circle className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
+                    )}
+                    <button
+                      onClick={() => setTab("schools")}
+                      className={cn(
+                        "truncate text-left hover:underline",
+                        approved && "text-muted-foreground line-through decoration-1"
+                      )}
+                    >
+                      {c.school_name}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="ml-11 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+              {avgTuition != null && (
+                <span>~${avgTuition.toLocaleString()} avg tuition/yr</span>
+              )}
+              {studentsTotal > 0 && (
+                <span>~{studentsTotal.toLocaleString()} target students/yr</span>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="h-px bg-border" />
+
+      {/* STEP 2 */}
+      <div>
+        <div className="flex items-start gap-3">
+          <StepBadge n={2} />
+          <div className="flex-1 min-w-0">
+            <h3 className="text-base font-semibold leading-tight">
+              Import accounting professors for each campus
+            </h3>
+            {n > 0 && (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {campusesWithProfs} of {n} campuses have professors imported
+              </p>
+            )}
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onImportProfessors}
+            className="shrink-0"
+          >
+            <Upload className="h-3.5 w-3.5" /> Import
+          </Button>
+        </div>
+      </div>
+
+      <div className="h-px bg-border" />
+
+      {/* STEP 3 */}
+      <div>
+        <div className="flex items-start gap-3">
+          <StepBadge n={3} />
+          <div className="flex-1 min-w-0">
+            <h3 className="text-base font-semibold leading-tight">
+              Schedule + send out cold emails
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {readyCount} ready · {todaySent} sent today
+            </p>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => setTab("templates")}
+            className="shrink-0 bg-[#14213D] hover:bg-[#14213D]/90 text-white"
+          >
+            <Send className="h-3.5 w-3.5" /> Email Queue
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function StepBadge({ n }: { n: number }) {
+  return (
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+      {n}
     </div>
   );
 }
