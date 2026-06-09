@@ -2036,6 +2036,7 @@ function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
           email: r.email,
           first_name: r.first_name || null,
           last_name: r.last_name || null,
+          is_phd: r.is_phd,
           school_id: schoolId,
           campus_id: r.campus_id,
         });
