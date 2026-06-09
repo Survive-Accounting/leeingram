@@ -253,23 +253,17 @@ export default function ApproveCampusModal({
         use_school_colors: useSchoolColors,
         colors_reviewed: true,
         landing_page_reviewed: true,
+        approval_status: "approved",
+        approved_at: new Date().toISOString(),
+        approved_by: user?.email ?? null,
+        ready_for_outreach: true,
       };
-      if (textbookStatus === "different_textbook") {
-        payload.approval_status = "needs_fix";
-        payload.ready_for_outreach = false;
-      } else {
-        payload.approval_status = "approved";
-        payload.approved_at = new Date().toISOString();
-        payload.approved_by = user?.email ?? null;
-        payload.ready_for_outreach = true;
-      }
       const { error } = await (supabase as any).from("campuses").update(payload).eq("id", school.id);
       if (error) throw error;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["outreach-schools"] });
-      const t = aggregateTextbookStatus(familyStatus);
-      toast.success(t === "different_textbook" ? "Saved — flagged Needs Fix" : "Campus approved & ready for outreach");
+      toast.success("Campus approved & ready for outreach");
       onClose();
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
