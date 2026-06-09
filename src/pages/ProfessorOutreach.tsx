@@ -85,6 +85,14 @@ interface School {
   tuition_source_url: string | null;
   tuition_notes: string | null;
   tuition_estimated_at: string | null;
+  tuition_source: string | null;
+  ipeds_unitid: number | null;
+  total_enrollment: number | null;
+  undergrad_enrollment: number | null;
+  enrollment_source: string | null;
+  enrollment_source_year: string | null;
+  enrollment_updated_at: string | null;
+  scorecard_school_name: string | null;
 }
 
 interface Lead {
