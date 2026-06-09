@@ -81,6 +81,7 @@ export default function ApproveCampusModal({
 
   const [step, setStep] = useState("1");
   const [familyCodes, setFamilyCodes] = useState<Record<string, string>>({});
+  const [familyTitles, setFamilyTitles] = useState<Record<string, string>>({});
   const [familyStatus, setFamilyStatus] = useState<Record<string, FamilyStatus>>({});
   const [useSchoolColors, setUseSchoolColors] = useState<boolean>(true);
   const [landingReviewed, setLandingReviewed] = useState(false);
