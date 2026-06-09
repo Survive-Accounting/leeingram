@@ -1000,7 +1000,13 @@ function SchoolsPanel() {
           <Button size="sm" onClick={() => open(undefined)}>
             <Plus className="h-3.5 w-3.5" /> Add School
           </Button>
+          {canAssignCampuses && (
+            <Button size="sm" variant="outline" onClick={() => setAssignOpen(true)}>
+              Assign to VAs
+            </Button>
+          )}
         </div>
+
 
         {isLoading ? (
           <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
