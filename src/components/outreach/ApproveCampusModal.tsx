@@ -94,9 +94,15 @@ export default function ApproveCampusModal({
     if (!school) return;
     setStep("1");
     const existingCodes = school.course_family_codes_json ?? {};
+    const existingTitles = school.course_family_titles_json ?? {};
     const initCodes: Record<string, string> = {};
-    FAMILIES.forEach((f) => { initCodes[f.key] = existingCodes[f.key] ?? ""; });
+    const initTitles: Record<string, string> = {};
+    FAMILIES.forEach((f) => {
+      initCodes[f.key] = existingCodes[f.key] ?? "";
+      initTitles[f.key] = existingTitles[f.key] ?? "";
+    });
     setFamilyCodes(initCodes);
+    setFamilyTitles(initTitles);
 
     const existing = school.course_family_status_json ?? {};
     const init: Record<string, FamilyStatus> = {};
