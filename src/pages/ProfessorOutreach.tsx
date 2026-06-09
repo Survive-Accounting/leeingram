@@ -565,6 +565,39 @@ function ReadyToSendPanel() {
 }
 
 // ============================================================
+// LEADS TAB (category dropdown wrapping panels)
+// ============================================================
+function LeadsTabContent() {
+  const [category, setCategory] = useState<"professors" | "students">("professors");
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Label className="text-sm font-medium text-muted-foreground">Lead type</Label>
+        <Select value={category} onValueChange={(v) => setCategory(v as "professors" | "students")}>
+          <SelectTrigger className="w-[260px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="professors">Professors</SelectItem>
+            <SelectItem value="students">Students</SelectItem>
+            <SelectItem value="bap_advisors" disabled className="italic text-muted-foreground">
+              BAP Advisors (coming soon)
+            </SelectItem>
+            <SelectItem value="accounting_departments" disabled className="italic text-muted-foreground">
+              Accounting Departments (coming soon)
+            </SelectItem>
+            <SelectItem value="cpa_alumni" disabled className="italic text-muted-foreground">
+              CPA Alumni (coming soon)
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {category === "professors" ? <AllLeadsPanel /> : <StudentLeadsPanel />}
+    </div>
+  );
+}
+
+// ============================================================
 // ALL LEADS (full database with filters)
 // ============================================================
 function AllLeadsPanel() {
