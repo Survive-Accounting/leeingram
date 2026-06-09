@@ -95,22 +95,40 @@ export default function MetricsPanel() {
     return { sent, delivered, opens, clicked, replied, bounced, complained, conversions };
   }, [leads, signups]);
 
+  const schoolMapById = useMemo(() => new Map(schools.map(s => [s.id, s.school_name])), [schools]);
+
+  const openersList = useMemo(() => {
+    return leads
+      .filter(l => (l.opens_count || 0) > 0 || !!l.first_opened_at)
+      .map(l => ({
+        id: l.id,
+        name: [l.first_name, l.last_name].filter(Boolean).join(" ") || "—",
+        email: l.email,
+        school: l.school_id ? (schoolMapById.get(l.school_id) || "—") : "—",
+        opens: l.opens_count || 0,
+        firstOpened: l.first_opened_at,
+      }))
+      .sort((a, b) => b.opens - a.opens);
+  }, [leads, schoolMapById]);
+
   const rows = [
-    { label: "Emails Sent", count: overall.sent, percentage: "—" },
-    { label: "Delivered", count: overall.delivered, percentage: pct(overall.delivered, overall.sent) },
-    { label: "Opens", count: overall.opens, percentage: pct(overall.opens, overall.delivered) },
-    { label: "Clicked", count: overall.clicked, percentage: pct(overall.clicked, overall.delivered) },
-    { label: "Replied", count: overall.replied, percentage: pct(overall.replied, overall.delivered) },
+    { key: "sent", label: "Emails Sent", count: overall.sent, percentage: "—" },
+    { key: "delivered", label: "Delivered", count: overall.delivered, percentage: pct(overall.delivered, overall.sent) },
+    { key: "opens", label: "Opens", count: overall.opens, percentage: pct(overall.opens, overall.delivered), expandable: true },
+    { key: "clicked", label: "Clicked", count: overall.clicked, percentage: pct(overall.clicked, overall.delivered) },
+    { key: "replied", label: "Replied", count: overall.replied, percentage: pct(overall.replied, overall.delivered) },
     {
+      key: "conversions",
       label: "Conversions",
       count: overall.conversions,
       percentage: overall.clicked > 0
         ? pct(overall.conversions, overall.clicked)
         : pct(overall.conversions, overall.delivered),
     },
-    { label: "Bounced", count: overall.bounced, percentage: pct(overall.bounced, overall.sent) },
-    { label: "Spam Complaints", count: overall.complained, percentage: pct(overall.complained, overall.delivered) },
+    { key: "bounced", label: "Bounced", count: overall.bounced, percentage: pct(overall.bounced, overall.sent) },
+    { key: "complained", label: "Spam Complaints", count: overall.complained, percentage: pct(overall.complained, overall.delivered) },
   ];
+
 
   const signupsBySchool = useMemo(() => {
     const m = new Map<string, number>();
