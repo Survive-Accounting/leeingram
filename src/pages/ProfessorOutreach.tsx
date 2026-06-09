@@ -1446,28 +1446,6 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex justify-end items-center gap-1.5">
-                          {isLee && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Re-estimate students (AI)"
-                              onClick={() => handleRowReestimate(s)}
-                              disabled={estimatingId === s.id}
-                            >
-                              {estimatingId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
-                            </Button>
-                          )}
-                          {isLee && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Re-research tuition (AI)"
-                              onClick={() => handleRowReestimateTuition(s)}
-                              disabled={estimatingTuitionId === s.id}
-                            >
-                              {estimatingTuitionId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
-                            </Button>
-                          )}
                           {isApproved ? (
                             <>
                               <Button
