@@ -981,6 +981,19 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [generating, setGenerating] = useState<null | "all" | string>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [assignedOnly, setAssignedOnly] = useState(false);
+
+  const { data: assignedSchoolIds = new Set<string>() } = useQuery({
+    queryKey: ["outreach-assigned-school-ids"],
+    enabled: canAssignCampuses,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("outreach_va_campus_assignments")
+        .select("campus_id");
+      if (error) throw error;
+      return new Set<string>((data ?? []).map((r: any) => r.campus_id).filter(Boolean));
+    },
+  });
 
   useEffect(() => {
     if (autoOpenImport && canImportLeads) {
@@ -1093,6 +1106,15 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               <SelectItem value="needs_fix">Needs Fix</SelectItem>
             </SelectContent>
           </Select>
+          {canAssignCampuses && (
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+              <Checkbox
+                checked={assignedOnly}
+                onCheckedChange={(v) => setAssignedOnly(!!v)}
+              />
+              Assigned only
+            </label>
+          )}
           <Button
             size="sm"
             variant="outline"
