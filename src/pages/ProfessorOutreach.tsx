@@ -1403,10 +1403,16 @@ function useAssignedCampuses() {
         return data ?? [];
       }
       if (!vaAccount?.id) return [];
+      // VAs only see TODAY's campuses (America/Chicago).
+      const todayChicago = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Chicago",
+        year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date()); // yyyy-mm-dd
       const { data, error } = await (supabase as any)
         .from("outreach_va_campus_assignments")
-        .select("campus_id, campuses(id,name)")
-        .eq("va_account_id", vaAccount.id);
+        .select("campus_id, assigned_for_date, campuses(id,name)")
+        .eq("va_account_id", vaAccount.id)
+        .eq("assigned_for_date", todayChicago);
       if (error) throw error;
       return (data ?? [])
         .map((r: any) => r.campuses)
@@ -1415,6 +1421,7 @@ function useAssignedCampuses() {
     },
   });
 }
+
 
 function ImportPanel() {
   const qc = useQueryClient();
