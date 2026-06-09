@@ -844,6 +844,13 @@ function SendEmailDialog({ lead, onClose, previewOnly }: { lead: Lead | null; on
                 Body {active.is_locked && <Lock className="h-3 w-3 text-muted-foreground" />}
               </Label>
               <Textarea value={merged.body} readOnly={active.is_locked} rows={12} className="mt-1 font-mono text-xs" />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                <span className="font-mono">SurviveAccounting.com</span> links to{" "}
+                <a href={surviveLinkUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  {surviveLinkUrl}
+                </a>{" "}
+                {canIncludeSurviveLink ? "(campus landing page)" : "(no approved campus page — falls back to marketing site)"}
+              </p>
             </div>
             {canIncludeLanding && (
               <div className="flex items-center gap-2">
