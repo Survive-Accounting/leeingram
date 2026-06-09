@@ -1079,6 +1079,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     return schools.filter((s) => {
       if (statusFilter !== "all" && s.approval_status !== statusFilter) return false;
       if (assignedOnly && !assignedSchoolIds.has(s.id)) return false;
+      if (secOnly && !s.is_sec) return false;
       if (!q) return true;
       return (
         s.school_name.toLowerCase().includes(q) ||
@@ -1086,7 +1087,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q))
       );
     });
-  }, [schools, search, statusFilter, assignedOnly, assignedSchoolIds]);
+  }, [schools, search, statusFilter, assignedOnly, secOnly, assignedSchoolIds]);
 
   const open = (s?: School) => { setEditing(s); setEditOpen(true); };
 
