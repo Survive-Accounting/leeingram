@@ -156,12 +156,13 @@ export default function ApproveCampusModal({
     }
   };
 
-  const debouncedSaveCodes = (codes: Record<string, string>) => {
+  const debouncedSaveCourseDetails = (codes: Record<string, string>, titles: Record<string, string>) => {
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       const codesArr = Object.values(codes).map((s) => s.trim()).filter(Boolean);
       writePatch({
         course_family_codes_json: codes,
+        course_family_titles_json: titles,
         course_codes_json: codesArr,
         course_codes_reviewed: codesArr.length > 0,
       });
@@ -171,7 +172,15 @@ export default function ApproveCampusModal({
   const updateFamilyCode = (key: string, val: string) => {
     setFamilyCodes((prev) => {
       const next = { ...prev, [key]: val };
-      debouncedSaveCodes(next);
+      debouncedSaveCourseDetails(next, familyTitles);
+      return next;
+    });
+  };
+
+  const updateFamilyTitle = (key: string, val: string) => {
+    setFamilyTitles((prev) => {
+      const next = { ...prev, [key]: val };
+      debouncedSaveCourseDetails(familyCodes, next);
       return next;
     });
   };
