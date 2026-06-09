@@ -74,24 +74,34 @@ function googleUrl(q: string) {
 }
 
 function openExternal(url: string) {
-  // Use a synthesized anchor click so the new tab is opened by the top-level
-  // browsing context (escapes the preview iframe's COOP/COEP headers that
-  // otherwise cause ERR_BLOCKED_BY_RESPONSE on the first navigation).
-  try {
-    const top = window.top ?? window;
-    const doc = top.document;
-    const a = doc.createElement("a");
-    a.href = url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.style.display = "none";
-    doc.body.appendChild(a);
-    a.click();
-    doc.body.removeChild(a);
-  } catch {
-    // Cross-origin top access blocked — fall back to window.open.
-    const win = window.open(url, "_blank", "noopener,noreferrer");
-    if (win) win.opener = null;
+  // Copy the search URL to clipboard so the user can paste it into a fresh
+  // top-level browser tab — sidesteps ERR_BLOCKED_BY_RESPONSE that Google
+  // returns when the link is opened from inside the preview iframe.
+  const fallbackCopy = () => {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const done = () => toast.success("Link copied — paste into a new tab");
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(url).then(done).catch(() => {
+      if (fallbackCopy()) done();
+      else toast.error("Couldn't copy link");
+    });
+  } else if (fallbackCopy()) {
+    done();
+  } else {
+    toast.error("Couldn't copy link");
   }
 }
 
