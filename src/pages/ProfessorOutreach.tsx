@@ -1153,13 +1153,12 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((s) => {
-                  const codes = s.course_codes ?? [];
                   const isApproved = s.approval_status === "approved";
                   return (
                     <tr key={s.id} className="hover:bg-muted/30">
                       <td className="px-3 py-2 font-medium">{s.school_name}</td>
                       <td className="px-3 py-2 text-xs">
-                        {codes.length ? codes.join(", ") : <span className="text-muted-foreground">—</span>}
+                        <InlineCourseCodesEditor school={s} onSaved={refetch} />
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex justify-end items-center gap-1.5">
@@ -1203,6 +1202,44 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         <ImportLeadsDialog open={importOpen} onClose={() => setImportOpen(false)} />
       )}
     </>
+  );
+}
+
+function InlineCourseCodesEditor({ school, onSaved }: { school: School; onSaved: () => void }) {
+  const initial = (school.course_codes ?? []).join(", ");
+  const [value, setValue] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setValue((school.course_codes ?? []).join(", ")); }, [school.id, school.course_codes]);
+
+  const save = async () => {
+    const codes = value.split(",").map((s) => s.trim()).filter(Boolean);
+    const original = (school.course_codes ?? []).join(", ").trim();
+    if (codes.join(", ") === original) return;
+    setSaving(true);
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ course_codes_json: codes, course_codes_reviewed: true })
+      .eq("id", school.id);
+    setSaving(false);
+    if (error) {
+      toast.error(`Save failed: ${error.message}`);
+      return;
+    }
+    toast.success("Course codes saved");
+    onSaved();
+  };
+
+  return (
+    <input
+      type="text"
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+      placeholder="e.g. ACCT 201, ACCT 202"
+      disabled={saving}
+      className="w-full bg-transparent border border-transparent hover:border-border focus:border-primary focus:bg-background rounded px-2 py-1 text-xs outline-none transition-colors"
+    />
   );
 }
 
