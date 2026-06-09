@@ -1,62 +1,33 @@
-## Problem
+# Outreach UX cleanup
 
-Both numbers shown for FGCU are AI guesses with no grounding:
+Four small changes in `src/pages/ProfessorOutreach.tsx` (plus a tab rename involving `ScheduleWeekGrid`).
 
-- **"1490 students/yr"** = AI's `tam_total_base`: a guess that 600 + 600 + 150 + 140 students take Intro1/Intro2/Inter1/Inter2 accounting per year. Derived from textbook adoption counts × assumed percentages. Confidence flagged `low`.
-- **"$75,302 tuition"** = AI's out-of-state estimate. Real number per College Scorecard / FGCU site is $25,162. AI also overstated in-state at $67,253 vs real $6,118. The `campus-tuition-estimate` edge function asks GPT-4o with zero grounding.
+## 1. Multi-select archive on Campuses tab
+- Add a checkbox column (header + per-row) to the campuses table.
+- Track `selectedIds: Set<string>` in `CampusesTab`.
+- When ≥1 row is selected, show a thin action bar above the table: "N selected · Archive · Unarchive · Clear" (Unarchive only shown when viewing archived list).
+- Bulk action runs one Supabase update with `.in('id', [...selectedIds])` setting `archived_at` to `now()` or `null`, then invalidates the query.
+- Remove the per-row Archive/Unarchive icon buttons (no more button per row).
+- Keep the existing "Archived (N)" toggle for filtering.
 
-Both flow into sortable columns Lee uses for outreach prioritization, so accuracy matters.
+## 2. Combine "Estimate students" + "Sync from Scorecard" into one Sync button
+- Replace both toolbar buttons with a single **Sync** button (with caret) using shadcn `DropdownMenu`.
+- Menu items:
+  - "Sync enrollment from Government Data" → existing scorecard-sync flow
+  - "Estimate students with AI" → existing AI estimate flow
+- Preserve current confirm dialogs, batch sizing, and toasts; only the entry-point UI changes.
 
-## Fix: Ground in College Scorecard (free, official IPEDS data)
+## 3. Rename "Schedule" tab → "Admin Settings"; move "Assign to VAs" inside it
+- Change `TabsTrigger value="schedule"` label to "Admin Settings" (keep `value="schedule"` to avoid breaking URL/state, or rename to `admin`).
+- In that tab's content, render a stacked layout:
+  - Section: **VA Campus Assignments** — renders `VaCampusAssignmentsDialog` content inline, OR keeps a single "Open VA assignments" button that opens the existing dialog. Recommend: keep the dialog, surface its trigger here.
+  - Section: **Weekly Schedule** — existing `<ScheduleWeekGrid />`.
+- Remove the "Assign to VAs" button from the Campuses toolbar.
 
-US Dept of Education ships the College Scorecard API — same dataset Google/Wikipedia use. Free, no rate limit issues for our volume, requires an `api.data.gov` key.
+## 4. Rename "Templates" tab → "Email Queue"
+- Change `TabsTrigger` label only. Keep `value="templates"` and the existing `<TemplatesPanel />` component unchanged (label-only change per request).
 
-It returns, per institution:
-- `latest.student.size` — total enrollment
-- `latest.student.enrollment.undergrad_12_month` — annual undergrad headcount
-- `latest.cost.tuition.in_state` / `.out_of_state` — published annual tuition
-- `latest.academics.program_percentage.business_marketing` — % of degrees in business
-- Plus IPEDS `UNITID` we can store for future lookups
-
-### Step 1: New columns on `campuses`
-- `ipeds_unitid` (int) — stable identifier
-- `total_enrollment` (int) — official
-- `undergrad_enrollment` (int) — official
-- `enrollment_source` (text) — `college_scorecard` | `manual` | `ai_estimate`
-- `enrollment_source_year` (text)
-- `enrollment_updated_at` (timestamptz)
-
-Keep `annual_tuition_*_cents` but add `tuition_source` (`college_scorecard` | `manual` | `ai_estimate`).
-
-### Step 2: New edge function `campus-scorecard-sync`
-- Accepts `campus_id` or `campus_ids[]`
-- For each campus: searches Scorecard by name + state, picks best match (with confidence threshold), pulls enrollment + tuition + UNITID
-- Writes to `campuses` with `enrollment_source='college_scorecard'`, `tuition_source='college_scorecard'`
-- Returns matches that were ambiguous so Lee can confirm
-
-### Step 3: Rework `campus-tuition-estimate` and TAM logic
-- **Tuition:** stop using AI. Only Scorecard or manual override. Remove the "estimate tuition" batch button or repurpose it to "Sync from College Scorecard".
-- **TAM students/yr:** keep AI for accounting-specific split (Scorecard doesn't break out accounting courses), but feed it the *real* undergrad enrollment from Scorecard as the anchor instead of having it guess. Re-label the column "Accounting students/yr (est.)" with a tooltip stating it's an AI estimate based on official enrollment.
-- Add a separate display column / tooltip showing official **total enrollment** so Lee can sanity-check.
-
-### Step 4: UI in `ProfessorOutreach.tsx`
-- Tuition column: show value + small source badge (`Scorecard` / `AI` / `Manual`). Sort still works.
-- New "Enrollment" column (or merge into existing) showing real total enrollment from Scorecard.
-- Toolbar: "Sync from College Scorecard" (Lee only) — batch syncs all visible campuses.
-- Per-row: hover tooltip shows source, last updated date, IPEDS link.
-
-### Step 5: Backfill
-- Run `campus-scorecard-sync` against all existing US campuses once.
-- Overwrite the bad AI tuition values where Scorecard returns a match.
-- Flag international campuses (no Scorecard data) — keep AI estimate with clear "low confidence" badge.
-
-## Secret needed
-
-`DATA_GOV_API_KEY` — free, instant signup at api.data.gov. I'll add it via the secrets tool when we move to build.
-
-## Out of scope (ask if you want it)
-- Replacing the accounting-specific TAM split entirely (would require scraping schedule of classes per school — much bigger lift).
-- International campuses (no equivalent free dataset; would stay AI-estimated).
-
-## Open question
-Want me to **keep** the AI accounting TAM column at all, or hide it until we have a more reliable methodology? Right now it's driving sorting but is essentially a guess.
+## Out of scope
+- No DB/schema changes.
+- No edge function changes (Scorecard + AI estimate functions stay as-is).
+- No changes to `TemplatesPanel` internals — label only.
