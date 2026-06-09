@@ -1,58 +1,51 @@
-# Refresh the Book Tutoring pills panel
+# Capture student leads + add Leads tab with lead-type dropdown
 
-Scope is limited to the pills component plus a tiny wiring change in `CampusTemplatePage.tsx`. No DB or schema changes.
+## 1. New table: `outreach_student_leads`
+A dedicated table keeps student leads cleanly separated from the professor outreach pipeline (which has its own status/sequence columns).
 
-## 1. Pass school colors into the component
-**`src/pages/CampusTemplatePage.tsx`**
-- Add `primaryColor={page.primary_color}` and `secondaryColor={page.secondary_color}` props on `<BookTutoringPills />`.
-- Remove the `setPillsOpen(true)` line in the "book tutoring" click handler — keep only the smooth scroll to `[data-campus-pills-slot]`. The panel is always rendered open now, so the click just scrolls.
-- Keep `open` prop hardcoded `true` (or drop the gating — see below).
+**Migration creates `public.outreach_student_leads`:**
+- `id uuid pk`
+- `email text not null` (lowercased)
+- `campus_id uuid` references `campuses(id)` (nullable — template/no-campus case)
+- `campus_slug text` (denormalized for fast display when campus is null)
+- `school_name text` (denormalized)
+- `course_code text` (the pill they picked, e.g. `ACCY 201`)
+- `source text default 'campus_landing_pill'`
+- `user_agent text`, `referrer text` (light diagnostic)
+- `created_at`, `updated_at`
+- Unique index on `(email, campus_slug, course_code)` so a refresh doesn't dupe
 
-## 2. Redesign `src/components/campus/BookTutoringPills.tsx`
+**Grants + RLS:**
+- `GRANT SELECT, INSERT ON ... TO anon` (insert is public; landing page is unauthenticated)
+- `GRANT SELECT, INSERT, UPDATE, DELETE ON ... TO authenticated`
+- `GRANT ALL TO service_role`
+- RLS: anon can INSERT only; authenticated can SELECT (Lee/VAs already gated by `AccessRestrictedGuard` at the page level — no additional role check needed in policy for v1).
 
-### Props
-- Add `primaryColor?: string | null` and `secondaryColor?: string | null`.
-- Compute a safe fallback to NAVY/RED when either is missing.
-- Resolve "darker" color by comparing perceived luminance of the two school colors → use the darker one for the active pill background.
+## 2. Write student lead on email submit
+**`src/components/campus/BookTutoringPills.tsx`** — in the existing `handleSubmit`, after email validation and before `window.location.href = url`:
+- Fire-and-forget `supabase.from('outreach_student_leads').insert({...})` with email, campus_slug, school_name, course_code, user_agent, referrer.
+- Use `.then()` without awaiting so the redirect isn't blocked. Swallow errors silently (no UX impact).
+- Pass `campusSlug` as a new prop from `CampusTemplatePage.tsx` (`page.slug`). `campus_id` lookup is skipped client-side — the slug is sufficient; we can join later if needed.
 
-### Always open
-- Remove the max-height/opacity collapse animation. Always render the inner content. Drop the `open`-driven `useEffect` and `maxHeight` state (or accept `open` but ignore it).
-- Keep `data-campus-pills-slot` attribute on the outer wrapper (it lives on the portal mount in `StagingLandingPage`, so confirm — if it's on the mount node, no change needed here).
+## 3. Rename "Follow-ups" → "Leads" with category dropdown
+**`src/pages/ProfessorOutreach.tsx`:**
+- Rename the `follow-ups` tab trigger to **"Leads"** (keep the internal value `follow-ups` to avoid breaking deep links, or switch to `leads` — choose `leads`).
+- Inside `TabsContent value="leads"`, add a `<Select>` above the panel with these options:
+  - **Professors** (default) → renders existing `<AllLeadsPanel />`
+  - **Students** → renders new `<StudentLeadsPanel />`
+  - **BAP Advisors** *(coming soon)* — disabled, italic label
+  - **Accounting Departments** *(coming soon)* — disabled, italic
+  - **CPA Alumni** *(coming soon)* — disabled, italic
+- shadcn `Select` supports `disabled` per `SelectItem`; italicize via className.
 
-### "Supporting students at [school]" header
-- Promote from small chip to a header-style line above "Select Your Course":
-  - Font: Inter, 22–24px, weight 700, color NAVY, centered.
-  - Keep the small graduation-cap glyph inline at left.
-  - Wrap it in a pill container with:
-    - Background: `#FFFFFF`.
-    - Border: `1.5px solid ${secondary}` (lighter school color).
-    - Box-shadow stack using both school colors for a subtle dual-tone glow, e.g.
-      `0 0 0 4px ${primary}14, 0 8px 24px -12px ${primary}55, 0 4px 14px -8px ${secondary}66`.
-    - Padding ~`12px 22px`, radius 999.
-- Add ~28–32px vertical whitespace between this header pill and "Select Your Course".
-
-### Course code pills
-- When `active`, set background and border to the **darker** school color (computed above), text white. Inactive state unchanged (navy outline, white bg).
-- Hover state uses the darker school color at low opacity for bg/border.
-
-### Replace the booking panel
-When a course is selected, render an **email-gate card** instead of the current "Book Tutoring" button:
-- Heading: the selected course code (existing styling).
-- Subhead (only when not family-labels mode): family label (existing).
-- New copy below: **"Enter your email to view availability"** (Inter, 14px, NAVY, weight 600, centered).
-- Email `<input type="email">` with NAVY border, focus ring in primary school color, placeholder `you@school.edu`.
-- Submit button labeled **"View availability →"**, filled with the darker school color, white text. Disabled until input is non-empty.
-- On submit:
-  1. Trim + validate with a simple regex (`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`). Show inline error "Please enter a valid email." on fail.
-  2. Resolve booking URL via existing `getSquareLinkForCourseCode(code) ?? SQUARE_FALLBACK_URL` (use the same code mapping currently passed to `handleBook`, including the `useFamilyLabels` DEFAULT_CODES fallback).
-  3. `window.location.href = url` (full redirect — student lands on Square page). No tracking/DB write in this pass.
-- Remove the existing "Book Tutoring" red button + `handleBook` flow.
-
-### Cleanup
-- Remove unused `open`/`maxHeight` plumbing if fully dropped.
-- Keep the "Not seeing your course?" link unchanged.
+## 4. New `StudentLeadsPanel` component
+**`src/components/outreach/StudentLeadsPanel.tsx`** (new file):
+- `useQuery` pulls from `outreach_student_leads` ordered by `created_at desc`, limit 500.
+- Simple table with three columns: **Email**, **Campus** (school_name + slug fallback), **Course Code**.
+- Empty state: "No student leads yet."
+- Match the existing `AllLeadsPanel` styling (Card + table look).
 
 ## Out of scope
-- No DB writes for captured emails (can be added later if Lee wants a lead capture).
-- No changes to `CampusPagesPanel`, approval modal, or other surfaces.
-- Color contrast: we trust approved school colors (already vetted via `schoolColorSafety`); no additional contrast check added here.
+- No CSV export, no status/follow-up workflow, no dedupe-merge UI — v1 is read-only display.
+- No backfill of historical data.
+- No campus_id resolution job; we rely on the slug for now.
