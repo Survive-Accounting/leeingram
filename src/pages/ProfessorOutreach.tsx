@@ -23,6 +23,7 @@ import {
 import {
   Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Download, Lock, Plus, Check,
   Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown, ChevronDown, Calendar as CalendarIcon,
+  Copy, Eye, MousePointerClick,
 } from "lucide-react";
 import { useIsLee } from "@/components/AccessRestrictedGuard";
 import { toast } from "sonner";
