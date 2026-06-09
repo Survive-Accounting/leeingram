@@ -1353,12 +1353,12 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
             <Button
               size="sm"
               variant="outline"
-              onClick={handleBatchEstimateTuition}
+              onClick={handleBatchScorecardSync}
               disabled={estimatingTuition}
-              title="AI research of annual tuition for visible campuses"
+              title="Pull official enrollment + tuition from US Dept of Ed College Scorecard (IPEDS data)"
             >
               {estimatingTuition ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DollarSign className="h-3.5 w-3.5" />}
-              Estimate tuition
+              Sync from Scorecard
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
