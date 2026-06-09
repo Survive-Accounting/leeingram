@@ -207,7 +207,7 @@ function useSchools() {
     queryFn: async (): Promise<School[]> => {
       const { data, error } = await (supabase as any)
         .from("campuses")
-        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at,annual_tuition_in_state_cents,annual_tuition_out_state_cents,tuition_currency,tuition_source_url,tuition_notes,tuition_estimated_at")
+        .select("id,name,slug,course_codes_json,course_family_codes_json,mascot,color_primary,color_secondary,color_tertiary,landing_page_status,approval_status,course_codes_reviewed,course_code_notes,textbook_status,textbook_notes,course_family_status_json,colors_reviewed,use_school_colors,landing_page_reviewed,approved_by,approved_at,review_notes,ready_for_outreach,is_sec,archived_at,annual_tuition_in_state_cents,annual_tuition_out_state_cents,tuition_currency,tuition_source_url,tuition_notes,tuition_estimated_at,tuition_source,ipeds_unitid,total_enrollment,undergrad_enrollment,enrollment_source,enrollment_source_year,enrollment_updated_at,scorecard_school_name")
         .order("name");
       if (error) throw error;
       const allowed: SchoolStatus[] = ["needs_review", "approved", "needs_edit"];
