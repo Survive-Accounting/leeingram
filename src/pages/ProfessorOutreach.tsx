@@ -1049,6 +1049,8 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const [assignedOnly, setAssignedOnly] = useState(false);
   const [secOnly, setSecOnly] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkArchiving, setBulkArchiving] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [estimatingId, setEstimatingId] = useState<string | null>(null);
   const [estimatingTuition, setEstimatingTuition] = useState(false);
