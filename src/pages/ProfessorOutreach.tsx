@@ -1490,73 +1490,53 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   return (
     <>
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-          <h2 className="text-sm font-semibold">Campuses</h2>
-          <span className="text-xs text-muted-foreground">{filtered.length}</span>
-          <Input
-            placeholder="Search campuses, course codes…"
-            className="h-9 max-w-xs"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as any)}>
-            <SelectTrigger className="h-9 w-[170px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="approved">Approved</SelectItem>
-              <SelectItem value="archived">Archived ({archivedCount})</SelectItem>
-            </SelectContent>
-          </Select>
-          {canAssignCampuses && (
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
-              <Checkbox
-                checked={assignedOnly}
-                onCheckedChange={(v) => setAssignedOnly(!!v)}
-              />
-              Assigned only
-            </label>
-          )}
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
-            <Checkbox
-              checked={secOnly}
-              onCheckedChange={(v) => setSecOnly(!!v)}
-            />
-            🏈 SEC only
-          </label>
-          {isLee && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={estimating || estimatingTuition}
-                  title="Sync student and tuition data"
-                >
-                  {(estimating || estimatingTuition)
-                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    : <RefreshCw className="h-3.5 w-3.5" />}
-                  Sync
-                  <ChevronDown className="h-3 w-3 ml-0.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={handleBatchScorecardSync}>
-                  <DollarSign className="h-3.5 w-3.5" /> Sync enrollment from Government Data
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleBatchEstimate}>
-                  <Users className="h-3.5 w-3.5" /> Estimate students with AI
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleArchiveMissingTuition} disabled={bulkArchiving}>
-                  <Archive className="h-3.5 w-3.5" /> Archive campuses missing tuition
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
-            <Upload className="h-3.5 w-3.5" /> Export CSV
-          </Button>
-        </div>
+        <CampusFilterBar
+          filters={filters}
+          onChange={setFilters}
+          states={uniqueStates}
+          regions={uniqueRegions}
+          batches={uniqueBatches}
+          totalCount={schools.length}
+          filteredCount={filtered.length}
+          archivedCount={archivedCount}
+          rightSlot={
+            <>
+              {isLee && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={estimating || estimatingTuition}
+                      title="Sync student and tuition data"
+                    >
+                      {(estimating || estimatingTuition)
+                        ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        : <RefreshCw className="h-3.5 w-3.5" />}
+                      Sync
+                      <ChevronDown className="h-3 w-3 ml-0.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={handleBatchScorecardSync}>
+                      <DollarSign className="h-3.5 w-3.5" /> Sync enrollment from Government Data
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleBatchEstimate}>
+                      <Users className="h-3.5 w-3.5" /> Estimate students with AI
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleArchiveMissingTuition} disabled={bulkArchiving}>
+                      <Archive className="h-3.5 w-3.5" /> Archive campuses missing tuition
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)}>
+                <Upload className="h-3.5 w-3.5" /> Export CSV
+              </Button>
+            </>
+          }
+        />
+
 
         {selectedIds.size > 0 && isLee && (
           <div className="flex items-center gap-3 border-b border-border bg-muted/40 px-3 py-2 text-xs">
