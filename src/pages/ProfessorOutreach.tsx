@@ -1285,6 +1285,15 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   const { canAssignCampuses, canImportLeads } = useOutreachRole();
   const isLee = useIsLee();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
+  const { data: leadsAll = [] } = useLeads();
+  const emailedSchoolIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const l of leadsAll) {
+      if (!l.school_id) continue;
+      if ((l as any).sent_at || (l.status && l.status !== "not_sent")) ids.add(l.school_id);
+    }
+    return ids;
+  }, [leadsAll]);
   const [search, setSearch] = useState("");
   const [reviewing, setReviewing] = useState<School | null>(null);
   const [lastFocusedCampusId, setLastFocusedCampusId] = useState<string | null>(null);
