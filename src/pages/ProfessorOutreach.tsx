@@ -1546,8 +1546,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
               onClick={() => setAssignKingOpen(true)}
               className="bg-[#14213D] hover:bg-[#14213D]/90 text-white"
             >
-              <CalendarIcon className="h-3.5 w-3.5" /> Assign to King
+              <CalendarIcon className="h-3.5 w-3.5" /> Assign {selectedIds.size} to King
             </Button>
+
             {showArchived ? (
               <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(false)}>
                 <ArchiveRestore className="h-3.5 w-3.5" /> Unarchive
