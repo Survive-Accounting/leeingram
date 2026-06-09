@@ -70,6 +70,7 @@ interface School {
   approved_at: string | null;
   review_notes: string | null;
   ready_for_outreach: boolean;
+  is_sec: boolean;
 }
 
 interface Lead {
