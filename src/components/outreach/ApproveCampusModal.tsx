@@ -254,6 +254,67 @@ export default function ApproveCampusModal({
             </DialogDescription>
           </DialogHeader>
 
+          {/* Research Workspace */}
+          <details className="rounded-lg border bg-muted/20 group" open>
+            <summary className="cursor-pointer list-none px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center justify-between">
+              <span>🔎 Research Workspace</span>
+              <span className="text-[10px] font-normal normal-case tracking-normal group-open:hidden">click to expand</span>
+              <span className="text-[10px] font-normal normal-case tracking-normal hidden group-open:inline">click to collapse</span>
+            </summary>
+            <div className="px-3 pb-3 space-y-3">
+              <div>
+                <p className="text-[11px] font-semibold text-muted-foreground mb-1.5">Course Code Research — {school.school_name}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { emoji: "📚", label: "Course Catalog", q: `${school.school_name} course catalog accounting` },
+                    { emoji: "🎓", label: "Accounting Degree Plan", q: `${school.school_name} accounting degree plan` },
+                    { emoji: "🧾", label: "Accounting Courses", q: `${school.school_name} accounting courses` },
+                    { emoji: "📖", label: "Undergraduate Catalog", q: `${school.school_name} undergraduate catalog accounting` },
+                    { emoji: "🏫", label: "Accounting Department", q: `${school.school_name} accounting department` },
+                    { emoji: "📋", label: "Accounting Curriculum", q: `${school.school_name} accounting curriculum` },
+                    { emoji: "🛒", label: "Bookstore", q: `${school.school_name} bookstore accounting` },
+                  ].map((b) => (
+                    <a key={b.label} href={googleUrl(b.q)} target="_blank" rel="noreferrer">
+                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
+                        <span>{b.emoji}</span> {b.label}
+                      </Button>
+                    </a>
+                  ))}
+                </div>
+              </div>
+
+              {FAMILIES.some((f) => (familyCodes[f.key] ?? "").trim()) && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold text-muted-foreground">Per-Course Research</p>
+                  {FAMILIES.map((f) => {
+                    const code = (familyCodes[f.key] ?? "").trim();
+                    if (!code) return null;
+                    return (
+                      <div key={f.key} className="flex flex-wrap items-center gap-1.5 rounded-md border bg-background/60 p-1.5">
+                        <span className="text-xs font-medium pl-1">{f.shortLabel}</span>
+                        <Badge variant="outline" className="font-mono text-[10px]">{code}</Badge>
+                        <a href={googleUrl(`${school.school_name} ${code} textbook`)} target="_blank" rel="noreferrer">
+                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Textbook</Button>
+                        </a>
+                        <a href={googleUrl(`${school.school_name} ${code} syllabus`)} target="_blank" rel="noreferrer">
+                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Syllabus</Button>
+                        </a>
+                        <a href={googleUrl(`${school.school_name} bookstore ${code}`)} target="_blank" rel="noreferrer">
+                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Bookstore</Button>
+                        </a>
+                        <a href={googleUrl(`${school.school_name} ${code}`)} target="_blank" rel="noreferrer">
+                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Google</Button>
+                        </a>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </details>
+
+
+
           {/* Progress */}
           <div className="rounded-lg border bg-muted/30 p-3">
             <div className="grid grid-cols-4 gap-2">
