@@ -23,8 +23,10 @@ const DAILY_CAP = 50;
 type Body = {
   lead_id: string;
   include_landing_page?: boolean;
-  follow_up?: 0 | 1 | 2;
+  follow_up?: 0 | 1 | 2 | 3;
+  sender_email?: string; // only honored when service-role auth is used (scheduler)
 };
+
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -50,18 +52,34 @@ Deno.serve(async (req) => {
 
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
-    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: { user }, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !user?.email) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const bearer = authHeader.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : "";
+
+    // Service-role caller (scheduler) bypasses user auth + daily cap.
+    const isServiceRole = !!bearer && bearer === SERVICE_ROLE;
+
+    let senderEmail: string;
+    let isLee: boolean;
+
+    if (isServiceRole) {
+      const body0 = await req.clone().json().catch(() => ({} as any));
+      senderEmail = (body0?.sender_email ?? "lee@surviveaccounting.com").toLowerCase();
+      isLee = true;
+    } else {
+      const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+        global: { headers: { Authorization: authHeader } },
       });
+      const { data: { user }, error: userErr } = await userClient.auth.getUser();
+      if (userErr || !user?.email) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      senderEmail = user.email.toLowerCase();
+      isLee = LEE_EMAILS.includes(senderEmail);
     }
 
-    const senderEmail = user.email.toLowerCase();
-    const isLee = LEE_EMAILS.includes(senderEmail);
 
     const body = (await req.json()) as Body;
     if (!body?.lead_id) {
