@@ -1852,7 +1852,7 @@ function TemplatesPanel() {
     <Card className="overflow-hidden">
       <div className="flex items-center gap-2 border-b border-border p-3">
         <h2 className="text-sm font-semibold">Email Templates</h2>
-        <span className="text-xs text-muted-foreground">Initial + 3 follow-ups (auto at +7 / +14 / +21 days)</span>
+        
       </div>
       {isLoading ? (
         <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
