@@ -111,7 +111,7 @@ const TEMPLATE_KIND_META: Record<TemplateKind, { label: string; helper: string }
   follow_up_2: { label: "Follow-up 2", helper: "Sent automatically 14 days after the initial." },
   follow_up_3: { label: "Follow-up 3 (final)", helper: "Sent automatically 21 days after the initial. No more sends after this." },
 };
-const TEMPLATE_KIND_ORDER: TemplateKind[] = ["initial", "follow_up_1", "follow_up_2", "follow_up_3"];
+const TEMPLATE_KIND_ORDER: TemplateKind[] = ["initial"];
 
 
 const STATUS_LABEL: Record<LeadStatus, string> = {
