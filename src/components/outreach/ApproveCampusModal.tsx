@@ -158,7 +158,7 @@ export default function ApproveCampusModal({
 
   const steps = [
     { id: "1", label: "Confirm Course Codes", done: step1Done },
-    { id: "2", label: "Course/Textbook Match", done: step2Done },
+    { id: "2", label: "Approve Campus Details", done: step2Done },
     { id: "3", label: "Landing Page Preview", done: step3Done },
   ];
 
@@ -206,7 +206,7 @@ export default function ApproveCampusModal({
           <Tabs value={step} onValueChange={setStep} className="mt-2">
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="1">1. Course Codes</TabsTrigger>
-              <TabsTrigger value="2">2. Textbook</TabsTrigger>
+              <TabsTrigger value="2">2. Approve Campus Details</TabsTrigger>
               <TabsTrigger value="3">3. Preview</TabsTrigger>
             </TabsList>
 
