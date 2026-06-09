@@ -180,7 +180,7 @@ export default function BookTutoringPills({
             <div
               style={{
                 fontFamily: "Inter, sans-serif",
-                fontSize: 20,
+                fontSize: useFamilyLabels ? 16 : 20,
                 fontWeight: 800,
                 color: NAVY,
                 letterSpacing: "-0.01em",
@@ -188,18 +188,20 @@ export default function BookTutoringPills({
             >
               {displayCodes[selectedIdx]}
             </div>
-            <div
-              style={{
-                fontFamily: "Inter, sans-serif",
-                fontSize: 13,
-                color: NAVY,
-                opacity: 0.7,
-                marginTop: 4,
-                marginBottom: 14,
-              }}
-            >
-              {FAMILY_LABELS[selectedIdx]}
-            </div>
+            {!useFamilyLabels && (
+              <div
+                style={{
+                  fontFamily: "Inter, sans-serif",
+                  fontSize: 13,
+                  color: NAVY,
+                  opacity: 0.7,
+                  marginTop: 4,
+                }}
+              >
+                {FAMILY_LABELS[selectedIdx]}
+              </div>
+            )}
+            <div style={{ marginBottom: 14 }} />
             <button
               type="button"
               onClick={() => handleBook(displayCodes[selectedIdx])}
