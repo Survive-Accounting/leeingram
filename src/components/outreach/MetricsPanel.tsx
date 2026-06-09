@@ -95,22 +95,40 @@ export default function MetricsPanel() {
     return { sent, delivered, opens, clicked, replied, bounced, complained, conversions };
   }, [leads, signups]);
 
+  const schoolMapById = useMemo(() => new Map(schools.map(s => [s.id, s.school_name])), [schools]);
+
+  const openersList = useMemo(() => {
+    return leads
+      .filter(l => (l.opens_count || 0) > 0 || !!l.first_opened_at)
+      .map(l => ({
+        id: l.id,
+        name: [l.first_name, l.last_name].filter(Boolean).join(" ") || "—",
+        email: l.email,
+        school: l.school_id ? (schoolMapById.get(l.school_id) || "—") : "—",
+        opens: l.opens_count || 0,
+        firstOpened: l.first_opened_at,
+      }))
+      .sort((a, b) => b.opens - a.opens);
+  }, [leads, schoolMapById]);
+
   const rows = [
-    { label: "Emails Sent", count: overall.sent, percentage: "—" },
-    { label: "Delivered", count: overall.delivered, percentage: pct(overall.delivered, overall.sent) },
-    { label: "Opens", count: overall.opens, percentage: pct(overall.opens, overall.delivered) },
-    { label: "Clicked", count: overall.clicked, percentage: pct(overall.clicked, overall.delivered) },
-    { label: "Replied", count: overall.replied, percentage: pct(overall.replied, overall.delivered) },
+    { key: "sent", label: "Emails Sent", count: overall.sent, percentage: "—" },
+    { key: "delivered", label: "Delivered", count: overall.delivered, percentage: pct(overall.delivered, overall.sent) },
+    { key: "opens", label: "Opens", count: overall.opens, percentage: pct(overall.opens, overall.delivered), expandable: true },
+    { key: "clicked", label: "Clicked", count: overall.clicked, percentage: pct(overall.clicked, overall.delivered) },
+    { key: "replied", label: "Replied", count: overall.replied, percentage: pct(overall.replied, overall.delivered) },
     {
+      key: "conversions",
       label: "Conversions",
       count: overall.conversions,
       percentage: overall.clicked > 0
         ? pct(overall.conversions, overall.clicked)
         : pct(overall.conversions, overall.delivered),
     },
-    { label: "Bounced", count: overall.bounced, percentage: pct(overall.bounced, overall.sent) },
-    { label: "Spam Complaints", count: overall.complained, percentage: pct(overall.complained, overall.delivered) },
+    { key: "bounced", label: "Bounced", count: overall.bounced, percentage: pct(overall.bounced, overall.sent) },
+    { key: "complained", label: "Spam Complaints", count: overall.complained, percentage: pct(overall.complained, overall.delivered) },
   ];
+
 
   const signupsBySchool = useMemo(() => {
     const m = new Map<string, number>();
@@ -215,14 +233,66 @@ export default function MetricsPanel() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {rows.map(r => (
-                    <tr key={r.label} className="hover:bg-muted/20">
-                      <td className="px-4 py-2.5 font-medium">{r.label}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{r.count}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{r.percentage}</td>
-                    </tr>
-                  ))}
+                  {rows.map(r => {
+                    const isOpensRow = (r as any).expandable;
+                    const isOpen = isOpensRow && expanded.has("__opens");
+                    return (
+                      <>
+                        <tr
+                          key={r.key}
+                          className={cn("hover:bg-muted/20", isOpensRow && "cursor-pointer")}
+                          onClick={() => isOpensRow && toggle("__opens")}
+                        >
+                          <td className="px-4 py-2.5 font-medium">
+                            <span className="inline-flex items-center gap-1.5">
+                              {isOpensRow && (
+                                <ChevronRight className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
+                              )}
+                              {r.label}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">{r.count}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{r.percentage}</td>
+                        </tr>
+                        {isOpensRow && isOpen && (
+                          <tr key="opens-detail" className="bg-muted/10">
+                            <td colSpan={3} className="px-4 py-3">
+                              {openersList.length === 0 ? (
+                                <div className="text-center text-xs text-muted-foreground">No opens recorded yet.</div>
+                              ) : (
+                                <div className="overflow-x-auto rounded-md border border-border bg-card">
+                                  <table className="w-full text-xs">
+                                    <thead className="bg-muted/40 text-[10px] uppercase tracking-wide text-muted-foreground">
+                                      <tr className="text-left">
+                                        <th className="px-2.5 py-2">Professor</th>
+                                        <th className="px-2.5 py-2">School</th>
+                                        <th className="px-2.5 py-2">Email</th>
+                                        <th className="px-2.5 py-2 text-right">Opens</th>
+                                        <th className="px-2.5 py-2">First Opened</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-border">
+                                      {openersList.map(o => (
+                                        <tr key={o.id} className="hover:bg-muted/20">
+                                          <td className="px-2.5 py-1.5 font-medium">{o.name}</td>
+                                          <td className="px-2.5 py-1.5">{o.school}</td>
+                                          <td className="px-2.5 py-1.5 font-mono text-[11px]">{o.email}</td>
+                                          <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold">{o.opens}</td>
+                                          <td className="px-2.5 py-1.5 text-muted-foreground">{fmtDate(o.firstOpened)}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </>
+                    );
+                  })}
                 </tbody>
+
               </table>
             </Card>
           </AccordionContent>
