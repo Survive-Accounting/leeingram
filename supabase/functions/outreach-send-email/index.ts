@@ -30,11 +30,18 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
-function renderHtml(body: string) {
-  // Plain text → simple HTML with paragraphs preserving line breaks
-  const paras = body.split(/\n\n+/).map((p) =>
-    `<p style="margin:0 0 14px;line-height:1.55;color:#1f2937;font-size:15px;">${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`
-  ).join("");
+// SurviveAccounting.com merge-tag token placeholder used during HTML rendering
+const SA_LINK_TOKEN = "@@SA_LINK@@";
+
+function renderHtml(body: string, surviveLinkUrl: string) {
+  // Replace token with an actual anchor; everything else gets HTML-escaped
+  const paras = body.split(/\n\n+/).map((p) => {
+    const parts = p.split(SA_LINK_TOKEN);
+    const escaped = parts.map((piece) => escapeHtml(piece).replace(/\n/g, "<br/>"));
+    const anchor = `<a href="${escapeHtml(surviveLinkUrl)}" style="color:#CE1126;text-decoration:underline;">SurviveAccounting.com</a>`;
+    const joined = escaped.join(anchor);
+    return `<p style="margin:0 0 14px;line-height:1.55;color:#1f2937;font-size:15px;">${joined}</p>`;
+  }).join("");
   return `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:600px;">${paras}</div>`;
 }
 
