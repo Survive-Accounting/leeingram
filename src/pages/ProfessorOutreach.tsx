@@ -1903,13 +1903,24 @@ function useAssignedCampuses() {
 }
 
 
-function ImportPanel() {
+function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
   const qc = useQueryClient();
   const { isLee } = useOutreachRole();
   const { data: assignedCampuses = [], isLoading: loadingAssigned } = useAssignedCampuses();
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [summary, setSummary] = useState<{ imported: number; duplicates: number; schoolsCreated: number } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [selectedCampusId, setSelectedCampusId] = useState<string>("");
+
+  // Initialize/refresh selected campus when the default or list arrives.
+  useEffect(() => {
+    if (selectedCampusId) return;
+    if (defaultCampusId && assignedCampuses.some((c) => c.id === defaultCampusId)) {
+      setSelectedCampusId(defaultCampusId);
+    } else if (assignedCampuses.length === 1) {
+      setSelectedCampusId(assignedCampuses[0].id);
+    }
+  }, [defaultCampusId, assignedCampuses, selectedCampusId]);
 
   const campusByName = useMemo(() => {
     const m = new Map<string, string>();
@@ -1924,8 +1935,16 @@ function ImportPanel() {
         const first_name = String(r.first_name ?? r.firstname ?? "").trim();
         const last_name = String(r.last_name ?? r.lastname ?? "").trim();
         const school_name = String(r.school_name ?? r.school ?? r.university ?? "").trim();
+        const is_phd = parsePhdValue(r.phd_or_no ?? r.phd ?? r.is_phd ?? r.doctor ?? r.prefix);
         const auto = school_name ? campusByName.get(school_name.toLowerCase()) ?? null : null;
-        return { email, first_name, last_name, school_name, campus_id: auto };
+        return {
+          email,
+          first_name,
+          last_name,
+          school_name,
+          is_phd,
+          campus_id: auto ?? selectedCampusId ?? null,
+        };
       })
       .filter((r) => r.email);
     setRows(cleaned);
