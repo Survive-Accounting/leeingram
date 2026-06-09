@@ -1282,27 +1282,59 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                 <tr className="text-left">
                   <th className="px-3 py-2">Campus</th>
                   <th className="px-3 py-2">Course Codes</th>
+                  <th className="px-3 py-2 text-right">Students / yr</th>
                   <th className="px-3 py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((s) => {
                   const isApproved = s.approval_status === "approved";
+                  const isArchived = !!s.archived_at;
+                  const tam = s.tam_total_base;
+                  const tamTitle = tam != null
+                    ? `Intro 1: ${s.tam_intro1_base ?? 0} · Intro 2: ${s.tam_intro2_base ?? 0} · Int I: ${s.tam_intermediate1_base ?? 0} · Int II: ${s.tam_intermediate2_base ?? 0} · confidence: ${s.tam_confidence_label ?? "?"}`
+                    : "Not estimated yet";
                   return (
-                    <tr key={s.id} className="hover:bg-muted/30">
+                    <tr key={s.id} className={`hover:bg-muted/30 ${isArchived ? "opacity-50" : ""}`}>
                       <td className="px-3 py-2 font-medium">
                         <span className="inline-flex items-center gap-1.5">
                           {s.school_name}
                           {s.is_sec && (
                             <span title="SEC Conference" className="text-base leading-none" aria-label="SEC">🏈</span>
                           )}
+                          {isArchived && (
+                            <Badge variant="outline" className="text-[10px] h-4 px-1">archived</Badge>
+                          )}
                         </span>
                       </td>
                       <td className="px-3 py-2 text-xs">
                         <InlineCourseCodesEditor school={s} onSaved={refetch} />
                       </td>
+                      <td className="px-3 py-2 text-right text-xs tabular-nums" title={tamTitle}>
+                        {tam != null && tam > 0 ? (
+                          <span>
+                            {tam.toLocaleString()}
+                            {s.tam_confidence_label && (
+                              <span className="ml-1 text-[10px] text-muted-foreground">({s.tam_confidence_label})</span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2">
                         <div className="flex justify-end items-center gap-1.5">
+                          {isLee && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="Re-estimate students (AI)"
+                              onClick={() => handleRowReestimate(s)}
+                              disabled={estimatingId === s.id}
+                            >
+                              {estimatingId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
+                            </Button>
+                          )}
                           {isApproved ? (
                             <>
                               <Button
@@ -1322,6 +1354,17 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                             <Button size="sm" onClick={() => setReviewing(s)}>
                               <Check className="h-3.5 w-3.5" /> Review
                             </Button>
+                          )}
+                          {isLee && (
+                            isArchived ? (
+                              <Button size="sm" variant="ghost" title="Unarchive" onClick={() => handleUnarchive(s)}>
+                                <ArchiveRestore className="h-3.5 w-3.5" />
+                              </Button>
+                            ) : (
+                              <Button size="sm" variant="ghost" title="Archive (remove from outreach)" onClick={() => handleArchive(s)}>
+                                <Archive className="h-3.5 w-3.5" />
+                              </Button>
+                            )
                           )}
                         </div>
                       </td>
