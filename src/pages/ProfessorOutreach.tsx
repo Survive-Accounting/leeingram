@@ -1414,11 +1414,6 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
           <Button size="sm" variant="outline" onClick={() => exportSchoolsCsv(filtered)} className="ml-auto">
             <Upload className="h-3.5 w-3.5" /> Export CSV
           </Button>
-          {canImportLeads && (
-            <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
-              <Upload className="h-3.5 w-3.5 rotate-180" /> Import
-            </Button>
-          )}
         </div>
 
         {selectedIds.size > 0 && isLee && (
