@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -257,6 +257,12 @@ function useTodaySends(senderEmail: string | null) {
 export default function ProfessorOutreachPage() {
   const { isLee, canEditTemplates } = useOutreachRole();
   const [tab, setTab] = useState("home");
+  const [autoOpenImport, setAutoOpenImport] = useState(false);
+
+  const goImportProfessors = () => {
+    setAutoOpenImport(true);
+    setTab("schools");
+  };
 
   return (
     <AccessRestrictedGuard>
@@ -272,26 +278,24 @@ export default function ProfessorOutreachPage() {
         </header>
 
         <Tabs value={tab} onValueChange={setTab} className="space-y-8">
-          <TabsList className={`grid w-full ${isLee ? "grid-cols-5" : "grid-cols-4"} h-12 gap-2 bg-muted/40 p-1.5`}>
+          <TabsList className={`grid w-full ${isLee ? "grid-cols-4" : "grid-cols-3"} h-12 gap-2 bg-muted/40 p-1.5`}>
             <TabsTrigger value="home" className="text-sm font-medium">Home</TabsTrigger>
-            <TabsTrigger value="send" className="text-sm font-medium">Send Emails</TabsTrigger>
-            <TabsTrigger value="follow-ups" className="text-sm font-medium">Leads</TabsTrigger>
             <TabsTrigger value="schools" className="text-sm font-medium">Schools</TabsTrigger>
+            <TabsTrigger value="follow-ups" className="text-sm font-medium">Leads</TabsTrigger>
             {isLee && <TabsTrigger value="schedule" className="text-sm font-medium">Schedule</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="home" className="mt-8 space-y-8">
-            <DashboardPanel setTab={setTab} />
+            <DashboardPanel setTab={setTab} onImportProfessors={goImportProfessors} />
           </TabsContent>
-          <TabsContent value="send" className="mt-8 space-y-8">
-            <ReadyToSendPanel />
-            {canEditTemplates && <TemplatesPanel />}
+          <TabsContent value="schools" className="mt-8 space-y-8">
+            <SchoolsPanel
+              autoOpenImport={autoOpenImport}
+              onAutoOpenImportConsumed={() => setAutoOpenImport(false)}
+            />
           </TabsContent>
           <TabsContent value="follow-ups" className="mt-8 space-y-8">
             <LeadsTabContent />
-          </TabsContent>
-          <TabsContent value="schools" className="mt-8 space-y-8">
-            <SchoolsPanel />
           </TabsContent>
           {isLee && (
             <TabsContent value="schedule" className="mt-8 space-y-8">
@@ -311,7 +315,7 @@ const DAILY_TARGET = 50;
 // ============================================================
 // DASHBOARD
 // ============================================================
-function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
+function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) => void; onImportProfessors: () => void }) {
   const { user } = useAuth();
   const senderEmail = user?.email?.toLowerCase() ?? null;
   const { data: leads = [] } = useLeads();
@@ -375,7 +379,7 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
       </Card>
 
       {/* Quick Actions */}
-      <QuickActionsRow leads={leads} schools={schools} readyCount={readyCount} todaySent={todaySent} setTab={setTab} />
+      <QuickActionsRow leads={leads} schools={schools} readyCount={readyCount} todaySent={todaySent} setTab={setTab} onImportProfessors={onImportProfessors} />
 
       {/* Live activity feed */}
       <OutreachActivityFeed />
@@ -387,10 +391,10 @@ function DashboardPanel({ setTab }: { setTab: (v: string) => void }) {
 }
 
 function QuickActionsRow({
-  leads, schools, readyCount, todaySent, setTab,
+  leads, schools, readyCount, todaySent, setTab, onImportProfessors,
 }: {
   leads: Lead[]; schools: School[]; readyCount: number; todaySent: number;
-  setTab: (v: string) => void;
+  setTab: (v: string) => void; onImportProfessors: () => void;
 }) {
   const totalEmailed = useMemo(
     () => leads.filter((l) => !!(l as any).sent_at || l.status !== "not_sent").length,
@@ -409,7 +413,7 @@ function QuickActionsRow({
         title="Import Professors"
         subtitle="For assigned campuses only"
         metric={`${totalEmailed} emailed`}
-        onClick={() => setTab("schools")}
+        onClick={onImportProfessors}
       />
       <QuickAction
         icon={LayoutGrid}
@@ -966,7 +970,7 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 // SCHOOLS PANEL
 // ============================================================
 
-function SchoolsPanel() {
+function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenImport?: boolean; onAutoOpenImportConsumed?: () => void } = {}) {
   const { canAssignCampuses, canImportLeads } = useOutreachRole();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const [search, setSearch] = useState("");
@@ -977,6 +981,13 @@ function SchoolsPanel() {
   const [generating, setGenerating] = useState<null | "all" | string>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+
+  useEffect(() => {
+    if (autoOpenImport && canImportLeads) {
+      setImportOpen(true);
+      onAutoOpenImportConsumed?.();
+    }
+  }, [autoOpenImport, canImportLeads, onAutoOpenImportConsumed]);
 
 
 
