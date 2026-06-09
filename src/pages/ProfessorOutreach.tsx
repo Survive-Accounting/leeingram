@@ -255,6 +255,12 @@ function useSchools() {
           tam_intermediate1_base: tam?.tam_intermediate1_base ?? null,
           tam_intermediate2_base: tam?.tam_intermediate2_base ?? null,
           tam_confidence_label: tam?.confidence_label ?? null,
+          annual_tuition_in_state_cents: c.annual_tuition_in_state_cents ?? null,
+          annual_tuition_out_state_cents: c.annual_tuition_out_state_cents ?? null,
+          tuition_currency: c.tuition_currency ?? null,
+          tuition_source_url: c.tuition_source_url ?? null,
+          tuition_notes: c.tuition_notes ?? null,
+          tuition_estimated_at: c.tuition_estimated_at ?? null,
         };
       });
     },
