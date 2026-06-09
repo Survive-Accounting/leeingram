@@ -520,21 +520,12 @@ export default function ApproveCampusModal({
                     </div>
                   );
                 })}
-                <div className="flex items-center justify-between gap-3 p-2.5">
-                  <span className="text-sm font-medium">Landing Page Reviewed</span>
-                  {landingReviewed ? (
-                    <Badge className="bg-emerald-600 text-white text-[11px]">Yes ({useSchoolColors ? "school colors" : "default colors"})</Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-[11px]">Not yet</Badge>
-                  )}
-                </div>
               </div>
               {!canApprove && (
                 <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-800">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    Complete all steps before approving: at least one course code, all families researched
-                    (with at least one match), and landing page reviewed.
+                    Complete all steps before approving: at least one course code and all families researched (with at least one match).
                   </span>
                 </div>
               )}
