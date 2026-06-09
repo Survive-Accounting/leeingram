@@ -1413,9 +1413,17 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   const isApproved = s.approval_status === "approved";
                   const isArchived = !!s.archived_at;
                   const tam = s.tam_total_base;
+                  const enrollmentLine = s.total_enrollment != null
+                    ? `Total enrollment: ${s.total_enrollment.toLocaleString()}${s.enrollment_source === "college_scorecard" ? " (Scorecard)" : ""}`
+                    : null;
                   const tamTitle = tam != null
-                    ? `Intro 1: ${s.tam_intro1_base ?? 0} · Intro 2: ${s.tam_intro2_base ?? 0} · Int I: ${s.tam_intermediate1_base ?? 0} · Int II: ${s.tam_intermediate2_base ?? 0} · confidence: ${s.tam_confidence_label ?? "?"}`
-                    : "Not estimated yet";
+                    ? [
+                        `AI estimate of accounting students per year`,
+                        `Intro 1: ${s.tam_intro1_base ?? 0} · Intro 2: ${s.tam_intro2_base ?? 0} · Int I: ${s.tam_intermediate1_base ?? 0} · Int II: ${s.tam_intermediate2_base ?? 0}`,
+                        `Confidence: ${s.tam_confidence_label ?? "?"}`,
+                        enrollmentLine,
+                      ].filter(Boolean).join("\n")
+                    : enrollmentLine ?? "Not estimated yet";
                   const inState = s.annual_tuition_in_state_cents != null ? s.annual_tuition_in_state_cents / 100 : null;
                   const outState = s.annual_tuition_out_state_cents != null ? s.annual_tuition_out_state_cents / 100 : null;
                   const tuitionDisplay = outState ?? inState;
@@ -1423,7 +1431,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                   if (inState != null) tuitionParts.push(`In-state: $${Math.round(inState).toLocaleString()}`);
                   if (outState != null && outState !== inState) tuitionParts.push(`Out-of-state: $${Math.round(outState).toLocaleString()}`);
                   if (s.tuition_notes) tuitionParts.push(s.tuition_notes);
-                  const tuitionTitle = tuitionDisplay != null ? tuitionParts.join(" · ") : "Not researched yet";
+                  if (s.tuition_source) tuitionParts.push(`Source: ${s.tuition_source}`);
+                  const tuitionTitle = tuitionDisplay != null ? tuitionParts.join("\n") : "Not researched yet";
+                  const tuitionIsOfficial = s.tuition_source === "college_scorecard";
                   return (
                     <tr key={s.id} className={`hover:bg-muted/30 ${isArchived ? "opacity-50" : ""}`}>
                       <td className="px-3 py-2 font-medium">
@@ -1448,13 +1458,24 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                               <span className="ml-1 text-[10px] text-muted-foreground">({s.tam_confidence_label})</span>
                             )}
                           </span>
+                        ) : s.total_enrollment != null ? (
+                          <span className="text-muted-foreground" title={enrollmentLine ?? ""}>
+                            <span className="text-[10px]">enroll</span> {s.total_enrollment.toLocaleString()}
+                          </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
                       <td className="px-3 py-2 text-right text-xs tabular-nums" title={tuitionTitle}>
                         {tuitionDisplay != null && tuitionDisplay > 0 ? (
-                          <span>${Math.round(tuitionDisplay).toLocaleString()}</span>
+                          <span className="inline-flex items-center gap-1">
+                            ${Math.round(tuitionDisplay).toLocaleString()}
+                            {tuitionIsOfficial ? (
+                              <Badge variant="outline" className="text-[9px] h-4 px-1 border-emerald-500/50 text-emerald-700 dark:text-emerald-400" title="Official IPEDS data via College Scorecard">IPEDS</Badge>
+                            ) : s.tuition_source === "ai_estimate" || (s.tuition_source == null && s.tuition_estimated_at) ? (
+                              <Badge variant="outline" className="text-[9px] h-4 px-1 border-amber-500/50 text-amber-700 dark:text-amber-400" title="AI estimate — may be inaccurate">AI</Badge>
+                            ) : null}
+                          </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
