@@ -174,3 +174,9 @@ html {
   100% { box-shadow: 0 0 0 0 rgba(206,17,38,0); }
 }
 
+
+@keyframes sheenSweep {
+  0%   { transform: translateX(0) skewX(-12deg); }
+  50%  { transform: translateX(400%) skewX(-12deg); }
+  100% { transform: translateX(400%) skewX(-12deg); }
+}
