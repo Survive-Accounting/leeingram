@@ -1245,18 +1245,60 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
   };
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = (filters.search ?? "").trim().toLowerCase();
+    const minT = filters.minTuition;
+    const maxT = filters.maxTuition;
+    const minS = filters.minStudents;
+    const maxS = filters.maxStudents;
+    const tuitionOf = (s: School) => {
+      const cents = s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents;
+      return cents != null ? cents / 100 : null;
+    };
+    const studentsOf = (s: School) => s.tam_total_base ?? -1;
+
     const base = schools.filter((s) => {
       const isArchived = !!s.archived_at;
-      if (statusFilter === "archived") {
-        if (!isArchived) return false;
-      } else {
-        if (isArchived) return false;
-        if (statusFilter === "approved" && s.approval_status !== "approved") return false;
-        if (statusFilter === "pending" && s.approval_status === "approved") return false;
+      if (!filters.includeArchived && isArchived) return false;
+
+      // Campus status
+      switch (filters.campusStatus) {
+        case "not_reviewed":
+          if (s.approval_status !== "not_reviewed") return false; break;
+        case "needs_review":
+          if (s.approval_status !== "needs_review") return false; break;
+        case "approved":
+          if (s.approval_status !== "approved") return false; break;
+        case "ready_for_outreach":
+          if (!s.ready_for_outreach) return false; break;
+        case "assigned":
+          if (s.assignment_status === "not_assigned") return false; break;
       }
-      if (assignedOnly && !assignedSchoolIds.has(s.id)) return false;
-      if (secOnly && !s.is_sec) return false;
+
+      // Assignment filter
+      switch (filters.assignment) {
+        case "assigned":
+          if (s.assignment_status === "not_assigned") return false; break;
+        case "unassigned":
+          if (s.assignment_status !== "not_assigned") return false; break;
+        case "king":
+          if ((s.assigned_to ?? "").toLowerCase() !== "king") return false; break;
+      }
+
+      if (filters.assignmentBatch && s.assignment_batch !== filters.assignmentBatch) return false;
+      if (filters.secOnly && !s.is_sec) return false;
+      if (filters.state && (s.state ?? "") !== filters.state) return false;
+      if (filters.region && (s.region ?? "") !== filters.region) return false;
+
+      // Tuition range (use displayed tuition; campuses without data only pass when no range set)
+      const t = tuitionOf(s);
+      if (minT != null && (t == null || t < minT)) return false;
+      if (maxT != null && (t == null || t > maxT)) return false;
+
+      // Student range
+      const st = studentsOf(s);
+      if (minS != null && st < minS) return false;
+      if (maxS != null && st > maxS) return false;
+
       if (!q) return true;
       return (
         s.school_name.toLowerCase().includes(q) ||
@@ -1264,24 +1306,34 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
         (s.course_codes ?? []).some((cc) => cc.toLowerCase().includes(q))
       );
     });
+
     const dir = sortDir === "asc" ? 1 : -1;
-    const studentsOf = (s: School) => s.tam_total_base ?? -1;
-    const tuitionOf = (s: School) => (s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents) ?? -1;
+    const tuitionSortOf = (s: School) => (s.annual_tuition_out_state_cents ?? s.annual_tuition_in_state_cents) ?? -1;
     return [...base].sort((a, b) => {
       if (sortKey === "name") {
         return a.school_name.toLowerCase().localeCompare(b.school_name.toLowerCase()) * dir;
       }
       const primary = sortKey === "students"
         ? studentsOf(a) - studentsOf(b)
-        : tuitionOf(a) - tuitionOf(b);
+        : tuitionSortOf(a) - tuitionSortOf(b);
       if (primary !== 0) return primary * dir;
-      const secondary = sortKey === "students"
-        ? tuitionOf(a) - tuitionOf(b)
-        : studentsOf(a) - studentsOf(b);
-      if (secondary !== 0) return secondary * dir;
       return a.school_name.toLowerCase().localeCompare(b.school_name.toLowerCase());
     });
-  }, [schools, search, statusFilter, assignedOnly, secOnly, showArchived, assignedSchoolIds, sortKey, sortDir]);
+  }, [schools, filters, sortKey, sortDir]);
+
+  const uniqueStates = useMemo(
+    () => Array.from(new Set(schools.map((s) => s.state).filter(Boolean) as string[])).sort(),
+    [schools]
+  );
+  const uniqueRegions = useMemo(
+    () => Array.from(new Set(schools.map((s) => s.region).filter(Boolean) as string[])).sort(),
+    [schools]
+  );
+  const uniqueBatches = useMemo(
+    () => Array.from(new Set(schools.map((s) => s.assignment_batch).filter(Boolean) as string[])).sort(),
+    [schools]
+  );
+
 
 
   const archivedCount = useMemo(() => schools.filter((s) => !!s.archived_at).length, [schools]);
