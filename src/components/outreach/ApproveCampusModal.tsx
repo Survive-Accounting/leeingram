@@ -13,8 +13,9 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
-  ExternalLink, Loader2, CheckCircle2, Circle, Info, AlertTriangle, BookOpen, FileText, Store, Save,
+  ExternalLink, Loader2, CheckCircle2, Circle, Info, AlertTriangle, BookOpen, FileText, Store, Save, Search,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -241,77 +242,96 @@ export default function ApproveCampusModal({
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between gap-3">
               <span>Approve Campus — {school.school_name}</span>
-              <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
-                {autoSaving ? (
-                  <><Loader2 className="h-3 w-3 animate-spin" /> Saving…</>
-                ) : lastSavedAt ? (
-                  <><Save className="h-3 w-3 text-emerald-600" /> Auto-saved</>
-                ) : null}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                  {autoSaving ? (
+                    <><Loader2 className="h-3 w-3 animate-spin" /> Saving…</>
+                  ) : lastSavedAt ? (
+                    <><Save className="h-3 w-3 text-emerald-600" /> Auto-saved</>
+                  ) : null}
+                </span>
+                <Sheet>
+                  <SheetTrigger asChild>
+                    <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs font-medium">
+                      <Search className="h-3.5 w-3.5" /> Research Tools
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side="right" className="w-[380px] sm:w-[420px] overflow-y-auto">
+                    <SheetHeader>
+                      <SheetTitle className="text-base">🔍 Research Tools</SheetTitle>
+                      <p className="text-xs text-muted-foreground font-normal">
+                        Quick Google searches for {school.school_name}. Opens in new tabs.
+                      </p>
+                    </SheetHeader>
+                    <div className="mt-4 space-y-4">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                          Campus-wide
+                        </p>
+                        <div className="flex flex-col gap-1.5">
+                          {[
+                            { emoji: "📚", label: "Course Catalog", q: `${school.school_name} course catalog accounting` },
+                            { emoji: "🎓", label: "Accounting Degree Plan", q: `${school.school_name} accounting degree plan` },
+                            { emoji: "🧾", label: "Accounting Courses", q: `${school.school_name} accounting courses` },
+                            { emoji: "📖", label: "Undergraduate Catalog", q: `${school.school_name} undergraduate catalog accounting` },
+                            { emoji: "🏫", label: "Accounting Department", q: `${school.school_name} accounting department` },
+                            { emoji: "📋", label: "Accounting Curriculum", q: `${school.school_name} accounting curriculum` },
+                            { emoji: "🛒", label: "Bookstore", q: `${school.school_name} bookstore accounting` },
+                          ].map((b) => (
+                            <a key={b.label} href={googleUrl(b.q)} target="_blank" rel="noreferrer">
+                              <Button size="sm" variant="outline" className="w-full justify-start h-8 text-xs gap-2 font-normal">
+                                <span>{b.emoji}</span> {b.label}
+                              </Button>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+
+                      {FAMILIES.some((f) => (familyCodes[f.key] ?? "").trim()) && (
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                            Per-Course
+                          </p>
+                          <div className="space-y-2">
+                            {FAMILIES.map((f) => {
+                              const code = (familyCodes[f.key] ?? "").trim();
+                              if (!code) return null;
+                              return (
+                                <div key={f.key} className="rounded-md border bg-background/60 p-2 space-y-1.5">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-medium">{f.shortLabel}</span>
+                                    <Badge variant="outline" className="font-mono text-[10px]">{code}</Badge>
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    <a href={googleUrl(`${school.school_name} ${code} textbook`)} target="_blank" rel="noreferrer">
+                                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Textbook</Button>
+                                    </a>
+                                    <a href={googleUrl(`${school.school_name} ${code} syllabus`)} target="_blank" rel="noreferrer">
+                                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Syllabus</Button>
+                                    </a>
+                                    <a href={googleUrl(`${school.school_name} bookstore ${code}`)} target="_blank" rel="noreferrer">
+                                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Bookstore</Button>
+                                    </a>
+                                    <a href={googleUrl(`${school.school_name} ${code}`)} target="_blank" rel="noreferrer">
+                                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Google</Button>
+                                    </a>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </SheetContent>
+                </Sheet>
+              </div>
             </DialogTitle>
             <DialogDescription>
               Course Codes → Textbook Match → Preview → Approve. Changes save automatically.
             </DialogDescription>
           </DialogHeader>
 
-          {/* Research Workspace */}
-          <details className="rounded-lg border bg-muted/20 group" open>
-            <summary className="cursor-pointer list-none px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center justify-between">
-              <span>🔎 Research Workspace</span>
-              <span className="text-[10px] font-normal normal-case tracking-normal group-open:hidden">click to expand</span>
-              <span className="text-[10px] font-normal normal-case tracking-normal hidden group-open:inline">click to collapse</span>
-            </summary>
-            <div className="px-3 pb-3 space-y-3">
-              <div>
-                <p className="text-[11px] font-semibold text-muted-foreground mb-1.5">Course Code Research — {school.school_name}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { emoji: "📚", label: "Course Catalog", q: `${school.school_name} course catalog accounting` },
-                    { emoji: "🎓", label: "Accounting Degree Plan", q: `${school.school_name} accounting degree plan` },
-                    { emoji: "🧾", label: "Accounting Courses", q: `${school.school_name} accounting courses` },
-                    { emoji: "📖", label: "Undergraduate Catalog", q: `${school.school_name} undergraduate catalog accounting` },
-                    { emoji: "🏫", label: "Accounting Department", q: `${school.school_name} accounting department` },
-                    { emoji: "📋", label: "Accounting Curriculum", q: `${school.school_name} accounting curriculum` },
-                    { emoji: "🛒", label: "Bookstore", q: `${school.school_name} bookstore accounting` },
-                  ].map((b) => (
-                    <a key={b.label} href={googleUrl(b.q)} target="_blank" rel="noreferrer">
-                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1">
-                        <span>{b.emoji}</span> {b.label}
-                      </Button>
-                    </a>
-                  ))}
-                </div>
-              </div>
-
-              {FAMILIES.some((f) => (familyCodes[f.key] ?? "").trim()) && (
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-semibold text-muted-foreground">Per-Course Research</p>
-                  {FAMILIES.map((f) => {
-                    const code = (familyCodes[f.key] ?? "").trim();
-                    if (!code) return null;
-                    return (
-                      <div key={f.key} className="flex flex-wrap items-center gap-1.5 rounded-md border bg-background/60 p-1.5">
-                        <span className="text-xs font-medium pl-1">{f.shortLabel}</span>
-                        <Badge variant="outline" className="font-mono text-[10px]">{code}</Badge>
-                        <a href={googleUrl(`${school.school_name} ${code} textbook`)} target="_blank" rel="noreferrer">
-                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Textbook</Button>
-                        </a>
-                        <a href={googleUrl(`${school.school_name} ${code} syllabus`)} target="_blank" rel="noreferrer">
-                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Syllabus</Button>
-                        </a>
-                        <a href={googleUrl(`${school.school_name} bookstore ${code}`)} target="_blank" rel="noreferrer">
-                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Bookstore</Button>
-                        </a>
-                        <a href={googleUrl(`${school.school_name} ${code}`)} target="_blank" rel="noreferrer">
-                          <Button size="sm" variant="outline" className="h-7 text-xs gap-1">🔍 Google</Button>
-                        </a>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </details>
 
 
 
