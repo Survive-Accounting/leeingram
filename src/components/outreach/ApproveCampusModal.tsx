@@ -552,11 +552,10 @@ export default function ApproveCampusModal({
                 })}
               </div>
               {aggregateTextbookStatus(familyStatus) === "different_textbook" && (
-                <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-800">
+                <div className="flex items-start gap-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2 text-xs text-blue-800">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    At least one course uses a different textbook. Approving will flag this campus
-                    <strong> Needs Fix</strong>. Affected courses will show "Join Waitlist" instead of booking.
+                    Courses marked "Different Textbook" will show a "Join Waitlist" email capture instead of a booking link. Campus will still be approved.
                   </span>
                 </div>
               )}
