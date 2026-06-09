@@ -1309,6 +1309,25 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
     try { await handleScorecardSync(unsynced, false); } finally { setEstimatingTuition(false); }
   };
 
+  const handleArchiveMissingTuition = async () => {
+    const targets = schools.filter(
+      (s) => !s.archived_at &&
+        s.annual_tuition_in_state_cents == null &&
+        s.annual_tuition_out_state_cents == null
+    );
+    if (!targets.length) { toast.info("No campuses without tuition data."); return; }
+    if (!confirm(`Archive ${targets.length} campus${targets.length === 1 ? "" : "es"} without Tuition / yr data?`)) return;
+    setBulkArchiving(true);
+    const { error } = await (supabase as any)
+      .from("campuses")
+      .update({ archived_at: new Date().toISOString() })
+      .in("id", targets.map((s) => s.id));
+    setBulkArchiving(false);
+    if (error) { toast.error(`Archive failed: ${error.message}`); return; }
+    toast.success(`Archived ${targets.length} campus${targets.length === 1 ? "" : "es"} missing tuition`);
+    refetch();
+  };
+
 
 
 
@@ -1383,6 +1402,9 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleBatchEstimate}>
                   <Users className="h-3.5 w-3.5" /> Estimate students with AI
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleArchiveMissingTuition} disabled={bulkArchiving}>
+                  <Archive className="h-3.5 w-3.5" /> Archive campuses missing tuition
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
