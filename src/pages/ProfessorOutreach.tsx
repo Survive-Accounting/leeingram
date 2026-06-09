@@ -416,7 +416,7 @@ function QuickActionsRow({
         title="Approve Campus Pages"
         subtitle="Required before email sends"
         metric={`${approvedCount} approved`}
-        onClick={() => setTab("campus-pages")}
+        onClick={() => setTab("schools")}
       />
       <QuickAction
         icon={Send}
