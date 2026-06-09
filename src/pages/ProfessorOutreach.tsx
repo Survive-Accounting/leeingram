@@ -413,7 +413,7 @@ function QuickActionsRow({
         title="Import Professors"
         subtitle="For assigned campuses only"
         metric={`${totalEmailed} emailed`}
-        onClick={() => setTab("schools")}
+        onClick={onImportProfessors}
       />
       <QuickAction
         icon={LayoutGrid}
@@ -421,7 +421,7 @@ function QuickActionsRow({
         title="Approve Campus Pages"
         subtitle="Required before email sends"
         metric={`${approvedCount} approved`}
-        onClick={onImportProfessors}
+        onClick={() => setTab("schools")}
       />
       <QuickAction
         icon={Send}
@@ -970,7 +970,7 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 // SCHOOLS PANEL
 // ============================================================
 
-function SchoolsPanel() {
+function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenImport?: boolean; onAutoOpenImportConsumed?: () => void } = {}) {
   const { canAssignCampuses, canImportLeads } = useOutreachRole();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const [search, setSearch] = useState("");
