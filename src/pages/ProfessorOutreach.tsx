@@ -472,7 +472,7 @@ const DAILY_TARGET = 20;
 // ============================================================
 // DASHBOARD
 // ============================================================
-function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) => void; onImportProfessors: () => void }) {
+function DashboardPanel({ setTab, onImportProfessors, onFocusCampus }: { setTab: (v: string) => void; onImportProfessors: () => void; onFocusCampus: (name: string) => void }) {
   const { user } = useAuth();
   const senderEmail = user?.email?.toLowerCase() ?? null;
   const { data: leads = [] } = useLeads();
@@ -507,6 +507,7 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
         todaySent={todaySent}
         setTab={setTab}
         onImportProfessors={onImportProfessors}
+        onFocusCampus={onFocusCampus}
       />
 
       {/* Live activity feed */}
