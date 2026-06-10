@@ -28,13 +28,25 @@ type Props = {
   onAssigned?: () => void;
 };
 
-function startOfTodayLocal(): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
+function manilaDateOnly(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+function startOfManilaTodayLocal(): Date {
+  // Returns a local Date at midnight matching Manila's current calendar day,
+  // used only for disabling past dates in the calendar picker.
+  const [y, m, d] = manilaDateOnly().split("-").map(Number);
+  return new Date(y, m - 1, d);
 }
 
 function fmtDateOnly(d: Date): string {
+  // The calendar gives us a Date selected in the user's local zone; store the
+  // displayed calendar day verbatim as the Philippine-time due date.
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
@@ -76,7 +88,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
     },
   });
 
-  const today = useMemo(() => startOfTodayLocal(), []);
+  const today = useMemo(() => startOfManilaTodayLocal(), []);
 
   const assign = useMutation({
     mutationFn: async () => {

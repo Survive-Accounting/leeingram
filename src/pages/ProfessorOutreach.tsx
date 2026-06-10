@@ -554,11 +554,13 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
 }
 
 function todayDateOnly(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  // Due dates follow Philippine time (King's local day).
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 function useTodaysKingCampusIds() {
