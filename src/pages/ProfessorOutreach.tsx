@@ -621,78 +621,146 @@ function useKingWeekCounts(startISO: string, endISO: string) {
 }
 
 // ----- Date navigator card -----
+// Monday of the ISO week containing the given date (Mon=0 ... Sun=6).
+function mondayOfISO(iso: string): string {
+  const d = isoToLocalDate(iso);
+  const dow = d.getDay(); // 0=Sun..6=Sat
+  const offset = dow === 0 ? -6 : 1 - dow; // shift back to Monday
+  return addDaysISO(iso, offset);
+}
+
 function ScheduleDateNavigator({
   selectedDate, onChange,
 }: { selectedDate: string; onChange: (iso: string) => void }) {
   const todayISO = manilaTodayISO();
-  const isToday = selectedDate === todayISO;
-  const isPast = selectedDate < todayISO;
-  const pretty = formatPretty(selectedDate);
-
-  // 7-day strip: 1 day before selected through 5 days after (selected is index 1).
+  const weekMonday = useMemo(() => mondayOfISO(selectedDate), [selectedDate]);
   const weekDays = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => addDaysISO(selectedDate, i - 1)),
-    [selectedDate]
+    () => Array.from({ length: 7 }, (_, i) => addDaysISO(weekMonday, i)),
+    [weekMonday]
   );
-  const { data: counts = {} } = useKingWeekCounts(weekDays[0], weekDays[weekDays.length - 1]);
+  const { data: counts = {} } = useKingWeekCounts(weekDays[0], weekDays[6]);
+
+  const todayWeekMonday = mondayOfISO(todayISO);
+  const isCurrentWeek = weekMonday === todayWeekMonday;
+  const mondayPretty = formatPretty(weekMonday);
+  const sundayPretty = formatPretty(weekDays[6]);
+
+  // Snap to nearest marketing day if selected lands on Mon or Sun.
+  const dowOfSelected = isoToLocalDate(selectedDate).getDay(); // 0=Sun,1=Mon
+  if (dowOfSelected === 1 || dowOfSelected === 0) {
+    // defer; on render below, clicking Tue–Sat works. We auto-shift via effect.
+  }
+
+  const goPrevWeek = () => onChange(addDaysISO(weekMonday, -7 + 1)); // Tue of prev week
+  const goNextWeek = () => onChange(addDaysISO(weekMonday, 7 + 1)); // Tue of next week
+  const jumpToToday = () => {
+    const tDow = isoToLocalDate(todayISO).getDay();
+    if (tDow === 0) onChange(addDaysISO(todayISO, -1)); // Sun -> Sat
+    else if (tDow === 1) onChange(addDaysISO(todayISO, 1)); // Mon -> Tue
+    else onChange(todayISO);
+  };
 
   return (
     <Card className="overflow-hidden border-border/60">
       <div className="flex items-center justify-between gap-4 px-5 py-3 border-b border-border/60 bg-muted/30">
         <button
-          onClick={() => onChange(addDaysISO(selectedDate, -1))}
+          onClick={goPrevWeek}
           className="grid h-7 w-7 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:bg-muted hover:text-foreground"
-          aria-label="Previous day"
+          aria-label="Previous week"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
 
-        <div className="flex-1 text-center">
-          <div className="flex items-center justify-center gap-2">
+        <div className="flex-1">
+          <div className="flex items-center gap-2">
             <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              {isToday ? "Today" : isPast ? "Past day" : "Upcoming"}
+              {isCurrentWeek ? "This week" : weekMonday < todayWeekMonday ? "Past week" : "Upcoming week"}
             </div>
-            {!isToday && (
+            {!isCurrentWeek && (
               <button
-                onClick={() => onChange(todayISO)}
+                onClick={jumpToToday}
                 className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 Jump to today
               </button>
             )}
           </div>
-          <div className="mt-0.5 text-sm font-semibold tracking-tight text-foreground">{pretty.full}</div>
+          <div className="mt-0.5 text-sm font-semibold tracking-tight text-foreground">
+            Week of Mon {mondayPretty.full.split(", ").slice(1).join(", ").replace(/, \d{4}$/, "")} – Sun {sundayPretty.full.split(", ").slice(1).join(", ").replace(/, \d{4}$/, "")}
+          </div>
         </div>
 
         <button
-          onClick={() => onChange(addDaysISO(selectedDate, 1))}
+          onClick={goNextWeek}
           className="grid h-7 w-7 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:bg-muted hover:text-foreground"
-          aria-label="Next day"
+          aria-label="Next week"
         >
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
       </div>
 
       <div className="grid grid-cols-7 gap-1 px-2 py-2">
-        {weekDays.map((iso) => {
+        {weekDays.map((iso, idx) => {
           const p = formatPretty(iso);
           const count = counts[iso] ?? 0;
           const isSel = iso === selectedDate;
           const isTodayCell = iso === todayISO;
+          const isMonday = idx === 0;
+          const isSunday = idx === 6;
+          const isMarketing = !isMonday && !isSunday;
+
+          // Disabled day cells (Mon = Discord meet, Sun = off)
+          if (isMonday || isSunday) {
+            return (
+              <div
+                key={iso}
+                aria-disabled
+                className={cn(
+                  "relative flex flex-col items-center rounded-md border px-2 py-1.5 cursor-not-allowed select-none",
+                  isMonday
+                    ? "border-indigo-200/60 bg-indigo-50/40 dark:bg-indigo-950/20"
+                    : "border-dashed border-border/60 bg-muted/40 opacity-60"
+                )}
+              >
+                <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {p.short}
+                </span>
+                <span className="mt-0.5 text-sm font-semibold tabular-nums text-muted-foreground">
+                  {p.dayNum}
+                </span>
+                {isMonday ? (
+                  <span className="mt-1 inline-block -rotate-12 whitespace-nowrap text-[9px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                    Meet on Discord
+                  </span>
+                ) : (
+                  <span className="mt-1 inline-flex h-3.5 items-center justify-center px-1.5 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                    Off
+                  </span>
+                )}
+                {isTodayCell && (
+                  <span className="absolute top-1 right-1 h-1 w-1 rounded-full bg-[#CE1126]" />
+                )}
+              </div>
+            );
+          }
+
+          // Marketing day (Tue–Sat) — selectable
           return (
             <button
               key={iso}
               onClick={() => onChange(iso)}
               className={cn(
-                "group flex flex-col items-center rounded-md border px-2 py-1.5 transition",
+                "group relative flex flex-col items-center rounded-md border px-2 py-1.5 transition",
                 isSel
                   ? "border-[#14213D]/70 bg-[#14213D]/5 text-foreground"
-                  : "border-transparent hover:border-border hover:bg-muted/60"
+                  : isMarketing
+                    ? "border-[#CE1126]/20 bg-[#CE1126]/5 hover:border-[#CE1126]/40 hover:bg-[#CE1126]/10"
+                    : "border-transparent hover:border-border hover:bg-muted/60"
               )}
             >
               <span className={cn(
                 "text-[9px] font-semibold uppercase tracking-wider",
-                isSel ? "text-[#14213D]" : "text-muted-foreground"
+                isSel ? "text-[#14213D]" : "text-[#CE1126]/80"
               )}>
                 {p.short}
               </span>
@@ -708,7 +776,7 @@ function ScheduleDateNavigator({
                   ? "bg-muted text-muted-foreground/60"
                   : isSel
                     ? "bg-[#14213D] text-white"
-                    : "bg-[#CE1126]/10 text-[#CE1126]"
+                    : "bg-[#CE1126]/15 text-[#CE1126]"
               )}>
                 {count}
               </span>
