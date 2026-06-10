@@ -1,50 +1,36 @@
-## 1. Assign-to-King modal: one field, "Due by"
+## Goal
+Rework the schedule navigator at the top of `/outreach` from a rolling 7-day strip into a fixed **Monday–Sunday week** view, with clear roles for each day of the week.
 
-- Remove the **Schedule day** date picker entirely.
-- Rename **Due date (optional)** → **Due by (optional)**.
-- On submit, when a Due by date is set:
-  - Write it to `campuses.due_date` (unchanged).
-  - **Also** insert one row per campus into `outreach_va_campus_assignments` with `va_account_id = King`, `assigned_for_date = due_by`, `assigned_by_email`, `notes` — i.e. the behavior the old "Schedule day" field had.
-  - Keep the existing dedupe (skip campuses already on King's grid for that date) and the "Undo schedule" toast action.
-- Helper text under the field: "Pins these campuses to King's queue for that day."
-- Modal subtitle drops "Optionally schedule for a specific day."
+## Changes (single file: `src/pages/ProfessorOutreach.tsx`, `ScheduleDateNavigator`)
 
-No DB migration needed — fields already exist.
+### 1. Header
+- Replace "Today / Wednesday, June 10, 2026" centered label with a left-aligned **"Week of Mon Jun 10"** title (Monday of the displayed week).
+- Keep small secondary line: today's date + "Jump to today" pill when off the current week.
+- Left/right chevrons advance the view by **a full week** (not a single day).
 
-## 2. Today's Work → "Due Today"
+### 2. Week grid (fixed Mon → Sun)
+Always render the seven days of the displayed week in **Mon, Tue, Wed, Thu, Fri, Sat, Sun** order (no more rolling window). Each cell behavior:
 
-Rename the eyebrow label "TODAY'S WORK" → **"DUE TODAY"** in the top card on the Home tab. Keep the existing daily-target headline, progress bar, and "Approved today X / 20" sidebar exactly as they are.
+| Day | Visual | Click |
+|---|---|---|
+| **Mon** | Subtle background, **diagonal "Meet on Discord" label** (`-rotate-12`, muted indigo text), no campus count badge | Disabled (non-selectable) |
+| **Tue–Sat** | Highlighted as marketing days — light brand-red wash (`bg-[#CE1126]/5`), red top border accent, normal day number + campus count badge | Selectable, selecting sets `selectedDate` to that ISO |
+| **Sun** | Greyed out (`opacity-40`, muted bg), "Off" label in place of count | Disabled |
 
-## 3. Replace 3-card QuickActionsRow with a step-by-step Due Today checklist
+Selected day keeps current navy treatment (`border-[#14213D]/70 bg-[#14213D]/5`).
 
-Delete the current `QuickActionsRow` (three side-by-side cards: Approve Campus Details, Import Professors, Send Cold Emails). Replace it with a single Card containing three numbered steps stacked vertically. All three steps are scoped to **today's campuses** = campuses in `outreach_va_campus_assignments` where `assigned_for_date = today (Chicago)` and `va_account_id = King`.
+### 3. Data & guards
+- Compute Monday of the displayed week via existing date helpers (add a small `mondayOfISO` helper using `startOfWeek(..., { weekStartsOn: 1 })` and the local `fmtDateOnly` pattern).
+- Keep `useKingWeekCounts(weekStart, weekEnd)` query, just pass Mon–Sun bounds.
+- If `selectedDate` falls on Mon or Sun, auto-shift to the nearest Tue–Sat in that week on first render so the rest of the page stays in sync.
+- Prev/Next: `addDaysISO(currentMonday, -7 | +7)`; "Jump to today" snaps to today's Monday and selects today (or nearest marketing day).
 
-### STEP 1 — Approve {N} campuses for outreach today
-- Bullet list of today's campus names (linked → opens that campus row on the Campuses tab). Each row shows a small check when `approval_status = 'approved'`.
-- Batch stats line beneath the list:
-  - `~$XX,XXX avg tuition/yr` — average of `annual_tuition_out_state_cents ?? annual_tuition_in_state_cents` across today's campuses with a value.
-  - `~NNN,NNN target students/yr` — sum of `tam_total_base` across today's campuses (skip nulls), matching the toolbar format.
-- Empty state: "No campuses due today. Assign some from the Campuses tab."
+### 4. Out of scope
+- No changes to `DueTodayChecklist`, lead lists, queue, or DB schema.
+- No backend / RLS changes.
+- Numbering like "Week 1 / 2 / 3" intentionally skipped per your answer — using "Week of Mon Jun 10".
 
-### STEP 2 — Import accounting professors for each campus
-- One row per today's campus with: campus name, professor count, an **Import** button that opens the existing Import Professors flow pre-scoped to that campus.
-- Aggregate metric beneath: `X of N campuses have professors`.
-
-### STEP 3 — Schedule / send out cold emails
-- Aggregate metric: `X ready · Y sent today` scoped to today's campuses.
-- Primary button: **Go to Email Queue** → jumps to the Ready-to-Send tab pre-filtered to today's campuses.
-
-## 4. Files touched
-
-- `src/components/outreach/AssignToKingModal.tsx` — remove Schedule day field + calendar; rename Due date → Due by; mutation always inserts the schedule-grid rows when due_by is set.
-- `src/pages/ProfessorOutreach.tsx`
-  - Header label change in the Today's Work card (line ~504).
-  - Delete `QuickActionsRow` component + its render site (lines ~537, 548–591).
-  - Add new `DueTodayChecklist` component rendering Steps 1–3 with the per-campus list and batch stats.
-  - New hook `useTodaysCampuses()` that queries `outreach_va_campus_assignments` joined to `campuses` for today (Chicago tz) + King's `va_account_id`.
-
-## Out of scope
-
-- Changing the daily target number or the progress bar.
-- Touching MetricsPanel or OutreachActivityFeed.
-- Backfilling existing `due_date` rows into the schedule grid retroactively.
+## Technical notes
+- All styling stays in semantic tokens + the existing `#14213D` / `#CE1126` brand colors already used in this file.
+- Diagonal Discord label uses Tailwind `rotate-[-12deg]` + `text-[10px] font-semibold uppercase tracking-wider` inside the Monday cell, centered.
+- Day cells become `<div>` (not `<button>`) when disabled, with `aria-disabled` and `cursor-not-allowed`, so a11y stays correct.
