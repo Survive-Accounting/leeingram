@@ -1489,6 +1489,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
     }
   }, [autoOpenImport, canImportLeads, onAutoOpenImportConsumed]);
 
+  // Deep-link from Home: pre-filter to a specific campus.
+  useEffect(() => {
+    if (!focusCampus) return;
+    setFilters({ ...DEFAULT_CAMPUS_FILTERS, search: focusCampus.name });
+    setSearch(focusCampus.name);
+    onFocusCampusConsumed?.();
+  }, [focusCampus?.nonce]);
+
 
 
   const missingCount = useMemo(
