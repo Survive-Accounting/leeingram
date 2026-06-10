@@ -2088,6 +2088,8 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
                               <Button
                                 size="sm"
                                 onClick={() => focusCampusForReview(s)}
+                                disabled={!canApproveCampus(s)}
+                                title={!canApproveCampus(s) ? "Only campuses assigned to you can be approved" : ""}
                                 className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 justify-center"
                               >
                                 <Check className="h-3.5 w-3.5" /> Approved
@@ -2096,6 +2098,8 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
                               <Button
                                 size="sm"
                                 onClick={() => focusCampusForReview(s)}
+                                disabled={!canApproveCampus(s)}
+                                title={!canApproveCampus(s) ? "Only campuses assigned to you can be approved" : ""}
                                 className="flex-1 justify-center"
                               >
                                 <Check className="h-3.5 w-3.5" /> Review
