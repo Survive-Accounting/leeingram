@@ -25,6 +25,7 @@ import {
   Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown, ChevronDown, ChevronLeft, ChevronRight, Calendar as CalendarIcon,
   Copy, Eye, MousePointerClick, CheckCircle2, Circle, GraduationCap, Search, HelpCircle,
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useIsLee } from "@/components/AccessRestrictedGuard";
 import { toast } from "sonner";
