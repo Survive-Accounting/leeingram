@@ -59,10 +59,13 @@ function useVaRole(): { isAnyVa: boolean; isLeadVa: boolean } {
   return state;
 }
 
+const OUTREACH_ALLOWED_EMAILS = ["jking.cim@gmail.com"];
+
 export function AccessRestrictedGuard({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const isLee = useIsLee();
+  const { user } = useAuth();
   const { isAnyVa, isLeadVa } = useVaRole();
 
   if (isLee) return <>{children}</>;
@@ -70,6 +73,12 @@ export function AccessRestrictedGuard({ children }: { children: React.ReactNode 
     return <>{children}</>;
   }
   if (isAnyVa && ANY_VA_PATHS.some((p) => location.pathname.startsWith(p))) {
+    return <>{children}</>;
+  }
+  if (
+    OUTREACH_ALLOWED_EMAILS.includes((user?.email ?? "").toLowerCase()) &&
+    location.pathname.startsWith("/outreach")
+  ) {
     return <>{children}</>;
   }
 
