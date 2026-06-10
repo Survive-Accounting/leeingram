@@ -409,9 +409,15 @@ export default function ProfessorOutreachPage() {
   const { isLee, canEditTemplates } = useOutreachRole();
   const [tab, setTab] = useState("home");
   const [autoOpenImport, setAutoOpenImport] = useState(false);
+  const [focusCampus, setFocusCampus] = useState<{ name: string; nonce: number } | null>(null);
 
   const goImportProfessors = () => {
     setAutoOpenImport(true);
+    setTab("schools");
+  };
+
+  const handleFocusCampus = (name: string) => {
+    setFocusCampus((prev) => ({ name, nonce: (prev?.nonce ?? 0) + 1 }));
     setTab("schools");
   };
 
@@ -436,12 +442,18 @@ export default function ProfessorOutreachPage() {
           </TabsList>
 
           <TabsContent value="home" className="mt-8 space-y-8">
-            <DashboardPanel setTab={setTab} onImportProfessors={goImportProfessors} />
+            <DashboardPanel
+              setTab={setTab}
+              onImportProfessors={goImportProfessors}
+              onFocusCampus={handleFocusCampus}
+            />
           </TabsContent>
           <TabsContent value="schools" className="mt-8 space-y-8">
             <SchoolsPanel
               autoOpenImport={autoOpenImport}
               onAutoOpenImportConsumed={() => setAutoOpenImport(false)}
+              focusCampus={focusCampus}
+              onFocusCampusConsumed={() => setFocusCampus(null)}
             />
           </TabsContent>
           <TabsContent value="templates" className="mt-8 space-y-8">
