@@ -247,10 +247,14 @@ export default function CampusFilterBar({
             </div>
 
 
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <Checkbox checked={filters.secOnly} onCheckedChange={(v) => onChange({ ...filters, secOnly: !!v })} />
                 🏈 SEC only
+              </label>
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <Checkbox checked={filters.highTuitionOnly} onCheckedChange={(v) => onChange({ ...filters, highTuitionOnly: !!v })} />
+                🎓 High Tuition ($40k+)
               </label>
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <Checkbox checked={filters.includeArchived} onCheckedChange={(v) => onChange({ ...filters, includeArchived: !!v })} />
@@ -258,12 +262,9 @@ export default function CampusFilterBar({
               </label>
             </div>
 
-            <div className="flex justify-between pt-2 border-t border-border">
+            <div className="flex justify-end pt-2 border-t border-border">
               <Button size="sm" variant="ghost" onClick={() => onChange(DEFAULT_CAMPUS_FILTERS)} disabled={!isDirty}>
                 <X className="h-3.5 w-3.5" /> Clear all
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setSaveOpen(true)} disabled={!isDirty}>
-                <BookmarkPlus className="h-3.5 w-3.5" /> Save as view
               </Button>
             </div>
           </PopoverContent>
