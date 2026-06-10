@@ -149,7 +149,8 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
       qc.invalidateQueries({ queryKey: ["outreach-assigned-school-ids"] });
       qc.invalidateQueries({ queryKey: ["outreach-schools"] });
       qc.invalidateQueries({ queryKey: ["campus-assignment-batches"] });
-      qc.invalidateQueries({ queryKey: ["todays-king-campuses"] });
+      qc.invalidateQueries({ queryKey: ["king-campuses-for-date"] });
+      qc.invalidateQueries({ queryKey: ["king-week-counts"] });
       const dateLabel = dueDate ? format(dueDate, "EEE, MMM d") : null;
       toast.success(
         `Assigned ${count} campus${count === 1 ? "" : "es"} to King` +
@@ -169,7 +170,8 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
                       toast.success("Schedule undone");
                       qc.invalidateQueries({ queryKey: ["schedule-assignments"] });
                       qc.invalidateQueries({ queryKey: ["outreach-assigned-school-ids"] });
-                      qc.invalidateQueries({ queryKey: ["todays-king-campuses"] });
+                      qc.invalidateQueries({ queryKey: ["king-campuses-for-date"] });
+                      qc.invalidateQueries({ queryKey: ["king-week-counts"] });
                     }
                   },
                 }
