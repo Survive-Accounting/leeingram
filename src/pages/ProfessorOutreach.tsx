@@ -796,29 +796,34 @@ function DueTodayChecklist({
           </div>
         ) : (
           <>
-            <ul className="ml-11 mt-3 space-y-1">
+            <ul className="ml-11 mt-3 space-y-0.5">
               {todaysCampuses.map((c) => {
                 const approved = c.approval_status === "approved";
                 return (
-                  <li key={c.id} className="flex items-center gap-2 text-sm">
-                    {approved ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                    ) : (
-                      <Circle className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                    )}
+                  <li key={c.id}>
                     <button
                       onClick={() => onFocusCampus(c.school_name)}
-                      className={cn(
-                        "truncate text-left hover:underline",
-                        approved && "text-muted-foreground line-through decoration-1"
-                      )}
+                      className="group flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-sm text-left transition hover:bg-muted"
+                      title="Open in Campuses tab"
                     >
-                      {c.school_name}
+                      {approved ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Circle className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
+                      )}
+                      <span className={cn(
+                        "truncate text-[#14213D] underline decoration-[#14213D]/20 underline-offset-2 group-hover:decoration-[#14213D]",
+                        approved && "text-muted-foreground line-through decoration-muted-foreground/40"
+                      )}>
+                        {c.school_name}
+                      </span>
+                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60 opacity-0 transition group-hover:opacity-100 ml-auto shrink-0" />
                     </button>
                   </li>
                 );
               })}
             </ul>
+
             <div className="ml-11 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
               {avgTuition != null && (
                 <span>~${avgTuition.toLocaleString()} avg tuition/yr</span>
