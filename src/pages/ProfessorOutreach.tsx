@@ -879,11 +879,13 @@ function DueTodayChecklist({
           </div>
           <Button
             size="sm"
+            variant="outline"
             onClick={() => setTab("templates")}
-            className="shrink-0 bg-[#14213D] hover:bg-[#14213D]/90 text-white"
+            className="shrink-0 border-[#14213D]/30 text-[#14213D] hover:bg-[#14213D]/5"
           >
-            <Send className="h-3.5 w-3.5" /> Email Queue
+            <Send className="h-3.5 w-3.5" /> Open Email Queue <ChevronRight className="h-3.5 w-3.5" />
           </Button>
+
         </div>
       </div>
     </Card>
