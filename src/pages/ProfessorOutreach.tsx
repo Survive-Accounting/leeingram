@@ -409,9 +409,15 @@ export default function ProfessorOutreachPage() {
   const { isLee, canEditTemplates } = useOutreachRole();
   const [tab, setTab] = useState("home");
   const [autoOpenImport, setAutoOpenImport] = useState(false);
+  const [focusCampus, setFocusCampus] = useState<{ name: string; nonce: number } | null>(null);
 
   const goImportProfessors = () => {
     setAutoOpenImport(true);
+    setTab("schools");
+  };
+
+  const handleFocusCampus = (name: string) => {
+    setFocusCampus((prev) => ({ name, nonce: (prev?.nonce ?? 0) + 1 }));
     setTab("schools");
   };
 
@@ -436,12 +442,18 @@ export default function ProfessorOutreachPage() {
           </TabsList>
 
           <TabsContent value="home" className="mt-8 space-y-8">
-            <DashboardPanel setTab={setTab} onImportProfessors={goImportProfessors} />
+            <DashboardPanel
+              setTab={setTab}
+              onImportProfessors={goImportProfessors}
+              onFocusCampus={handleFocusCampus}
+            />
           </TabsContent>
           <TabsContent value="schools" className="mt-8 space-y-8">
             <SchoolsPanel
               autoOpenImport={autoOpenImport}
               onAutoOpenImportConsumed={() => setAutoOpenImport(false)}
+              focusCampus={focusCampus}
+              onFocusCampusConsumed={() => setFocusCampus(null)}
             />
           </TabsContent>
           <TabsContent value="templates" className="mt-8 space-y-8">
@@ -460,7 +472,7 @@ const DAILY_TARGET = 20;
 // ============================================================
 // DASHBOARD
 // ============================================================
-function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) => void; onImportProfessors: () => void }) {
+function DashboardPanel({ setTab, onImportProfessors, onFocusCampus }: { setTab: (v: string) => void; onImportProfessors: () => void; onFocusCampus: (name: string) => void }) {
   const { user } = useAuth();
   const senderEmail = user?.email?.toLowerCase() ?? null;
   const { data: leads = [] } = useLeads();
@@ -495,6 +507,7 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
         todaySent={todaySent}
         setTab={setTab}
         onImportProfessors={onImportProfessors}
+        onFocusCampus={onFocusCampus}
       />
 
       {/* Live activity feed */}
@@ -712,11 +725,12 @@ function ScheduleDateNavigator({
 }
 
 function DueTodayChecklist({
-  dateISO, leads, schools, readyCount, todaySent, setTab, onImportProfessors,
+  dateISO, leads, schools, readyCount, todaySent, setTab, onImportProfessors, onFocusCampus,
 }: {
   dateISO: string;
   leads: Lead[]; schools: School[]; readyCount: number; todaySent: number;
   setTab: (v: string) => void; onImportProfessors: () => void;
+  onFocusCampus: (name: string) => void;
 }) {
   const { data: dayIds = [], isLoading } = useKingCampusIdsForDate(dateISO);
 
@@ -793,7 +807,7 @@ function DueTodayChecklist({
                       <Circle className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
                     )}
                     <button
-                      onClick={() => setTab("schools")}
+                      onClick={() => onFocusCampus(c.school_name)}
                       className={cn(
                         "truncate text-left hover:underline",
                         approved && "text-muted-foreground line-through decoration-1"
@@ -1407,7 +1421,7 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 // SCHOOLS PANEL
 // ============================================================
 
-function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenImport?: boolean; onAutoOpenImportConsumed?: () => void } = {}) {
+function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, onFocusCampusConsumed }: { autoOpenImport?: boolean; onAutoOpenImportConsumed?: () => void; focusCampus?: { name: string; nonce: number } | null; onFocusCampusConsumed?: () => void } = {}) {
   const { canAssignCampuses, canImportLeads } = useOutreachRole();
   const isLee = useIsLee();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
@@ -1474,6 +1488,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenIm
       onAutoOpenImportConsumed?.();
     }
   }, [autoOpenImport, canImportLeads, onAutoOpenImportConsumed]);
+
+  // Deep-link from Home: pre-filter to a specific campus.
+  useEffect(() => {
+    if (!focusCampus) return;
+    setFilters({ ...DEFAULT_CAMPUS_FILTERS, search: focusCampus.name });
+    setSearch(focusCampus.name);
+    onFocusCampusConsumed?.();
+  }, [focusCampus?.nonce]);
 
 
 
