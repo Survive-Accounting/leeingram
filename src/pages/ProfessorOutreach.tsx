@@ -427,7 +427,7 @@ export default function ProfessorOutreachPage() {
       <div className="mx-auto max-w-7xl px-6 py-8">
         <OutreachBanner />
         <header className="mb-8 mt-2">
-          <h1 className="text-2xl font-bold tracking-tight">Professor Outreach Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Outreach Dashboard</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isLee
               ? "Manage leads, campuses, templates, and outreach campaigns."
