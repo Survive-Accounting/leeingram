@@ -807,7 +807,7 @@ function DueTodayChecklist({
                       <Circle className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
                     )}
                     <button
-                      onClick={() => setTab("schools")}
+                      onClick={() => onFocusCampus(c.school_name)}
                       className={cn(
                         "truncate text-left hover:underline",
                         approved && "text-muted-foreground line-through decoration-1"
@@ -1421,7 +1421,7 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 // SCHOOLS PANEL
 // ============================================================
 
-function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed }: { autoOpenImport?: boolean; onAutoOpenImportConsumed?: () => void } = {}) {
+function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, onFocusCampusConsumed }: { autoOpenImport?: boolean; onAutoOpenImportConsumed?: () => void; focusCampus?: { name: string; nonce: number } | null; onFocusCampusConsumed?: () => void } = {}) {
   const { canAssignCampuses, canImportLeads } = useOutreachRole();
   const isLee = useIsLee();
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
