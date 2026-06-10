@@ -1,36 +1,34 @@
-## Goal
-Rework the schedule navigator at the top of `/outreach` from a rolling 7-day strip into a fixed **Monday–Sunday week** view, with clear roles for each day of the week.
+# Add Leads Modal — Polish + Research Tool
 
-## Changes (single file: `src/pages/ProfessorOutreach.tsx`, `ScheduleDateNavigator`)
+Scope: `src/pages/ProfessorOutreach.tsx` only. No DB or schema changes.
 
-### 1. Header
-- Replace "Today / Wednesday, June 10, 2026" centered label with a left-aligned **"Week of Mon Jun 10"** title (Monday of the displayed week).
-- Keep small secondary line: today's date + "Jump to today" pill when off the current week.
-- Left/right chevrons advance the view by **a full week** (not a single day).
+## 1. Strong banner at top of modal
 
-### 2. Week grid (fixed Mon → Sun)
-Always render the seven days of the displayed week in **Mon, Tue, Wed, Thu, Fri, Sat, Sun** order (no more rolling window). Each cell behavior:
+Inside `ImportLeadsDialog` `<DialogContent>`, immediately under `<DialogHeader>`, add a high-contrast amber callout:
 
-| Day | Visual | Click |
-|---|---|---|
-| **Mon** | Subtle background, **diagonal "Meet on Discord" label** (`-rotate-12`, muted indigo text), no campus count badge | Disabled (non-selectable) |
-| **Tue–Sat** | Highlighted as marketing days — light brand-red wash (`bg-[#CE1126]/5`), red top border accent, normal day number + campus count badge | Selectable, selecting sets `selectedDate` to that ISO |
-| **Sun** | Greyed out (`opacity-40`, muted bg), "Off" label in place of count | Disabled |
+> **Accounting only** — professors, lecturers, instructors, or TAs. Quality over quantity. Other lead types come later.
 
-Selected day keeps current navy treatment (`border-[#14213D]/70 bg-[#14213D]/5`).
+Style: `border-amber-500/50 bg-amber-50 text-amber-900` (dark-mode aware), `GraduationCap` icon on the left, semibold lead-in.
 
-### 3. Data & guards
-- Compute Monday of the displayed week via existing date helpers (add a small `mondayOfISO` helper using `startOfWeek(..., { weekStartsOn: 1 })` and the local `fmtDateOnly` pattern).
-- Keep `useKingWeekCounts(weekStart, weekEnd)` query, just pass Mon–Sun bounds.
-- If `selectedDate` falls on Mon or Sun, auto-shift to the nearest Tue–Sat in that week on first render so the rest of the page stays in sync.
-- Prev/Next: `addDaysISO(currentMonday, -7 | +7)`; "Jump to today" snaps to today's Monday and selects today (or nearest marketing day).
+## 2. Research tool (faculty directory quick-links)
 
-### 4. Out of scope
-- No changes to `DueTodayChecklist`, lead lists, queue, or DB schema.
-- No backend / RLS changes.
-- Numbering like "Week 1 / 2 / 3" intentionally skipped per your answer — using "Week of Mon Jun 10".
+Inside `ManualEntryPanel`, directly under the campus selector row (line ~2715), render a compact "Research" strip that updates when `selectedCampusId` changes. Uses the resolved campus name (and `.edu` domain when available on the campus row).
+
+Three outline buttons, each opens `https://www.google.com/search?q=...` in a new tab:
+
+- **Faculty directory** — `"{Campus}" accounting faculty directory`
+- **Department page** — `"{Campus}" accounting department professors site:.edu`
+- **LinkedIn** — `site:linkedin.com/in "{Campus}" accounting professor`
+
+Buttons are disabled until a campus is selected. Small helper text: `Open the school's faculty list, then paste names + emails below.`
+
+## 3. Label cleanup
+
+Change `Campus (all rows added under this campus)` → `Campus` on line 2700.
 
 ## Technical notes
-- All styling stays in semantic tokens + the existing `#14213D` / `#CE1126` brand colors already used in this file.
-- Diagonal Discord label uses Tailwind `rotate-[-12deg]` + `text-[10px] font-semibold uppercase tracking-wider` inside the Monday cell, centered.
-- Day cells become `<div>` (not `<button>`) when disabled, with `aria-disabled` and `cursor-not-allowed`, so a11y stays correct.
+
+- Reuse existing `Button`, `ExternalLink` (lucide) — both already imported elsewhere in the file.
+- Campus name lookup: `assignedCampuses.find(c => c.id === selectedCampusId)?.name`.
+- `encodeURIComponent` every query string; `target="_blank" rel="noopener noreferrer"`.
+- No new components or files; all edits localized to `ImportLeadsDialog` + `ManualEntryPanel`.

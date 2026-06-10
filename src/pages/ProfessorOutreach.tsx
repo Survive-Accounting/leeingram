@@ -23,7 +23,7 @@ import {
 import {
   Mail, Send, Loader2, RefreshCw, Pencil, ExternalLink, Upload, Download, Lock, Plus, Check,
   Inbox, LayoutGrid, BarChart3, Coffee, Sparkles, Archive, ArchiveRestore, Users, DollarSign, ArrowUp, ArrowDown, ChevronDown, ChevronLeft, ChevronRight, Calendar as CalendarIcon,
-  Copy, Eye, MousePointerClick, CheckCircle2, Circle,
+  Copy, Eye, MousePointerClick, CheckCircle2, Circle, GraduationCap, Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsLee } from "@/components/AccessRestrictedGuard";
@@ -2356,6 +2356,12 @@ function ImportLeadsDialog({ open, onClose, defaultCampusId }: { open: boolean; 
             Type or paste directly into the table. One campus at a time — switch campuses with the dropdown.
           </DialogDescription>
         </DialogHeader>
+        <div className="flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <GraduationCap className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <span className="font-semibold">Accounting only</span> — professors, lecturers, instructors, or TAs. Quality over quantity. Other lead types come later.
+          </div>
+        </div>
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <Label className="text-xs">Lead type</Label>
@@ -2697,7 +2703,7 @@ function ManualEntryPanel({ defaultCampusId }: { defaultCampusId?: string | null
     <Card className="p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1.5 min-w-[280px]">
-          <Label className="text-xs">Campus (all rows added under this campus)</Label>
+          <Label className="text-xs">Campus</Label>
           <Select value={selectedCampusId} onValueChange={setSelectedCampusId}>
             <SelectTrigger className="h-9 w-[320px]">
               <SelectValue placeholder="Select approved campus…" />
@@ -2713,6 +2719,51 @@ function ManualEntryPanel({ defaultCampusId }: { defaultCampusId?: string | null
           Tip: copy a block of cells from Google Sheets / Excel and paste into the Email column — rows fill automatically.
         </div>
       </div>
+
+      {(() => {
+        const campusName = assignedCampuses.find((c) => c.id === selectedCampusId)?.name ?? "";
+        const disabled = !campusName;
+        const g = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+        const links: Array<{ label: string; href: string }> = campusName
+          ? [
+              { label: "Faculty directory", href: g(`"${campusName}" accounting faculty directory`) },
+              { label: "Department page", href: g(`"${campusName}" accounting department professors site:.edu`) },
+              { label: "LinkedIn", href: g(`site:linkedin.com/in "${campusName}" accounting professor`) },
+            ]
+          : [];
+        return (
+          <div className="mt-3 rounded-md border border-border bg-muted/40 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                <Search className="h-3.5 w-3.5" /> Research
+              </div>
+              {disabled ? (
+                <span className="text-xs text-muted-foreground">Select a campus to enable quick searches.</span>
+              ) : (
+                links.map((l) => (
+                  <Button
+                    key={l.label}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs"
+                    asChild
+                  >
+                    <a href={l.href} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="mr-1 h-3 w-3" /> {l.label}
+                    </a>
+                  </Button>
+                ))
+              )}
+            </div>
+            {!disabled && (
+              <div className="mt-1.5 text-[11px] text-muted-foreground">
+                Open the school's faculty list, then paste names + emails below.
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {noCampuses && (
         <div className="mt-4 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700">
