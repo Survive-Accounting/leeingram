@@ -1425,6 +1425,16 @@ function NoteDialog({ lead, onClose }: { lead: Lead | null; onClose: () => void 
 function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, onFocusCampusConsumed }: { autoOpenImport?: boolean; onAutoOpenImportConsumed?: () => void; focusCampus?: { name: string; nonce: number } | null; onFocusCampusConsumed?: () => void } = {}) {
   const { canAssignCampuses, canImportLeads } = useOutreachRole();
   const isLee = useIsLee();
+  const { vaAccount } = useVaAccount();
+  const myAssignmentTokens = useMemo(() => {
+    if (!vaAccount?.full_name) return new Set<string>();
+    return new Set(vaAccount.full_name.toLowerCase().split(/\s+/).filter(Boolean));
+  }, [vaAccount?.full_name]);
+  const canApproveCampus = (s: School) => {
+    if (isLee) return true;
+    const a = (s.assigned_to ?? "").toLowerCase().trim();
+    return !!a && myAssignmentTokens.has(a);
+  };
   const { data: schools = [], isLoading, refetch, isRefetching } = useSchools();
   const { data: leadsAll = [] } = useLeads();
   const emailedSchoolIds = useMemo(() => {
