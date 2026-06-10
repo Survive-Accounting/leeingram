@@ -1958,6 +1958,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
             >
               <CalendarIcon className="h-3.5 w-3.5" /> Assign {selectedIds.size} to King
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAssignSelfOpen(true)}
+            >
+              <CalendarIcon className="h-3.5 w-3.5" /> Assign {selectedIds.size} to Me
+            </Button>
+
 
             {showArchived ? (
               <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(false)}>
