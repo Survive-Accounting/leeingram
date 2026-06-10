@@ -2779,7 +2779,21 @@ function ManualEntryPanel({ defaultCampusId }: { defaultCampusId?: string | null
               <th className="px-2 py-2 text-left">Email *</th>
               <th className="px-2 py-2 text-left">First name</th>
               <th className="px-2 py-2 text-left">Last name</th>
-              <th className="px-2 py-2 text-left w-[70px]">PhD</th>
+              <th className="px-2 py-2 text-left w-[80px]">
+                <span className="inline-flex items-center gap-1">
+                  PhD
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button type="button" className="text-muted-foreground hover:text-foreground" aria-label="Why PhD matters">
+                        <HelpCircle className="h-3.5 w-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-[260px] text-xs">
+                      Mark anyone with a PhD. We must address them as <strong>"Dr. [Last name]"</strong> — never their first name.
+                    </TooltipContent>
+                  </Tooltip>
+                </span>
+              </th>
               <th className="px-2 py-2 w-[40px]"></th>
             </tr>
           </thead>
