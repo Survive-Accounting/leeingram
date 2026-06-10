@@ -256,6 +256,7 @@ export default function CampusFilterBar({
                 <Checkbox checked={filters.highTuitionOnly} onCheckedChange={(v) => onChange({ ...filters, highTuitionOnly: !!v })} />
                 🎓 High Tuition ($40k+)
               </label>
+            </div>
 
             <div className="flex justify-end pt-2 border-t border-border">
               <Button size="sm" variant="ghost" onClick={() => onChange(DEFAULT_CAMPUS_FILTERS)} disabled={!isDirty}>
