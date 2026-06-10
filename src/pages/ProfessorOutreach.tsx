@@ -2229,32 +2229,61 @@ function exportSchoolsCsv(schools: School[]) {
 
 type LeadType = "professors" | "bap_advisors" | "accounting_depts" | "cpa_alumni";
 
+const LEAD_TYPE_META: Record<LeadType, { label: string; dot: string; text: string; bg: string; disabled?: boolean }> = {
+  professors:       { label: "Professors",              dot: "bg-blue-500",    text: "text-blue-700 dark:text-blue-300",     bg: "bg-blue-500/10" },
+  bap_advisors:     { label: "BAP Advisors",            dot: "bg-purple-500",  text: "text-purple-700 dark:text-purple-300", bg: "bg-purple-500/10", disabled: true },
+  accounting_depts: { label: "Accounting Departments",  dot: "bg-amber-500",   text: "text-amber-700 dark:text-amber-300",   bg: "bg-amber-500/10",  disabled: true },
+  cpa_alumni:       { label: "CPA Alumni",              dot: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-300", bg: "bg-emerald-500/10", disabled: true },
+};
+
+function LeadTypePill({ type }: { type: LeadType }) {
+  const m = LEAD_TYPE_META[type];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium ${m.bg} ${m.text}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />
+      {m.label}
+    </span>
+  );
+}
+
 function ImportLeadsDialog({ open, onClose, defaultCampusId }: { open: boolean; onClose: () => void; defaultCampusId?: string | null }) {
   const [leadType, setLeadType] = useState<LeadType>("professors");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-4xl">
+      <DialogContent className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>Import Leads</DialogTitle>
+          <DialogTitle>Add Leads</DialogTitle>
           <DialogDescription>
-            Pick a lead type, then upload its CSV. Each lead type uses its own column layout, so import one type at a time.
+            Type or paste directly into the table. One campus at a time — switch campuses with the dropdown.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <Label className="text-xs">Lead type</Label>
             <Select value={leadType} onValueChange={(v) => setLeadType(v as LeadType)}>
-              <SelectTrigger className="h-9 w-[260px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 w-[280px]">
+                <SelectValue>
+                  <LeadTypePill type={leadType} />
+                </SelectValue>
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="professors">Professors</SelectItem>
-                <SelectItem value="bap_advisors" disabled>BAP Advisors (coming soon)</SelectItem>
-                <SelectItem value="accounting_depts" disabled>Accounting Departments (coming soon)</SelectItem>
-                <SelectItem value="cpa_alumni" disabled>CPA Alumni (coming soon)</SelectItem>
+                {(Object.keys(LEAD_TYPE_META) as LeadType[]).map((k) => {
+                  const m = LEAD_TYPE_META[k];
+                  return (
+                    <SelectItem key={k} value={k} disabled={m.disabled}>
+                      <span className="inline-flex items-center gap-2">
+                        <span className={`h-2 w-2 rounded-full ${m.dot}`} />
+                        <span className={m.text}>{m.label}</span>
+                        {m.disabled && <span className="ml-1 text-[10px] text-muted-foreground">(coming soon)</span>}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
           {leadType === "professors" ? (
-            <ImportPanel defaultCampusId={defaultCampusId ?? null} />
+            <ManualEntryPanel defaultCampusId={defaultCampusId ?? null} />
           ) : (
             <div className="rounded border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
               This lead type isn't available yet. We're focusing on Professors first.
