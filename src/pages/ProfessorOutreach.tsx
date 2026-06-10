@@ -2249,6 +2249,18 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
             .filter((s) => selectedIds.has(s.id))
             .map((s) => ({ id: s.id, name: s.school_name }))}
           onAssigned={() => setSelectedIds(new Set())}
+          assignee="king"
+        />
+      )}
+      {isLee && (
+        <AssignToKingModal
+          open={assignSelfOpen}
+          onClose={() => setAssignSelfOpen(false)}
+          campuses={filtered
+            .filter((s) => selectedIds.has(s.id))
+            .map((s) => ({ id: s.id, name: s.school_name }))}
+          onAssigned={() => setSelectedIds(new Set())}
+          assignee="self"
         />
       )}
     </>
