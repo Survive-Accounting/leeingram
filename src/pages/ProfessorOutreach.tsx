@@ -2356,6 +2356,12 @@ function ImportLeadsDialog({ open, onClose, defaultCampusId }: { open: boolean; 
             Type or paste directly into the table. One campus at a time — switch campuses with the dropdown.
           </DialogDescription>
         </DialogHeader>
+        <div className="flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <GraduationCap className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <span className="font-semibold">Accounting only</span> — professors, lecturers, instructors, or TAs. Quality over quantity. Other lead types come later.
+          </div>
+        </div>
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <Label className="text-xs">Lead type</Label>
