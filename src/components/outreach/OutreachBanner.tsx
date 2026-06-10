@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { MessageCircle } from "lucide-react";
+import { DualClock } from "@/components/DualClock";
 
 const LOGO_URL =
   "https://lwfiles.mycourse.app/672bc379cd024d536f651ecc-public/1554d231f0e2bf121ac35937c4d438ca.png";
@@ -41,17 +42,20 @@ export default function OutreachBanner() {
             🛣️ The road to 1,000 students is in front of us. Let's do this together, King!
           </span>
         </div>
-        <Button
-          asChild
-          size="sm"
-          variant="outline"
-          className="border-white/30 bg-white/5 text-white hover:bg-white/15 hover:text-white"
-        >
-          <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
-            <MessageCircle className="mr-1.5 h-4 w-4" />
-            Discord
-          </a>
-        </Button>
+        <div className="flex flex-col items-end gap-1.5">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="border-white/30 bg-white/5 text-white hover:bg-white/15 hover:text-white"
+          >
+            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
+              <MessageCircle className="mr-1.5 h-4 w-4" />
+              Discord
+            </a>
+          </Button>
+          <DualClock />
+        </div>
       </div>
     </div>
   );
