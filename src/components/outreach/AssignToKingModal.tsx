@@ -88,7 +88,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
     },
   });
 
-  const today = useMemo(() => startOfTodayLocal(), []);
+  const today = useMemo(() => startOfManilaTodayLocal(), []);
 
   const assign = useMutation({
     mutationFn: async () => {
