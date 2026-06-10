@@ -37,6 +37,7 @@ import OutreachActivityFeed from "@/components/outreach/OutreachActivityFeed";
 import OutreachBanner from "@/components/outreach/OutreachBanner";
 import ScheduleWeekGrid from "@/components/outreach/ScheduleWeekGrid";
 import AssignToKingModal from "@/components/outreach/AssignToKingModal";
+import AssignCampusPopover from "@/components/outreach/AssignCampusPopover";
 import StudentLeadsPanel from "@/components/outreach/StudentLeadsPanel";
 import CampusFilterBar, { DEFAULT_CAMPUS_FILTERS, type CampusFilters } from "@/components/outreach/CampusFilterBar";
 
@@ -2038,29 +2039,36 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
                         )}
                       </td>
                       <td className="px-3 py-3.5 align-top">
-                        <div
-                          className="flex flex-col gap-0.5 text-xs"
-                          title={[
-                            s.assigned_to ? `Assigned to: ${s.assigned_to}` : null,
-                            s.assignment_batch ? `Batch: ${s.assignment_batch}` : null,
-                            s.due_date ? `Due: ${s.due_date}` : null,
-                            s.assignment_notes ? `Notes: ${s.assignment_notes}` : null,
-                          ].filter(Boolean).join("\n") || "Not assigned"}
+                        <AssignCampusPopover
+                          campus={{
+                            id: s.id,
+                            name: s.school_name,
+                            assigned_to: s.assigned_to,
+                            due_date: s.due_date,
+                          }}
+                          meLabel="Lee"
+                          meValue="lee"
                         >
-                          <span
-                            className={`inline-flex w-fit items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${ASSIGNMENT_STATUS_BADGE[s.assignment_status]}`}
+                          <button
+                            type="button"
+                            className="flex flex-col gap-0.5 text-xs text-left cursor-pointer group"
+                            title="Click to assign or edit"
                           >
-                            {ASSIGNMENT_STATUS_LABEL[s.assignment_status]}
-                          </span>
-                          {s.assigned_to && (
-                            <span className="text-[10px] text-muted-foreground capitalize">
-                              {s.assigned_to}{s.assignment_batch ? ` · ${s.assignment_batch}` : ""}
+                            <span
+                              className={`inline-flex w-fit items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition group-hover:ring-2 group-hover:ring-[#14213D]/20 ${ASSIGNMENT_STATUS_BADGE[s.assignment_status]}`}
+                            >
+                              {ASSIGNMENT_STATUS_LABEL[s.assignment_status]}
                             </span>
-                          )}
-                          {s.due_date && (
-                            <span className="text-[10px] text-muted-foreground">Due {s.due_date}</span>
-                          )}
-                        </div>
+                            {s.assigned_to && (
+                              <span className="text-[10px] text-muted-foreground capitalize">
+                                {s.assigned_to}{s.assignment_batch ? ` · ${s.assignment_batch}` : ""}
+                              </span>
+                            )}
+                            {s.due_date && (
+                              <span className="text-[10px] text-muted-foreground">Due {s.due_date}</span>
+                            )}
+                          </button>
+                        </AssignCampusPopover>
                       </td>
                       <td className="px-3 py-3.5 align-top min-w-[180px]">
 
