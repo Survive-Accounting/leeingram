@@ -940,7 +940,7 @@ function DueTodayChecklist({
           <StepBadge n={3} />
           <div className="flex-1 min-w-0">
             <h3 className="text-base font-semibold leading-tight">
-              Schedule + send out cold emails
+              Schedule Outreach Emails 🚧
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {readyCount} ready · {todaySent} sent today
