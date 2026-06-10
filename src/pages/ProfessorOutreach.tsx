@@ -725,11 +725,12 @@ function ScheduleDateNavigator({
 }
 
 function DueTodayChecklist({
-  dateISO, leads, schools, readyCount, todaySent, setTab, onImportProfessors,
+  dateISO, leads, schools, readyCount, todaySent, setTab, onImportProfessors, onFocusCampus,
 }: {
   dateISO: string;
   leads: Lead[]; schools: School[]; readyCount: number; todaySent: number;
   setTab: (v: string) => void; onImportProfessors: () => void;
+  onFocusCampus: (name: string) => void;
 }) {
   const { data: dayIds = [], isLoading } = useKingCampusIdsForDate(dateISO);
 
