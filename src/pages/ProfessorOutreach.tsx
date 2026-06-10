@@ -1539,6 +1539,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
   const [importOpen, setImportOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [assignKingOpen, setAssignKingOpen] = useState(false);
+  const [assignSelfOpen, setAssignSelfOpen] = useState(false);
   const [bulkArchiving, setBulkArchiving] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [estimatingId, setEstimatingId] = useState<string | null>(null);
@@ -1957,6 +1958,14 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
             >
               <CalendarIcon className="h-3.5 w-3.5" /> Assign {selectedIds.size} to King
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAssignSelfOpen(true)}
+            >
+              <CalendarIcon className="h-3.5 w-3.5" /> Assign {selectedIds.size} to Me
+            </Button>
+
 
             {showArchived ? (
               <Button size="sm" variant="outline" disabled={bulkArchiving} onClick={() => handleBulkArchive(false)}>
@@ -2240,6 +2249,18 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
             .filter((s) => selectedIds.has(s.id))
             .map((s) => ({ id: s.id, name: s.school_name }))}
           onAssigned={() => setSelectedIds(new Set())}
+          assignee="king"
+        />
+      )}
+      {isLee && (
+        <AssignToKingModal
+          open={assignSelfOpen}
+          onClose={() => setAssignSelfOpen(false)}
+          campuses={filtered
+            .filter((s) => selectedIds.has(s.id))
+            .map((s) => ({ id: s.id, name: s.school_name }))}
+          onAssigned={() => setSelectedIds(new Set())}
+          assignee="self"
         />
       )}
     </>
