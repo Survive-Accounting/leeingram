@@ -21,11 +21,14 @@ import {
 
 type SelectedCampus = { id: string; name: string };
 
+type Assignee = "king" | "self";
+
 type Props = {
   open: boolean;
   onClose: () => void;
   campuses: SelectedCampus[];
   onAssigned?: () => void;
+  assignee?: Assignee;
 };
 
 function manilaDateOnly(d: Date = new Date()): string {
@@ -38,40 +41,69 @@ function manilaDateOnly(d: Date = new Date()): string {
 }
 
 function startOfManilaTodayLocal(): Date {
-  // Returns a local Date at midnight matching Manila's current calendar day,
-  // used only for disabling past dates in the calendar picker.
   const [y, m, d] = manilaDateOnly().split("-").map(Number);
   return new Date(y, m - 1, d);
 }
 
 function fmtDateOnly(d: Date): string {
-  // The calendar gives us a Date selected in the user's local zone; store the
-  // displayed calendar day verbatim as the Philippine-time due date.
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
 
-export default function AssignToKingModal({ open, onClose, campuses, onAssigned }: Props) {
+export default function AssignToKingModal({ open, onClose, campuses, onAssigned, assignee = "king" }: Props) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [dueDate, setDueDate] = useState<Date | undefined>(undefined);
   const [batchName, setBatchName] = useState("");
   const [notes, setNotes] = useState("");
 
-  const { data: kingId, isLoading: loadingKing } = useQuery({
+  const assigneeLabel = assignee === "king" ? "King" : "Me";
+  const assignedToValue = assignee === "king" ? "king" : "lee";
+
+  const { data: vaId, isLoading: loadingVa } = useQuery({
     enabled: open,
-    queryKey: ["king-va-id"],
+    queryKey: ["assign-va-id", assignee],
     queryFn: async (): Promise<string | null> => {
+      if (assignee === "king") {
+        const { data, error } = await (supabase as any)
+          .from("va_accounts")
+          .select("id")
+          .eq("role", "lead_va")
+          .order("full_name")
+          .limit(1);
+        if (error) throw error;
+        return data?.[0]?.id ?? null;
+      }
       const { data, error } = await (supabase as any)
         .from("va_accounts")
-        .select("id, full_name, role")
-        .eq("role", "lead_va")
-        .order("full_name")
+        .select("id")
+        .eq("role", "lee_admin")
         .limit(1);
       if (error) throw error;
       return data?.[0]?.id ?? null;
+    },
+  });
+
+  // Dates already scheduled for this assignee — used to show dots on calendar.
+  const { data: scheduledDates = [] } = useQuery({
+    enabled: open && !!vaId,
+    queryKey: ["assigned-dates", vaId],
+    queryFn: async (): Promise<Date[]> => {
+      const { data, error } = await (supabase as any)
+        .from("outreach_va_campus_assignments")
+        .select("assigned_for_date")
+        .eq("va_account_id", vaId)
+        .not("assigned_for_date", "is", null);
+      if (error) throw error;
+      const unique = Array.from(
+        new Set(((data ?? []) as any[]).map((r) => r.assigned_for_date as string))
+      );
+      return unique.map((iso) => {
+        const [y, m, d] = iso.split("-").map(Number);
+        return new Date(y, m - 1, d);
+      });
     },
   });
 
@@ -92,12 +124,11 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
 
   const assign = useMutation({
     mutationFn: async () => {
-      if (!kingId) throw new Error("King's VA account not found");
+      if (!vaId) throw new Error(`${assigneeLabel}'s VA account not found`);
       const ids = campuses.map((c) => c.id);
 
-      // Always write assignment metadata to campuses rows.
       const update: Record<string, any> = {
-        assigned_to: "king",
+        assigned_to: assignedToValue,
         assignment_status: "assigned",
         assigned_at: new Date().toISOString(),
       };
@@ -111,8 +142,6 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
         .in("id", ids);
       if (updErr) throw updErr;
 
-      // When a Due by date is set, also pin these campuses to King's schedule
-      // grid for that day (dedupe against anything already on the grid).
       let insertedIds: string[] = [];
       let iso: string | null = null;
       if (dueDate) {
@@ -120,7 +149,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
         const { data: existing, error: existErr } = await (supabase as any)
           .from("outreach_va_campus_assignments")
           .select("campus_id")
-          .eq("va_account_id", kingId)
+          .eq("va_account_id", vaId)
           .eq("assigned_for_date", iso)
           .in("campus_id", ids);
         if (existErr) throw existErr;
@@ -128,7 +157,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
         const toInsert = ids.filter((id) => !taken.has(id));
         if (toInsert.length > 0) {
           const rows = toInsert.map((id) => ({
-            va_account_id: kingId,
+            va_account_id: vaId,
             campus_id: id,
             assigned_for_date: iso,
             assigned_by_email: user?.email?.toLowerCase() ?? null,
@@ -144,16 +173,17 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
       }
       return { count: ids.length, insertedIds, iso };
     },
-    onSuccess: ({ count, insertedIds, iso }) => {
+    onSuccess: ({ count, insertedIds }) => {
       qc.invalidateQueries({ queryKey: ["schedule-assignments"] });
       qc.invalidateQueries({ queryKey: ["outreach-assigned-school-ids"] });
       qc.invalidateQueries({ queryKey: ["outreach-schools"] });
       qc.invalidateQueries({ queryKey: ["campus-assignment-batches"] });
       qc.invalidateQueries({ queryKey: ["king-campuses-for-date"] });
       qc.invalidateQueries({ queryKey: ["king-week-counts"] });
+      qc.invalidateQueries({ queryKey: ["assigned-dates"] });
       const dateLabel = dueDate ? format(dueDate, "EEE, MMM d") : null;
       toast.success(
-        `Assigned ${count} campus${count === 1 ? "" : "es"} to King` +
+        `Assigned ${count} campus${count === 1 ? "" : "es"} to ${assigneeLabel}` +
           (dateLabel ? ` · due ${dateLabel}` : ""),
         {
           action:
@@ -172,13 +202,13 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
                       qc.invalidateQueries({ queryKey: ["outreach-assigned-school-ids"] });
                       qc.invalidateQueries({ queryKey: ["king-campuses-for-date"] });
                       qc.invalidateQueries({ queryKey: ["king-week-counts"] });
+                      qc.invalidateQueries({ queryKey: ["assigned-dates"] });
                     }
                   },
                 }
               : undefined,
         }
       );
-      void iso;
       setDueDate(undefined);
       setBatchName("");
       setNotes("");
@@ -195,7 +225,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            Assign {campuses.length} campus{campuses.length === 1 ? "" : "es"} to King
+            Assign {campuses.length} campus{campuses.length === 1 ? "" : "es"} to {assigneeLabel}
           </DialogTitle>
           <DialogDescription>
             Add a batch name, optional due date, and notes.
@@ -241,12 +271,17 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
                   onSelect={setDueDate}
                   disabled={disabledDueDays}
                   initialFocus
+                  modifiers={{ scheduled: scheduledDates }}
+                  modifiersClassNames={{
+                    scheduled:
+                      "relative after:content-[''] after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:h-1 after:w-1 after:rounded-full after:bg-[#CE1126]",
+                  }}
                   className={cn("p-3 pointer-events-auto")}
                 />
               </PopoverContent>
             </Popover>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Pins these campuses to King's queue for that day.
+              Pins these campuses to {assigneeLabel}'s queue for that day. Red dot = day already has assignments.
             </p>
           </div>
 
@@ -255,7 +290,7 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Context for King…"
+              placeholder={`Context for ${assigneeLabel}…`}
               rows={3}
             />
           </div>
@@ -265,11 +300,11 @@ export default function AssignToKingModal({ open, onClose, campuses, onAssigned 
           <Button variant="outline" onClick={onClose} disabled={assign.isPending}>Cancel</Button>
           <Button
             onClick={() => assign.mutate()}
-            disabled={!kingId || assign.isPending || loadingKing || campuses.length === 0}
+            disabled={!vaId || assign.isPending || loadingVa || campuses.length === 0}
             className="bg-[#14213D] hover:bg-[#14213D]/90 text-white"
           >
             {assign.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarIcon className="h-3.5 w-3.5" />}
-            Assign {campuses.length} to King
+            Assign {campuses.length} to {assigneeLabel}
           </Button>
         </DialogFooter>
       </DialogContent>
