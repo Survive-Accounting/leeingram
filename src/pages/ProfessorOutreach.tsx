@@ -476,66 +476,19 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
     return s.approval_status === "approved" || (l as any).skip_landing_page === true;
   }).length, [leads, schoolMap]);
 
-  const dow = new Date().getDay();
-  const isMonday = dow === 1;
-  const isWeekend = dow === 0 || dow === 6;
-  const isReviewDay = isMonday || isWeekend;
-
-  const approvedToday = useMemo(() => {
-    const today = new Date();
-    const y = today.getFullYear(), m = today.getMonth(), d = today.getDate();
-    return schools.filter((s) => {
-      if (s.approval_status !== "approved" || !s.approved_at) return false;
-      const dt = new Date(s.approved_at);
-      return dt.getFullYear() === y && dt.getMonth() === m && dt.getDate() === d;
-    }).length;
-  }, [schools]);
-
-  const remaining = Math.max(0, DAILY_TARGET - approvedToday);
-  const targetReached = approvedToday >= DAILY_TARGET;
-  const progressPct = Math.min(100, (approvedToday / DAILY_TARGET) * 100);
+  const [selectedDate, setSelectedDate] = useState<string>(() => manilaTodayISO());
 
   return (
     <div className="space-y-6">
-      {/* Due Today */}
-      <Card className="p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Due Today
-            </div>
-            <h2 className="mt-1 text-xl font-bold tracking-tight">
-              {isReviewDay ? (
-                <span className="flex items-center gap-2"><Coffee className="h-5 w-5 text-primary" /> Review Day</span>
-              ) : targetReached ? (
-                "Daily target reached. Great work."
-              ) : (
-                `Approve ${DAILY_TARGET} campuses for outreach today.`
-              )}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {isMonday
-                ? "Monday is for reviewing replies, metrics, and landing pages. No approvals required."
-                : isWeekend
-                ? "Weekends off. Outreach runs Tuesday–Friday."
-                : targetReached
-                ? "Take a breather, or get a jump on tomorrow."
-                : "Work schedule: Tuesday–Friday. Monday is review day."}
-            </p>
-          </div>
-          <div className="text-right shrink-0">
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Approved today</div>
-            <div className="text-3xl font-bold tabular-nums">
-              {approvedToday}<span className="text-lg text-muted-foreground"> / {DAILY_TARGET} Campuses</span>
-            </div>
-            <div className="text-xs text-muted-foreground">{remaining} remaining</div>
-          </div>
-        </div>
-        <Progress value={progressPct} className="mt-4 h-2" />
-      </Card>
+      {/* Schedule date navigator */}
+      <ScheduleDateNavigator
+        selectedDate={selectedDate}
+        onChange={setSelectedDate}
+      />
 
       {/* Due Today checklist */}
       <DueTodayChecklist
+        dateISO={selectedDate}
         leads={leads}
         schools={schools}
         readyCount={readyCount}
@@ -550,6 +503,211 @@ function DashboardPanel({ setTab, onImportProfessors }: { setTab: (v: string) =>
       {/* Overall Campaign Metrics */}
       <MetricsPanel />
     </div>
+  );
+}
+
+// ----- Manila date helpers -----
+function manilaTodayISO(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function isoToLocalDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function localDateToISO(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function addDaysISO(iso: string, n: number): string {
+  const d = isoToLocalDate(iso);
+  d.setDate(d.getDate() + n);
+  return localDateToISO(d);
+}
+
+function formatPretty(iso: string): { weekday: string; full: string; short: string; dayNum: string } {
+  const d = isoToLocalDate(iso);
+  return {
+    weekday: d.toLocaleDateString("en-US", { weekday: "long" }),
+    full: d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }),
+    short: d.toLocaleDateString("en-US", { weekday: "short" }),
+    dayNum: String(d.getDate()),
+  };
+}
+
+// ----- Hooks: King's campus assignments by date -----
+function useKingId() {
+  return useQuery({
+    queryKey: ["king-va-id"],
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await (supabase as any)
+        .from("va_accounts")
+        .select("id")
+        .eq("role", "lead_va")
+        .order("full_name")
+        .limit(1);
+      if (error) throw error;
+      return data?.[0]?.id ?? null;
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+function useKingCampusIdsForDate(dateISO: string) {
+  const { data: kingId } = useKingId();
+  return useQuery({
+    enabled: !!kingId,
+    queryKey: ["king-campuses-for-date", kingId, dateISO],
+    queryFn: async (): Promise<string[]> => {
+      if (!kingId) return [];
+      const { data, error } = await (supabase as any)
+        .from("outreach_va_campus_assignments")
+        .select("campus_id")
+        .eq("va_account_id", kingId)
+        .eq("assigned_for_date", dateISO);
+      if (error) throw error;
+      return Array.from(new Set(((data ?? []) as any[]).map((r) => r.campus_id).filter(Boolean)));
+    },
+    staleTime: 60_000,
+  });
+}
+
+function useKingWeekCounts(startISO: string, endISO: string) {
+  const { data: kingId } = useKingId();
+  return useQuery({
+    enabled: !!kingId,
+    queryKey: ["king-week-counts", kingId, startISO, endISO],
+    queryFn: async (): Promise<Record<string, number>> => {
+      if (!kingId) return {};
+      const { data, error } = await (supabase as any)
+        .from("outreach_va_campus_assignments")
+        .select("assigned_for_date")
+        .eq("va_account_id", kingId)
+        .gte("assigned_for_date", startISO)
+        .lte("assigned_for_date", endISO);
+      if (error) throw error;
+      const counts: Record<string, number> = {};
+      for (const r of (data ?? []) as any[]) {
+        const k = r.assigned_for_date as string;
+        counts[k] = (counts[k] ?? 0) + 1;
+      }
+      return counts;
+    },
+    staleTime: 60_000,
+  });
+}
+
+// ----- Date navigator card -----
+function ScheduleDateNavigator({
+  selectedDate, onChange,
+}: { selectedDate: string; onChange: (iso: string) => void }) {
+  const todayISO = manilaTodayISO();
+  const isToday = selectedDate === todayISO;
+  const isPast = selectedDate < todayISO;
+  const pretty = formatPretty(selectedDate);
+
+  // 7-day strip: 1 day before selected through 5 days after (selected is index 1).
+  const weekDays = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => addDaysISO(selectedDate, i - 1)),
+    [selectedDate]
+  );
+  const { data: counts = {} } = useKingWeekCounts(weekDays[0], weekDays[weekDays.length - 1]);
+
+  return (
+    <Card className="overflow-hidden">
+      <div
+        className="px-6 py-5 text-white"
+        style={{ background: "linear-gradient(135deg, #14213D 0%, #1c2d52 100%)" }}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <button
+            onClick={() => onChange(addDaysISO(selectedDate, -1))}
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/5 transition hover:bg-white/15"
+            aria-label="Previous day"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <div className="flex-1 text-center">
+            <div className="flex items-center justify-center gap-2">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60">
+                {isToday ? "Today" : isPast ? "Past day" : "Upcoming"}
+              </div>
+              {!isToday && (
+                <button
+                  onClick={() => onChange(todayISO)}
+                  className="rounded-full border border-white/20 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-white/80 hover:bg-white/15"
+                >
+                  Jump to today
+                </button>
+              )}
+            </div>
+            <div className="mt-1 text-2xl font-bold tracking-tight">{pretty.full}</div>
+          </div>
+
+          <button
+            onClick={() => onChange(addDaysISO(selectedDate, 1))}
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/5 transition hover:bg-white/15"
+            aria-label="Next day"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1.5 px-3 py-3 bg-muted/30">
+        {weekDays.map((iso) => {
+          const p = formatPretty(iso);
+          const count = counts[iso] ?? 0;
+          const isSel = iso === selectedDate;
+          const isTodayCell = iso === todayISO;
+          return (
+            <button
+              key={iso}
+              onClick={() => onChange(iso)}
+              className={cn(
+                "group flex flex-col items-center rounded-lg border px-2 py-2 transition",
+                isSel
+                  ? "border-[#14213D] bg-[#14213D] text-white shadow-sm"
+                  : "border-transparent bg-background hover:border-border hover:bg-muted"
+              )}
+            >
+              <span className={cn(
+                "text-[10px] font-semibold uppercase tracking-wider",
+                isSel ? "text-white/70" : "text-muted-foreground"
+              )}>
+                {p.short}
+              </span>
+              <span className={cn("mt-0.5 text-lg font-bold tabular-nums", isSel ? "text-white" : "text-foreground")}>
+                {p.dayNum}
+              </span>
+              <span className={cn(
+                "mt-1 inline-flex h-4 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums",
+                count === 0
+                  ? isSel ? "bg-white/10 text-white/50" : "bg-muted text-muted-foreground/60"
+                  : isSel
+                    ? "bg-white text-[#14213D]"
+                    : "bg-[#CE1126]/10 text-[#CE1126]"
+              )}>
+                {count}
+              </span>
+              {isTodayCell && !isSel && (
+                <span className="mt-0.5 h-1 w-1 rounded-full bg-[#CE1126]" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
 
