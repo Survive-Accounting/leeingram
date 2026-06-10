@@ -37,6 +37,7 @@ export type CampusFilters = {
   assignment: AssignmentFilter;
   assignmentBatch: string;
   includeArchived: boolean;
+  highTuitionOnly: boolean;
 };
 
 export const DEFAULT_CAMPUS_FILTERS: CampusFilters = {
@@ -52,6 +53,7 @@ export const DEFAULT_CAMPUS_FILTERS: CampusFilters = {
   assignment: "all",
   assignmentBatch: "",
   includeArchived: false,
+  highTuitionOnly: false,
 };
 
 const CAMPUS_STATUS_OPTIONS: { value: CampusStatusFilter; label: string }[] = [
