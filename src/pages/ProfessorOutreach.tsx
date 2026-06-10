@@ -711,53 +711,19 @@ function ScheduleDateNavigator({
   );
 }
 
-function todayDateOnly(): string {
-  // Due dates follow Philippine time (King's local day).
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
-function useTodaysKingCampusIds() {
-  return useQuery({
-    queryKey: ["todays-king-campuses", todayDateOnly()],
-    queryFn: async (): Promise<string[]> => {
-      const { data: king, error: kErr } = await (supabase as any)
-        .from("va_accounts")
-        .select("id")
-        .eq("role", "lead_va")
-        .order("full_name")
-        .limit(1);
-      if (kErr) throw kErr;
-      const kingId = king?.[0]?.id;
-      if (!kingId) return [];
-      const { data, error } = await (supabase as any)
-        .from("outreach_va_campus_assignments")
-        .select("campus_id")
-        .eq("va_account_id", kingId)
-        .eq("assigned_for_date", todayDateOnly());
-      if (error) throw error;
-      return Array.from(new Set(((data ?? []) as any[]).map((r) => r.campus_id).filter(Boolean)));
-    },
-    staleTime: 60_000,
-  });
-}
-
 function DueTodayChecklist({
-  leads, schools, readyCount, todaySent, setTab, onImportProfessors,
+  dateISO, leads, schools, readyCount, todaySent, setTab, onImportProfessors,
 }: {
+  dateISO: string;
   leads: Lead[]; schools: School[]; readyCount: number; todaySent: number;
   setTab: (v: string) => void; onImportProfessors: () => void;
 }) {
-  const { data: todayIds = [], isLoading } = useTodaysKingCampusIds();
+  const { data: dayIds = [], isLoading } = useKingCampusIdsForDate(dateISO);
 
   const schoolMap = useMemo(() => new Map(schools.map((s) => [s.id, s])), [schools]);
   const todaysCampuses = useMemo(
-    () => todayIds.map((id) => schoolMap.get(id)).filter(Boolean) as School[],
-    [todayIds, schoolMap]
+    () => dayIds.map((id) => schoolMap.get(id)).filter(Boolean) as School[],
+    [dayIds, schoolMap]
   );
 
   // Match by school_id (existing) or by school_name fuzzy fallback isn't necessary
