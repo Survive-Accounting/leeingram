@@ -1539,6 +1539,7 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
   const [importOpen, setImportOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [assignKingOpen, setAssignKingOpen] = useState(false);
+  const [assignSelfOpen, setAssignSelfOpen] = useState(false);
   const [bulkArchiving, setBulkArchiving] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [estimatingId, setEstimatingId] = useState<string | null>(null);
