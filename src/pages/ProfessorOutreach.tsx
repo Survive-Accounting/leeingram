@@ -2968,69 +2968,70 @@ function TemplatesPanel() {
   }, [templates]);
 
   return (
-    <Card className="overflow-hidden">
-      <div className="flex items-center gap-2 border-b border-border p-3">
-        <h2 className="text-sm font-semibold">Email Templates</h2>
+    <div className="space-y-4">
+      <div className="rounded-lg border border-border bg-muted/40 p-6 text-center">
+        <div className="text-xl font-semibold">🚧 Email scheduling tools coming this week</div>
+        <div className="mt-1 text-sm text-muted-foreground">For now, manage your template drafts below.</div>
       </div>
-      {isLoading ? (
-        <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
-      ) : (
-        <div className="space-y-6 p-3">
-          {TEMPLATE_KIND_ORDER.map((kind) => {
-            const meta = TEMPLATE_KIND_META[kind];
-            const variantMap = grouped.get(kind) ?? new Map<TemplateVariant, Template>();
-            return (
-              <div key={kind}>
-                <div className="mb-2 flex items-center gap-2">
-                  <div className="text-sm font-semibold">{meta.label}</div>
-                  <div className="text-[11px] text-muted-foreground">— pick the version that fires for each lead</div>
-                </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {TEMPLATE_VARIANT_ORDER.map((variant) => {
-                    const t = variantMap.get(variant);
-                    return (
-                      <div key={variant} className="rounded border border-border p-3">
-                        <div className="flex items-center gap-2">
-                          <div className="font-medium text-sm">{TEMPLATE_VARIANT_LABEL[variant]}</div>
-                          {t?.is_active ? (
-                            <Badge className="text-[10px]">Active</Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-[10px]">Inactive</Badge>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="ml-auto"
-                            onClick={() => setEditing({ kind, variant, template: t })}
-                          >
-                            <Pencil className="h-3 w-3" /> Edit
-                          </Button>
-                        </div>
-                        {t ? (
-                          <>
-                            <div className="mt-2 text-xs font-medium">{t.subject}</div>
-                            <pre className="mt-1 max-h-32 overflow-auto rounded bg-muted/40 p-2 text-[11px] font-mono whitespace-pre-wrap">{t.body}</pre>
-                          </>
-                        ) : (
-                          <div className="mt-2 text-xs text-muted-foreground italic">No version yet — click Edit to create one.</div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+      <Card className="overflow-hidden">
+        <div className="flex items-center gap-2 border-b border-border p-3">
+          <h2 className="text-sm font-semibold">Email Templates</h2>
         </div>
-      )}
-      <TemplateFormDialog
-        open={!!editing}
-        kind={editing?.kind ?? "initial"}
-        variant={editing?.variant ?? "default"}
-        template={editing?.template}
-        onClose={() => setEditing(null)}
-      />
-    </Card>
+        {isLoading ? (
+          <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+        ) : (
+          <div className="space-y-6 p-3">
+            {TEMPLATE_KIND_ORDER.map((kind) => {
+              const meta = TEMPLATE_KIND_META[kind];
+              const variantMap = grouped.get(kind) ?? new Map<TemplateVariant, Template>();
+              return (
+                <div key={kind}>
+                  <div className="mb-2 flex items-center gap-2">
+                    <div className="text-sm font-semibold">{meta.label}</div>
+                    <div className="text-[11px] text-muted-foreground">— click a version to open its draft</div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {TEMPLATE_VARIANT_ORDER.map((variant) => {
+                      const t = variantMap.get(variant);
+                      const active = !!t?.is_active;
+                      return (
+                        <button
+                          key={variant}
+                          type="button"
+                          onClick={() => setEditing({ kind, variant, template: t })}
+                          className={cn(
+                            "group inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-colors",
+                            active
+                              ? "border-primary bg-primary/10 text-foreground"
+                              : "border-border bg-background text-muted-foreground hover:bg-muted/60",
+                          )}
+                          title={t ? "Open draft" : "Create draft"}
+                        >
+                          <span className="font-medium">{TEMPLATE_VARIANT_LABEL[variant]}</span>
+                          {active ? (
+                            <Badge className="text-[10px] px-1.5 py-0">Active</Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0">{t ? "Inactive" : "Empty"}</Badge>
+                          )}
+                          <Pencil className="h-3 w-3 opacity-60 group-hover:opacity-100" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <TemplateFormDialog
+          open={!!editing}
+          kind={editing?.kind ?? "initial"}
+          variant={editing?.variant ?? "default"}
+          template={editing?.template}
+          onClose={() => setEditing(null)}
+        />
+      </Card>
+    </div>
   );
 }
 
