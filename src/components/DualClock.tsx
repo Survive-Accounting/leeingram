@@ -61,7 +61,7 @@ export function DualClock() {
       <span className="text-[11px]">{flag}</span>
       <div className="flex flex-col leading-tight">
         <span className="text-[9px] uppercase tracking-wider opacity-60">
-          {label} · {weekday}
+          {weekday}
         </span>
         <span className="flex items-center gap-1 font-mono text-[11px] text-white/90">
           {isDay ? (
