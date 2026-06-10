@@ -637,48 +637,43 @@ function ScheduleDateNavigator({
   const { data: counts = {} } = useKingWeekCounts(weekDays[0], weekDays[weekDays.length - 1]);
 
   return (
-    <Card className="overflow-hidden">
-      <div
-        className="px-6 py-5 text-white"
-        style={{ background: "linear-gradient(135deg, #14213D 0%, #1c2d52 100%)" }}
-      >
-        <div className="flex items-center justify-between gap-4">
-          <button
-            onClick={() => onChange(addDaysISO(selectedDate, -1))}
-            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/5 transition hover:bg-white/15"
-            aria-label="Previous day"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
+    <Card className="overflow-hidden border-border/60">
+      <div className="flex items-center justify-between gap-4 px-5 py-3 border-b border-border/60 bg-muted/30">
+        <button
+          onClick={() => onChange(addDaysISO(selectedDate, -1))}
+          className="grid h-7 w-7 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          aria-label="Previous day"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+        </button>
 
-          <div className="flex-1 text-center">
-            <div className="flex items-center justify-center gap-2">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60">
-                {isToday ? "Today" : isPast ? "Past day" : "Upcoming"}
-              </div>
-              {!isToday && (
-                <button
-                  onClick={() => onChange(todayISO)}
-                  className="rounded-full border border-white/20 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-white/80 hover:bg-white/15"
-                >
-                  Jump to today
-                </button>
-              )}
+        <div className="flex-1 text-center">
+          <div className="flex items-center justify-center gap-2">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              {isToday ? "Today" : isPast ? "Past day" : "Upcoming"}
             </div>
-            <div className="mt-1 text-2xl font-bold tracking-tight">{pretty.full}</div>
+            {!isToday && (
+              <button
+                onClick={() => onChange(todayISO)}
+                className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                Jump to today
+              </button>
+            )}
           </div>
-
-          <button
-            onClick={() => onChange(addDaysISO(selectedDate, 1))}
-            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/5 transition hover:bg-white/15"
-            aria-label="Next day"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+          <div className="mt-0.5 text-sm font-semibold tracking-tight text-foreground">{pretty.full}</div>
         </div>
+
+        <button
+          onClick={() => onChange(addDaysISO(selectedDate, 1))}
+          className="grid h-7 w-7 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          aria-label="Next day"
+        >
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5 px-3 py-3 bg-muted/30">
+      <div className="grid grid-cols-7 gap-1 px-2 py-2">
         {weekDays.map((iso) => {
           const p = formatPretty(iso);
           const count = counts[iso] ?? 0;
@@ -689,27 +684,30 @@ function ScheduleDateNavigator({
               key={iso}
               onClick={() => onChange(iso)}
               className={cn(
-                "group flex flex-col items-center rounded-lg border px-2 py-2 transition",
+                "group flex flex-col items-center rounded-md border px-2 py-1.5 transition",
                 isSel
-                  ? "border-[#14213D] bg-[#14213D] text-white shadow-sm"
-                  : "border-transparent bg-background hover:border-border hover:bg-muted"
+                  ? "border-[#14213D]/70 bg-[#14213D]/5 text-foreground"
+                  : "border-transparent hover:border-border hover:bg-muted/60"
               )}
             >
               <span className={cn(
-                "text-[10px] font-semibold uppercase tracking-wider",
-                isSel ? "text-white/70" : "text-muted-foreground"
+                "text-[9px] font-semibold uppercase tracking-wider",
+                isSel ? "text-[#14213D]" : "text-muted-foreground"
               )}>
                 {p.short}
               </span>
-              <span className={cn("mt-0.5 text-lg font-bold tabular-nums", isSel ? "text-white" : "text-foreground")}>
+              <span className={cn(
+                "mt-0.5 text-sm font-semibold tabular-nums",
+                isSel ? "text-[#14213D]" : "text-foreground"
+              )}>
                 {p.dayNum}
               </span>
               <span className={cn(
-                "mt-1 inline-flex h-4 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums",
+                "mt-1 inline-flex h-3.5 min-w-[18px] items-center justify-center rounded-full px-1.5 text-[9px] font-semibold tabular-nums",
                 count === 0
-                  ? isSel ? "bg-white/10 text-white/50" : "bg-muted text-muted-foreground/60"
+                  ? "bg-muted text-muted-foreground/60"
                   : isSel
-                    ? "bg-white text-[#14213D]"
+                    ? "bg-[#14213D] text-white"
                     : "bg-[#CE1126]/10 text-[#CE1126]"
               )}>
                 {count}
@@ -724,6 +722,7 @@ function ScheduleDateNavigator({
     </Card>
   );
 }
+
 
 function DueTodayChecklist({
   dateISO, leads, schools, readyCount, todaySent, setTab, onImportProfessors, onFocusCampus,
@@ -797,29 +796,34 @@ function DueTodayChecklist({
           </div>
         ) : (
           <>
-            <ul className="ml-11 mt-3 space-y-1">
+            <ul className="ml-11 mt-3 space-y-0.5">
               {todaysCampuses.map((c) => {
                 const approved = c.approval_status === "approved";
                 return (
-                  <li key={c.id} className="flex items-center gap-2 text-sm">
-                    {approved ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                    ) : (
-                      <Circle className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                    )}
+                  <li key={c.id}>
                     <button
                       onClick={() => onFocusCampus(c.school_name)}
-                      className={cn(
-                        "truncate text-left hover:underline",
-                        approved && "text-muted-foreground line-through decoration-1"
-                      )}
+                      className="group flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-sm text-left transition hover:bg-muted"
+                      title="Open in Campuses tab"
                     >
-                      {c.school_name}
+                      {approved ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Circle className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
+                      )}
+                      <span className={cn(
+                        "truncate text-[#14213D] underline decoration-[#14213D]/20 underline-offset-2 group-hover:decoration-[#14213D]",
+                        approved && "text-muted-foreground line-through decoration-muted-foreground/40"
+                      )}>
+                        {c.school_name}
+                      </span>
+                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60 opacity-0 transition group-hover:opacity-100 ml-auto shrink-0" />
                     </button>
                   </li>
                 );
               })}
             </ul>
+
             <div className="ml-11 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
               {avgTuition != null && (
                 <span>~${avgTuition.toLocaleString()} avg tuition/yr</span>
@@ -875,11 +879,13 @@ function DueTodayChecklist({
           </div>
           <Button
             size="sm"
+            variant="outline"
             onClick={() => setTab("templates")}
-            className="shrink-0 bg-[#14213D] hover:bg-[#14213D]/90 text-white"
+            className="shrink-0 border-[#14213D]/30 text-[#14213D] hover:bg-[#14213D]/5"
           >
-            <Send className="h-3.5 w-3.5" /> Email Queue
+            <Send className="h-3.5 w-3.5" /> Open Email Queue <ChevronRight className="h-3.5 w-3.5" />
           </Button>
+
         </div>
       </div>
     </Card>
