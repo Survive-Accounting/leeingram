@@ -37,6 +37,7 @@ export type CampusFilters = {
   assignment: AssignmentFilter;
   assignmentBatch: string;
   includeArchived: boolean;
+  highTuitionOnly: boolean;
 };
 
 export const DEFAULT_CAMPUS_FILTERS: CampusFilters = {
@@ -52,6 +53,7 @@ export const DEFAULT_CAMPUS_FILTERS: CampusFilters = {
   assignment: "all",
   assignmentBatch: "",
   includeArchived: false,
+  highTuitionOnly: false,
 };
 
 const CAMPUS_STATUS_OPTIONS: { value: CampusStatusFilter; label: string }[] = [
@@ -245,10 +247,14 @@ export default function CampusFilterBar({
             </div>
 
 
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <Checkbox checked={filters.secOnly} onCheckedChange={(v) => onChange({ ...filters, secOnly: !!v })} />
                 🏈 SEC only
+              </label>
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <Checkbox checked={filters.highTuitionOnly} onCheckedChange={(v) => onChange({ ...filters, highTuitionOnly: !!v })} />
+                🎓 High Tuition ($40k+)
               </label>
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <Checkbox checked={filters.includeArchived} onCheckedChange={(v) => onChange({ ...filters, includeArchived: !!v })} />
@@ -256,56 +262,13 @@ export default function CampusFilterBar({
               </label>
             </div>
 
-            <div className="flex justify-between pt-2 border-t border-border">
+            <div className="flex justify-end pt-2 border-t border-border">
               <Button size="sm" variant="ghost" onClick={() => onChange(DEFAULT_CAMPUS_FILTERS)} disabled={!isDirty}>
                 <X className="h-3.5 w-3.5" /> Clear all
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setSaveOpen(true)} disabled={!isDirty}>
-                <BookmarkPlus className="h-3.5 w-3.5" /> Save as view
               </Button>
             </div>
           </PopoverContent>
         </Popover>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline" className="h-9">
-              <Bookmark className="h-3.5 w-3.5" /> Views
-              <ChevronDown className="h-3 w-3 ml-0.5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64">
-            <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">Built-in</DropdownMenuLabel>
-            {views.filter((v) => v.is_builtin).map((v) => (
-              <DropdownMenuItem key={v.id} onClick={() => applyView(v)}>{v.name}</DropdownMenuItem>
-            ))}
-            {views.some((v) => !v.is_builtin) && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">My views</DropdownMenuLabel>
-                {views.filter((v) => !v.is_builtin).map((v) => (
-                  <div key={v.id} className="flex items-center pr-1">
-                    <DropdownMenuItem className="flex-1" onClick={() => applyView(v)}>
-                      {v.name}{v.is_shared && <span className="ml-2 text-[10px] text-muted-foreground">(shared)</span>}
-                    </DropdownMenuItem>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); if (confirm(`Delete view "${v.name}"?`)) deleteView.mutate(v.id); }}
-                      className="text-muted-foreground hover:text-foreground px-1"
-                      title="Delete"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-              </>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setSaveOpen(true)} disabled={!isDirty}>
-              <BookmarkPlus className="h-3.5 w-3.5" /> Save current as view…
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
 
         {isDirty && (
           <Button size="sm" variant="ghost" className="h-9" onClick={() => onChange(DEFAULT_CAMPUS_FILTERS)}>
@@ -315,30 +278,6 @@ export default function CampusFilterBar({
 
         <div className="ml-auto flex items-center gap-2">{rightSlot}</div>
       </div>
-
-      <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Save current filters as a view</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <Label>Name</Label>
-              <Input value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="e.g. SEC + Approved" />
-            </div>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <Checkbox checked={saveShared} onCheckedChange={(v) => setSaveShared(!!v)} />
-              Share with the team
-            </label>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSaveOpen(false)}>Cancel</Button>
-            <Button onClick={() => saveView.mutate()} disabled={!saveName.trim() || saveView.isPending}>
-              Save
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

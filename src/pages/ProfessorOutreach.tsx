@@ -1689,6 +1689,10 @@ function SchoolsPanel({ autoOpenImport, onAutoOpenImportConsumed, focusCampus, o
 
       if (filters.assignmentBatch && s.assignment_batch !== filters.assignmentBatch) return false;
       if (filters.secOnly && !s.is_sec) return false;
+      if (filters.highTuitionOnly) {
+        const t2 = tuitionOf(s);
+        if (t2 == null || t2 < 40000) return false;
+      }
       if (filters.state && (s.state ?? "") !== filters.state) return false;
       if (filters.region && (s.region ?? "") !== filters.region) return false;
 
