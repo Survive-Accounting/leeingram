@@ -2468,16 +2468,18 @@ function useAssignedCampuses() {
 }
 
 
-function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
+type EntryRow = { email: string; first_name: string; last_name: string; is_phd: boolean };
+
+const EMPTY_ROW = (): EntryRow => ({ email: "", first_name: "", last_name: "", is_phd: false });
+
+function ManualEntryPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
   const qc = useQueryClient();
-  const { isLee } = useOutreachRole();
   const { data: assignedCampuses = [], isLoading: loadingAssigned } = useAssignedCampuses();
-  const [rows, setRows] = useState<ImportRow[]>([]);
+  const [rows, setRows] = useState<EntryRow[]>(() => Array.from({ length: 5 }, EMPTY_ROW));
   const [summary, setSummary] = useState<{ imported: number; duplicates: number; schoolsCreated: number } | null>(null);
   const [importing, setImporting] = useState(false);
   const [selectedCampusId, setSelectedCampusId] = useState<string>("");
 
-  // Initialize/refresh selected campus when the default or list arrives.
   useEffect(() => {
     if (selectedCampusId) return;
     if (defaultCampusId && assignedCampuses.some((c) => c.id === defaultCampusId)) {
@@ -2487,181 +2489,118 @@ function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
     }
   }, [defaultCampusId, assignedCampuses, selectedCampusId]);
 
-  const campusByName = useMemo(() => {
-    const m = new Map<string, string>();
-    assignedCampuses.forEach((c) => m.set(c.name.toLowerCase().trim(), c.id));
-    return m;
-  }, [assignedCampuses]);
+  const validRows = useMemo(() => rows.filter((r) => r.email.trim()), [rows]);
+  const noCampuses = !loadingAssigned && assignedCampuses.length === 0;
+  const selectedCampusName = assignedCampuses.find((c) => c.id === selectedCampusId)?.name ?? "";
 
-  function ingestRows(parsed: any[]) {
-    const cleaned: ImportRow[] = parsed
-      .map((r) => {
-        const email = String(r.email ?? "").trim().toLowerCase();
-        const first_name = String(r.first_name ?? r.firstname ?? "").trim();
-        const last_name = String(r.last_name ?? r.lastname ?? "").trim();
-        const school_name = String(r.school_name ?? r.school ?? r.university ?? "").trim();
-        const is_phd = parsePhdValue(r.phd_or_no ?? r.phd ?? r.is_phd ?? r.doctor ?? r.prefix);
-        const auto = school_name ? campusByName.get(school_name.toLowerCase()) ?? null : null;
-        return {
-          email,
-          first_name,
-          last_name,
-          school_name,
-          is_phd,
-          campus_id: auto ?? selectedCampusId ?? null,
-        };
-      })
-      .filter((r) => r.email);
-    setRows(cleaned);
-    setSummary(null);
-  }
+  const updateCell = (idx: number, key: keyof EntryRow, value: any) => {
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, [key]: value } : r)));
+  };
 
-  function onFile(file: File) {
-    const name = file.name.toLowerCase();
-    if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
-      import("xlsx").then(async (XLSX) => {
-        const buf = await file.arrayBuffer();
-        const wb = XLSX.read(buf, { type: "array" });
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        const json = XLSX.utils.sheet_to_json<any>(sheet, { defval: "" });
-        // normalize keys
-        const norm = json.map((r) => {
-          const o: any = {};
-          for (const k of Object.keys(r)) {
-            o[k.trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "")] = r[k];
-          }
-          return o;
+  const addRow = () => setRows((p) => [...p, EMPTY_ROW()]);
+  const removeRow = (idx: number) => setRows((p) => (p.length === 1 ? [EMPTY_ROW()] : p.filter((_, i) => i !== idx)));
+  const clearAll = () => setRows(Array.from({ length: 5 }, EMPTY_ROW));
+
+  // Paste handler: supports pasting tab/comma-separated data from spreadsheets into any cell.
+  // Distributes pasted rows starting at the current row & column.
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>, rowIdx: number, colIdx: number) => {
+    const text = e.clipboardData.getData("text");
+    if (!text || !/[\n\t]/.test(text)) return; // single-cell paste — let default happen
+    e.preventDefault();
+    const lines = text.replace(/\r/g, "").split("\n").filter((l) => l.trim().length > 0);
+    const COLS: (keyof EntryRow)[] = ["email", "first_name", "last_name", "is_phd"];
+    setRows((prev) => {
+      const next = [...prev];
+      lines.forEach((line, li) => {
+        const cells = line.split(/\t|,/);
+        const targetIdx = rowIdx + li;
+        while (next.length <= targetIdx) next.push(EMPTY_ROW());
+        const cur = { ...next[targetIdx] };
+        cells.forEach((raw, ci) => {
+          const colKey = COLS[colIdx + ci];
+          if (!colKey) return;
+          const val = raw.trim();
+          if (colKey === "is_phd") (cur as any).is_phd = parsePhdValue(val);
+          else if (colKey === "email") cur.email = val.toLowerCase();
+          else (cur as any)[colKey] = val;
         });
-        ingestRows(norm);
-      }).catch((e) => toast.error(e.message ?? "Failed to parse Excel file"));
-      return;
-    }
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      transformHeader: (h) => h.trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, ""),
-      complete: (res) => ingestRows(res.data as any[]),
-      error: (e) => toast.error(e.message),
+        next[targetIdx] = cur;
+      });
+      return next;
     });
-  }
-
-  const allAssigned = rows.length > 0 && rows.every((r) => !!r.campus_id);
+  };
 
   async function runImport() {
-    if (!allAssigned) {
-      toast.error("Assign a campus to every row first.");
-      return;
-    }
+    if (!selectedCampusId) { toast.error("Pick a campus first."); return; }
+    if (validRows.length === 0) { toast.error("Add at least one email."); return; }
     setImporting(true);
     try {
-      const { data: existing } = await (supabase as any)
-        .from("outreach_leads").select("email");
+      const { data: existing } = await (supabase as any).from("outreach_leads").select("email");
       const existingSet = new Set<string>((existing ?? []).map((x: any) => x.email));
 
-      // Existing outreach_schools for back-compat school_id linkage
       const { data: existingSchools } = await (supabase as any)
         .from("outreach_schools").select("id, school_name, slug");
       const schoolByName = new Map<string, { id: string; slug: string }>(
         (existingSchools ?? []).map((s: any) => [s.school_name.toLowerCase(), { id: s.id, slug: s.slug }])
       );
 
-      // Campus name lookup (for nice school_name fallback)
-      const campusMap = new Map(assignedCampuses.map((c) => [c.id, c.name]));
-
       let imported = 0, duplicates = 0, schoolsCreated = 0;
+      const campusName = selectedCampusName;
 
-      for (const r of rows) {
-        if (existingSet.has(r.email)) { duplicates++; continue; }
+      let schoolId: string | null = null;
+      const key = campusName.toLowerCase();
+      let s = schoolByName.get(key);
+      if (!s) {
+        let baseSlug = slugify(campusName);
+        let candidate = baseSlug, n = 2;
+        while ([...schoolByName.values()].some((v) => v.slug === candidate)) candidate = `${baseSlug}-${n++}`;
+        const { data: ns, error: nsErr } = await (supabase as any)
+          .from("outreach_schools")
+          .insert({ school_name: campusName, slug: candidate })
+          .select("id, slug").single();
+        if (nsErr) throw nsErr;
+        s = { id: ns.id, slug: ns.slug };
+        schoolByName.set(key, s);
+        schoolsCreated++;
+      }
+      schoolId = s.id;
 
-        const campusName = campusMap.get(r.campus_id!) ?? r.school_name;
-        // Ensure outreach_schools row exists by name (so legacy ready-to-send still works)
-        let schoolId: string | null = null;
-        const key = (campusName || "").toLowerCase();
-        if (key) {
-          let s = schoolByName.get(key);
-          if (!s) {
-            let baseSlug = slugify(campusName);
-            let candidate = baseSlug, n = 2;
-            while ([...schoolByName.values()].some((v) => v.slug === candidate)) {
-              candidate = `${baseSlug}-${n++}`;
-            }
-            const { data: ns, error: nsErr } = await (supabase as any)
-              .from("outreach_schools")
-              .insert({ school_name: campusName, slug: candidate })
-              .select("id, slug").single();
-            if (nsErr) { toast.error(`Campus create failed: ${nsErr.message}`); continue; }
-            s = { id: ns.id, slug: ns.slug };
-            schoolByName.set(key, s);
-            schoolsCreated++;
-          }
-          schoolId = s.id;
-        }
-
+      for (const r of validRows) {
+        const email = r.email.trim().toLowerCase();
+        if (!email) continue;
+        if (existingSet.has(email)) { duplicates++; continue; }
         const { error: leadErr } = await (supabase as any).from("outreach_leads").insert({
-          email: r.email,
-          first_name: r.first_name || null,
-          last_name: r.last_name || null,
+          email,
+          first_name: r.first_name.trim() || null,
+          last_name: r.last_name.trim() || null,
           is_phd: r.is_phd,
           school_id: schoolId,
-          campus_id: r.campus_id,
+          campus_id: selectedCampusId,
         });
         if (leadErr) { toast.error(`Lead insert failed: ${leadErr.message}`); continue; }
-        existingSet.add(r.email);
+        existingSet.add(email);
         imported++;
       }
 
       setSummary({ imported, duplicates, schoolsCreated });
       qc.invalidateQueries({ queryKey: ["outreach-leads"] });
       qc.invalidateQueries({ queryKey: ["outreach-schools"] });
-      toast.success("Import complete");
-      setRows([]);
+      toast.success(`Imported ${imported} lead${imported === 1 ? "" : "s"}`);
+      setRows(Array.from({ length: 5 }, EMPTY_ROW));
+    } catch (e: any) {
+      toast.error(e?.message ?? "Import failed");
     } finally {
       setImporting(false);
     }
   }
 
-  const updateCampus = (idx: number, campusId: string) => {
-    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, campus_id: campusId } : r)));
-  };
-
-  const unassignedCount = rows.filter((r) => !r.campus_id).length;
-  const noCampuses = !loadingAssigned && assignedCampuses.length === 0;
-
-  const applySelectedCampusToAll = () => {
-    if (!selectedCampusId) return;
-    setRows((prev) => prev.map((r) => ({ ...r, campus_id: r.campus_id ?? selectedCampusId })));
-  };
-
   return (
     <Card className="p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold">Import leads</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Required: <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>school_name</code>, <code>phd_or_no</code> (yes/no).
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <a href={IMPORT_TEMPLATE_SHEET_URL} target="_blank" rel="noreferrer">
-            <Button size="sm" variant="outline" type="button">
-              <ExternalLink className="h-3.5 w-3.5" /> Open Google Sheet Template
-            </Button>
-          </a>
-          <p className="text-xs italic text-muted-foreground">In Sheets: File → Download → .csv, then upload below.</p>
-        </div>
-      </div>
-
-      {noCampuses && (
-        <div className="mt-4 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700">
-          No approved campuses yet. Approve a campus from the Campuses tab first.
-        </div>
-      )}
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-[260px_1fr] sm:items-end">
-        <div className="grid gap-1.5">
-          <Label className="text-xs">Campus (applied to new rows)</Label>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="grid gap-1.5 min-w-[280px]">
+          <Label className="text-xs">Campus (all rows added under this campus)</Label>
           <Select value={selectedCampusId} onValueChange={setSelectedCampusId}>
-            <SelectTrigger className="h-9">
+            <SelectTrigger className="h-9 w-[320px]">
               <SelectValue placeholder="Select approved campus…" />
             </SelectTrigger>
             <SelectContent>
@@ -2671,81 +2610,102 @@ function ImportPanel({ defaultCampusId }: { defaultCampusId?: string | null }) {
             </SelectContent>
           </Select>
         </div>
-        {rows.length > 0 && unassignedCount > 0 && selectedCampusId && (
-          <Button size="sm" variant="outline" type="button" onClick={applySelectedCampusToAll} className="justify-self-start">
-            Apply to {unassignedCount} unassigned row{unassignedCount === 1 ? "" : "s"}
-          </Button>
-        )}
+        <div className="text-xs text-muted-foreground max-w-[320px] text-right">
+          Tip: copy a block of cells from Google Sheets / Excel and paste into the Email column — rows fill automatically.
+        </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <input
-          type="file"
-          accept=".csv,.xlsx,.xls,text/csv"
-          onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
-          disabled={noCampuses}
-        />
-        <Button
-          onClick={runImport}
-          disabled={rows.length === 0 || importing || !allAssigned}
-          title={!allAssigned ? "Assign a campus to every row first" : undefined}
-        >
-          {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-          Import {rows.length || ""}
-        </Button>
-        {rows.length > 0 && (
-          <div className="text-xs text-muted-foreground">
-            {unassignedCount > 0
-              ? <span className="text-amber-700 font-medium">{unassignedCount} row{unassignedCount === 1 ? "" : "s"} need a campus</span>
-              : <span className="text-emerald-700 font-medium">All rows assigned</span>}
-          </div>
-        )}
-      </div>
-
-      {rows.length > 0 && (
-        <div className="mt-4 max-h-[60vh] overflow-auto rounded border border-border">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-muted/60 text-muted-foreground">
-              <tr>
-                <th className="px-2 py-2 text-left">Email</th>
-                <th className="px-2 py-2 text-left">Name</th>
-                <th className="px-2 py-2 text-left">PhD</th>
-                <th className="px-2 py-2 text-left">Campus (from file)</th>
-                <th className="px-2 py-2 text-left w-[260px]">Campus *</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.map((r, i) => (
-                <tr key={i} className={!r.campus_id ? "bg-amber-500/5" : ""}>
-                  <td className="px-2 py-1.5 font-mono">{r.email}</td>
-                  <td className="px-2 py-1.5">{[r.first_name, r.last_name].filter(Boolean).join(" ") || <span className="text-muted-foreground">—</span>}</td>
-                  <td className="px-2 py-1.5">
-                    {r.is_phd
-                      ? <Badge variant="outline" className="border-emerald-500/40 text-emerald-700">Dr.</Badge>
-                      : <span className="text-muted-foreground">—</span>}
-                  </td>
-                  <td className="px-2 py-1.5 text-muted-foreground">{r.school_name || <span className="italic">none</span>}</td>
-                  <td className="px-2 py-1.5">
-                    <Select value={r.campus_id ?? ""} onValueChange={(v) => updateCampus(i, v)}>
-                      <SelectTrigger className="h-8">
-                        <SelectValue placeholder="Select campus…" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {assignedCampuses.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {noCampuses && (
+        <div className="mt-4 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700">
+          No approved campuses yet. Approve a campus from the Campuses tab first.
         </div>
       )}
+
+      <div className="mt-4 max-h-[55vh] overflow-auto rounded border border-border">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 bg-muted/60 text-muted-foreground">
+            <tr>
+              <th className="px-2 py-2 text-left w-[40px]">#</th>
+              <th className="px-2 py-2 text-left">Email *</th>
+              <th className="px-2 py-2 text-left">First name</th>
+              <th className="px-2 py-2 text-left">Last name</th>
+              <th className="px-2 py-2 text-left w-[70px]">PhD</th>
+              <th className="px-2 py-2 w-[40px]"></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.map((r, i) => (
+              <tr key={i} className="hover:bg-muted/20">
+                <td className="px-2 py-1 text-muted-foreground tabular-nums">{i + 1}</td>
+                <td className="px-1 py-1">
+                  <Input
+                    value={r.email}
+                    onChange={(e) => updateCell(i, "email", e.target.value)}
+                    onPaste={(e) => handlePaste(e, i, 0)}
+                    placeholder="name@school.edu"
+                    className="h-8 font-mono text-xs"
+                  />
+                </td>
+                <td className="px-1 py-1">
+                  <Input
+                    value={r.first_name}
+                    onChange={(e) => updateCell(i, "first_name", e.target.value)}
+                    onPaste={(e) => handlePaste(e, i, 1)}
+                    className="h-8 text-xs"
+                  />
+                </td>
+                <td className="px-1 py-1">
+                  <Input
+                    value={r.last_name}
+                    onChange={(e) => updateCell(i, "last_name", e.target.value)}
+                    onPaste={(e) => handlePaste(e, i, 2)}
+                    className="h-8 text-xs"
+                  />
+                </td>
+                <td className="px-1 py-1 text-center">
+                  <input
+                    type="checkbox"
+                    checked={r.is_phd}
+                    onChange={(e) => updateCell(i, "is_phd", e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                </td>
+                <td className="px-1 py-1 text-right">
+                  <button
+                    type="button"
+                    onClick={() => removeRow(i)}
+                    className="text-muted-foreground hover:text-red-600 text-xs"
+                    title="Remove row"
+                  >
+                    ✕
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" type="button" onClick={addRow}>+ Add row</Button>
+        <Button size="sm" variant="ghost" type="button" onClick={clearAll}>Clear</Button>
+        <div className="ml-auto flex items-center gap-3">
+          <span className="text-xs text-muted-foreground">
+            {validRows.length} lead{validRows.length === 1 ? "" : "s"} ready
+          </span>
+          <Button
+            onClick={runImport}
+            disabled={importing || validRows.length === 0 || !selectedCampusId}
+          >
+            {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            Save {validRows.length || ""}
+          </Button>
+        </div>
+      </div>
+
       {summary && (
         <div className="mt-4 rounded border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
-          Imported <strong>{summary.imported}</strong> · Duplicates skipped <strong>{summary.duplicates}</strong> · Campuses created <strong>{summary.schoolsCreated}</strong>
+          Saved <strong>{summary.imported}</strong> · Duplicates skipped <strong>{summary.duplicates}</strong>
         </div>
       )}
     </Card>
