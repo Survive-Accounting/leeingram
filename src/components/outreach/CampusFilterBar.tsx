@@ -256,10 +256,6 @@ export default function CampusFilterBar({
                 <Checkbox checked={filters.highTuitionOnly} onCheckedChange={(v) => onChange({ ...filters, highTuitionOnly: !!v })} />
                 🎓 High Tuition ($40k+)
               </label>
-              <label className="flex items-center gap-2 text-xs cursor-pointer">
-                <Checkbox checked={filters.includeArchived} onCheckedChange={(v) => onChange({ ...filters, includeArchived: !!v })} />
-                Include archived ({archivedCount})
-              </label>
             </div>
 
             <div className="flex justify-end pt-2 border-t border-border">
